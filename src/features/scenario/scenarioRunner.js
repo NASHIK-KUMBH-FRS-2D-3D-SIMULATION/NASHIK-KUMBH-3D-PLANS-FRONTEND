@@ -2,7 +2,6 @@ import {
   addSurgeTrain,
   areaCounts,
   createScenario,
-  FOCUS_AREAS,
   PRESETS,
   setHoldEntry,
   SIM_SPEED,
@@ -21,6 +20,10 @@ import { useAppStore } from '../../store/useAppStore.js';
 
 /** @type {ReturnType<typeof createScenario> | null} */
 let sim = null;
+/** Crowd level of the running scenario. */
+let level = 'moderate';
+/** Share of each area the 3D crowd covers at each level. */
+const COVER = { light: 0.3, moderate: 0.5, heavy: 0.76 };
 let raf = 0;
 let last = 0;
 let lastPush = 0;
@@ -46,16 +49,18 @@ function loop(now) {
 
 export const scenarioRunner = {
   /**
-   * Start (or restart) a situation: crowd level, the areas it applies to (none = whole station)
-   * and any numbers the user typed. The view goes to the chosen area.
+   * Start (or restart): crowd level, the areas it applies to (none = entire station), trains
+   * arriving / departing per hour, and any numbers the user typed. The view goes to a single
+   * chosen area, otherwise the whole station.
    */
-  start(preset, focus = []) {
+  start(lv, focus = [], trains = {}, regions = []) {
     const st = useAppStore.getState();
-    sim = createScenario({ ...PRESETS[preset], ...st.scenario.custom, focus });
-    st.setScenario({ running: true, paused: false, preset, focus, seenAlerts: 0 });
+    level = lv;
+    sim = createScenario({ ...PRESETS[lv], ...st.scenario.custom, focus, trainsArrive: trains.arrive, trainsDepart: trains.depart });
+    st.setScenario({ running: true, paused: false, preset: lv, focus, regions, trains, seenAlerts: 0 });
     if (st.mode !== '3d') st.setMode('3d');
     st.setSelectedPointId(null);
-    st.setCurrentRegion(focus.length === 1 ? (FOCUS_AREAS.find((a) => a.id === focus[0])?.zone ?? null) : null);
+    st.setCurrentRegion(regions.length === 1 ? regions[0] : null);
     // The crowd is the point of the scenario: make sure people are shown
     if (!st.layers.walk) st.toggleLayer('walk');
     push();
@@ -97,6 +102,15 @@ export const scenarioRunner = {
     if (!sim) return null;
     const counts = areaCounts(sim);
     const load = Object.fromEntries(sim.areas.map((a) => [a.id, counts[a.id] / a.cap]));
-    return { trains: trainStages(sim), load };
+    // How much of each area the 3D crowd covers: set by the crowd level (light ¼–⅓, moderate ½,
+    // heavy ¾; areas outside the chosen ones stay light), nudged up or down by how full it is now
+    const focus = sim.params.focus;
+    const cover = {};
+    for (const a of sim.areas) {
+      const lv = !focus.length || focus.includes(a.id) ? level : 'light';
+      const expected = Math.max(0.05, PRESETS[lv].startPct / 100);
+      cover[a.id] = COVER[lv] * Math.max(0.8, Math.min(1.2, load[a.id] / expected));
+    }
+    return { trains: trainStages(sim), load, cover };
   },
 };

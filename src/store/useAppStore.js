@@ -10,6 +10,24 @@ import { create } from 'zustand';
  * @property {boolean} labels
  */
 
+/** Follow choice remembered for this browser session ('off' | 'inside' | 'outside'). */
+const FOLLOW_KEY = 'nk-follow';
+const readFollow = () => {
+  try {
+    const v = window.sessionStorage.getItem(FOLLOW_KEY);
+    return v === 'inside' || v === 'outside' ? v : 'off';
+  } catch {
+    return 'off';
+  }
+};
+const saveFollow = (v) => {
+  try {
+    window.sessionStorage.setItem(FOLLOW_KEY, v);
+  } catch {
+    // storage blocked: the choice is still kept in memory for this page
+  }
+};
+
 /**
  * Shared UI, 2D/3D synchronization, BIM cutaway, and CCTV engineering state store.
  */
@@ -58,8 +76,16 @@ export const useAppStore = create((set) => ({
   compassAngleDeg: 0,
 
   /** @param {'2d' | '3d'} mode */
-  /** Leaving 3D ends the fly-through. */
-  setMode: (mode) => set((s) => ({ mode, followActive: mode === '3d' ? s.followActive : false })),
+  /** Last Follow choice, restored whenever 3D opens again (also after a reload in this session). */
+  lastFollow: readFollow(),
+  /** Leaving 3D ends the fly-through; coming back to 3D resumes the remembered Follow choice. */
+  setMode: (mode) =>
+    set((s) => {
+      if (mode === s.mode) return {};
+      if (mode === '2d') return { mode, followActive: false };
+      const lf = s.lastFollow;
+      return lf === 'off' ? { mode } : { mode, followActive: true, followKind: lf, currentRegion: null };
+    }),
   /** @param {'light' | 'dark'} theme */
   setTheme: (theme) => set({ theme }),
   toggleTheme: () => set((state) => ({ theme: state.theme === 'dark' ? 'light' : 'dark' })),
@@ -96,11 +122,20 @@ export const useAppStore = create((set) => ({
   toggleFlowVisible: () => set((s) => ({ flowVisible: !s.flowVisible })),
   setPanoActive: (panoActive) => set({ panoActive }),
   /** Turning Follow on switches to 3D, where the fly-through runs. */
-  setFollowActive: (followActive) =>
-    set((s) => ({ followActive, mode: followActive ? '3d' : s.mode, currentRegion: followActive ? null : s.currentRegion })),
+  setFollowActive: (followActive) => {
+    if (!followActive) saveFollow('off');
+    set((s) => ({
+      followActive,
+      mode: followActive ? '3d' : s.mode,
+      currentRegion: followActive ? null : s.currentRegion,
+      lastFollow: followActive ? s.followKind : 'off',
+    }));
+  },
   /** One control for Follow: 'off', 'inside' or 'outside'. */
-  setFollow: (choice) =>
-    set(choice === 'off' ? { followActive: false } : { followActive: true, followKind: choice, mode: '3d', currentRegion: null }),
+  setFollow: (choice) => {
+    saveFollow(choice);
+    set(choice === 'off' ? { followActive: false, lastFollow: 'off' } : { followActive: true, followKind: choice, mode: '3d', currentRegion: null, lastFollow: choice });
+  },
   setFollowState: (followState) => set({ followState }),
   /** Fly-through command from the footer controls, consumed by the 3D viewer. */
   followCommand: { action: '', seq: 0 },
@@ -109,7 +144,7 @@ export const useAppStore = create((set) => ({
   togglePostProcessing: () => set((s) => ({ postProcessing: !s.postProcessing })),
   toggleRapierEnabled: () => set((s) => ({ rapierEnabled: !s.rapierEnabled })),
   /** Crowd scenario (SIMULATED): panel open, running state, user's numbers, latest snapshot. */
-  scenario: { running: false, paused: false, preset: 'moderate', focus: [], custom: {}, drawer: null, seenAlerts: 0 },
+  scenario: { running: false, paused: false, preset: 'moderate', focus: [], trains: {}, custom: {}, drawer: null, seenAlerts: 0 },
   /** @type {any} */
   scenarioSnap: null,
   setScenario: (patch) => set((s) => ({ scenario: { ...s.scenario, ...patch } })),

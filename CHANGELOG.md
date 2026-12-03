@@ -400,3 +400,46 @@
   the 3D model in step with the model; waiting passengers stand on the platforms as they fill.
   Capacity density, FOB flow, level thresholds and gate shares are assumptions marked
   ENGINEERING REFERENCE REQUIRED – NOT VERIFIED.
+
+## 2026-12-03 — Crowd simulation: cleaner header, tables, trains timeline
+
+- Header: crowd tools grouped in the centre (Entered · Exited · Inside · Trains in / out · sim
+  time, then Simulation menu and alerts bell), view controls on the right. Counters always shown
+  (0 / "Off" before a run); no percentage in the header. Equal cell widths, same 40 px height.
+- Drawer now opens outside the layout at full window height, with a widen / narrow button.
+- Entries / Exits: table of location · capacity per hour · count, grouped Station Road side and
+  PF-4 side, with the train line and a total. Gate capacity = assumed clear width × assumed walking
+  flow (ENGINEERING REFERENCE REQUIRED – NOT VERIFIED).
+- Inside: table of area · capacity · now · occupancy (% and bar), station total.
+- Trains: timeline with a coloured train icon per type (Kumbh Mela Special, Mail / Express, MEMU,
+  Passenger), simulated run code, platform, direction, coaches, and on board / getting off /
+  boarding. Kumbh-peak runs are mostly Kumbh specials. Types and codes are simulated, not the
+  timetable.
+- Region bar moved to the bottom of the screen, plainer shadow.
+
+## 2026-12-03 — Simulation as real-life use cases, structured alerts, header tidy
+
+- Simulation menu (now the first cell of the header counters group): "What kind of day?" — Normal
+  day, Weekend or holiday, Festival travel, Kumbh Mela day, Kumbh Amrit Snan — and "What happens?"
+  (pick any): a train 45 min late (choose platform), two crowded trains together (PF-2 / PF-3), one
+  FOB closed, crowd control at the gates (entry held above 80 %, reopened below 65 %). Light /
+  Moderate / Heavy, area chips and the "10× faster" note removed; "Adjust numbers" kept, folded.
+- Alerts: numbered cards — type, time, location, people, capacity, occupancy (now → expected for
+  forecasts), "Over capacity?" Yes / No (stampede forecasts are settled when their train arrives),
+  plain suggested action, Show on map. Calmer wording.
+- Header: bell next to the profile at the right; Off / Inside / Outside shown only in 3D, and the
+  Follow choice is remembered when you come back to 3D (this browser session).
+- 3D labels no longer draw over header menus (main area has its own stacking layer).
+- Train records guard against unknown kinds (no NaN after a reload mid-run).
+
+## 2026-12-03 — Simple simulation dialog, slimmer region bar
+
+- Simulation opens a small dialog: Area (Entire station or any of halls / FOBs / platforms,
+  multi-select) → Crowd (Light · Moderate · Heavy, tuned to everyday / festival-Kumbh day /
+  Kumbh peak) → Trains per hour, Arriving and Departing set separately (− / + steppers) →
+  Adjust numbers (folded) → Start. Live controls (hold entry, crowded train, pause, stop, apply)
+  appear in the same dialog while running. Day-type and event lists removed from the UI.
+- Model: of each hour's calls, the arriving count bring passengers and the departing count take
+  them away (Kumbh specials can come in full and leave empty); trains list shows the service.
+- Region bar: 36 px tall, plain text links with dividers — ‹ · name and counts · Details › ·
+  ⌂ Whole station · ›.

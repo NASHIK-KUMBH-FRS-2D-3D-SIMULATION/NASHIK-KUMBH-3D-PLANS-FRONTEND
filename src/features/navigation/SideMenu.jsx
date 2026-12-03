@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { GATES } from '../../data/gates.js';
+import { REGION_GROUPS } from '../../data/regionGroups.js';
 import { PLAN } from '../../domain/plan.js';
 import { signOut } from '../../app/auth.js';
 import { navigate, ROUTES } from '../../app/router.js';
@@ -8,15 +9,6 @@ import { useAppStore } from '../../store/useAppStore.js';
 import { Brand } from '../../ui/Brand.jsx';
 import { Search } from '../search/Search.jsx';
 import { Icon } from '../../ui/icons.jsx';
-
-/** Region tree groups (tour order kept inside each group). */
-const REGION_GROUPS = [
-  { id: 'stn', name: 'Station building & entries', zones: ['STN', 'NBLD', 'ENT2', 'ENT1', 'EXPK', 'PCL'] },
-  { id: 'pf', name: 'Platforms', zones: ['PF1', 'PF23', 'PF4', 'PF4B'] },
-  { id: 'fob', name: 'Foot over bridges', zones: ['FOB1', 'FOB2', 'FOB3', 'FOB4', 'FOB5'] },
-  { id: 'ha', name: 'Holding areas', zones: ['HOP', 'HA1', 'HA2'] },
-  { id: 'yd', name: 'Yards & approaches', zones: ['YD1', 'YD2', 'YD3', 'YD4', 'GDS', 'LCR'] },
-];
 
 const ROW_BY_ZONE = Object.fromEntries(PLAN.regionRows.map((r) => [r.zone.id, r]));
 const groupOf = (zoneId) => REGION_GROUPS.find((g) => g.zones.includes(zoneId))?.id ?? null;

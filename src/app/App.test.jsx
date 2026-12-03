@@ -46,8 +46,10 @@ describe('App shell', () => {
     expect(screen.getByLabelText('Station CCTV plan')).toBeInTheDocument();
   });
 
-  it('Follow switch (Off / Inside / Outside) starts the 3D fly-through; only the switch stops it', () => {
+  it('Follow switch (Off / Inside / Outside) shows in 3D only, starts the fly-through; only the switch stops it', () => {
     render(<App />);
+    expect(screen.queryByRole('radiogroup', { name: 'Follow fly-through' })).toBeNull();
+    fireEvent.click(screen.getByRole('switch', { name: '3D view' }));
     const follow = within(screen.getByRole('radiogroup', { name: 'Follow fly-through' }));
     expect(follow.getByRole('radio', { name: 'Off' })).toHaveAttribute('aria-checked', 'true');
     fireEvent.click(follow.getByRole('radio', { name: 'Inside' }));

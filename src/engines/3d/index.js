@@ -24,6 +24,7 @@ import { RendererManager } from './core/RendererManager.js';
 import { SceneManager } from './core/SceneManager.js';
 import { MemoryManager } from './optimization/MemoryManager.js';
 import { buildCrowd } from './simulation/CrowdSimulation.js';
+import { buildDenseCrowd } from './simulation/DenseCrowd.js';
 import { LightingManager } from './visualization/LightingManager.js';
 import { MaterialManager } from './visualization/MaterialManager.js';
 import { SkyManager } from './visualization/SkyManager.js';
@@ -78,6 +79,7 @@ export class Engine {
 
     // Walking passengers on every platform, FOB, forecourt and holding area (instanced, posed per frame)
     this.crowd = buildCrowd({ ...deps, fobJourneys: this.fobs.journeys });
+    this.dense = buildDenseCrowd(deps);
     // Pins do not interrupt the fly-through; only the Follow switch stops it
     this.pins = new PinBuilder(this.scene, (z) => {
       if (!this.follow.active) this.events.onRegion?.(z);
@@ -202,7 +204,10 @@ export class Engine {
     // Crowd scenario (SIMULATED): trains and crowd follow the model while it runs
     const live = this.scenarioSource?.() ?? null;
     this.trains.update(elapsed, live?.trains ?? null);
-    if (live ? this.frame % 10 === 0 : this.crowdLoaded) this.crowd.setLoad(live?.load ?? null);
+    if (live ? this.frame % 10 === 0 : this.crowdLoaded) {
+      this.crowd.setLoad(live?.load ?? null);
+      this.dense.setCover(live?.cover ?? null);
+    }
     this.crowdLoaded = !!live;
     this.crowd.update(dt, this.camera.position);
     for (const car of this.fobs.lifts) {

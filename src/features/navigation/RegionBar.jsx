@@ -1,7 +1,7 @@
 import { PLAN } from '../../domain/plan.js';
 import { stepRegionId } from '../../domain/regions.js';
 import { useAppStore } from '../../store/useAppStore.js';
-import { Button } from '../../ui/Button.jsx';
+import { Icon } from '../../ui/icons.jsx';
 
 /**
  * Floating region bar displayed when a region is focused: name, counts, Details, Whole station, prev/next.
@@ -23,36 +23,34 @@ export function RegionBar() {
 
   return (
     <div id="focusbar" role="region" aria-label="Focused region controls">
-      <Button
-        className="nav"
-        icon="chevL"
-        title="Previous region"
-        aria-label="Previous region"
-        onClick={() => step(-1)}
-      />
-      <b>{row.zone.name}</b>
-      <span className="fs">
-        {row.n} cameras · {row.B} bullet · {row.D} dome · {row.P} PTZ · {row.jb} JB
+      <button type="button" className="fb-nav" title="Previous region" aria-label="Previous region" onClick={() => step(-1)}>
+        <Icon name="chevL" size="sm" />
+      </button>
+      <span className="fb-name">
+        <b>{row.zone.name}</b>
+        <span className="fs">
+          {row.n} cameras · {row.B} bullet · {row.D} dome · {row.P} PTZ · {row.jb} JB
+        </span>
       </span>
-      <Button title="Open region quantities" onClick={() => openDetails(true, 'region')}>
+      <button type="button" className="fb-link" title="Open region quantities" onClick={() => openDetails(true, 'region')}>
         Details
-      </Button>
-      <Button
+        <Icon name="chevR" size="sm" />
+      </button>
+      <button
+        type="button"
+        className="fb-link"
         title="Return to whole station view"
         onClick={() => {
           setTourActive(false);
           setCurrentRegion(null);
         }}
       >
+        <Icon name="home" size="sm" />
         Whole station
-      </Button>
-      <Button
-        className="nav"
-        icon="chevR"
-        title="Next region"
-        aria-label="Next region"
-        onClick={() => step(1)}
-      />
+      </button>
+      <button type="button" className="fb-nav" title="Next region" aria-label="Next region" onClick={() => step(1)}>
+        <Icon name="chevR" size="sm" />
+      </button>
     </div>
   );
 }

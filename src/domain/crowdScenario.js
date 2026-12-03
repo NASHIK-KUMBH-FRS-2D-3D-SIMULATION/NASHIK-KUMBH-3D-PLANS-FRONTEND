@@ -16,7 +16,7 @@ import { FOB_DECK_HALF_WIDTH_M } from '../data/structures.js';
  *   - holding capacity: 0.5 person per m² of walkable area
  *   - FOB walking flow: 40 persons per minute per metre of deck width
  *   - crowd levels: Normal < 60 %, Busy 60–85 %, Crowded 85–100 %, Critical ≥ 100 % of capacity
- *   - share of people at each entry / exit (data/gates.js)
+ *   - share of people at each entry / exit and each one's clear width (data/gates.js)
  *
  * A situation can be focused on chosen areas: those areas get the chosen crowd level (start
  * fill, trains to their platforms, people heading there), the rest of the station stays light.
@@ -45,12 +45,49 @@ export const TRAIN_PLATFORMS = Object.freeze([
   { id: 'PF3', name: 'Platform 3', area: 'PF23' },
 ]);
 
-/** Ready-made situations for non-technical users. */
+/**
+ * Crowd level (pick one), tuned to Nashik Road conditions: an everyday crowd, a festival / Kumbh
+ * day, and the Kumbh peak (Amrit Snan). Figures are simulation settings, not counts. Trains
+ * arriving and departing per hour can be set separately (Kumbh specials come in full and often
+ * leave empty, return trains the other way round).
+ */
 export const PRESETS = Object.freeze({
-  light: { label: 'Light', hint: 'Normal weekday', startPct: 8, entryPerMin: 15, alightPerTrain: 250, trainsPerHour: 6, boardShare: 0.85 },
-  moderate: { label: 'Moderate', hint: 'Festival day', startPct: 40, entryPerMin: 160, alightPerTrain: 1600, trainsPerHour: 10, boardShare: 0.4 },
-  heavy: { label: 'Heavy', hint: 'Kumbh peak', startPct: 75, entryPerMin: 300, alightPerTrain: 3000, trainsPerHour: 14, boardShare: 0.3 },
+  light: { label: 'Light', hint: 'Everyday', startPct: 8, kumbhShare: 0, entryPerMin: 15, alightPerTrain: 250, trainsPerHour: 6, boardShare: 0.85 },
+  moderate: { label: 'Moderate', hint: 'Festival / Kumbh day', startPct: 45, kumbhShare: 0.3, entryPerMin: 160, alightPerTrain: 1600, trainsPerHour: 10, boardShare: 0.4 },
+  heavy: { label: 'Heavy', hint: 'Kumbh peak, Amrit Snan', startPct: 75, kumbhShare: 0.7, entryPerMin: 300, alightPerTrain: 3000, trainsPerHour: 14, boardShare: 0.3 },
 });
+
+
+/** Things that can happen on top of the day (pick any). */
+export const EVENTS = Object.freeze([
+  { id: 'delay', label: 'A train runs 45 min late', hint: 'Its passengers keep collecting on the platform, then it comes in packed', platform: true },
+  { id: 'bunch', label: 'Two crowded trains arrive together', hint: 'Platforms 2 and 3 at the same time, in about 10 minutes' },
+  { id: 'fobClosed', label: 'One foot over bridge closed', hint: 'Under maintenance — the other bridges take its load' },
+  { id: 'autoHold', label: 'Crowd control at the gates', hint: 'Entry is held whenever the station passes 80% full' },
+]);
+
+
+/**
+ * Kinds of train in the simulation. Names are generic service types with simulated run codes —
+ * not real train numbers or a timetable. `mult`: passengers getting off relative to the
+ * situation's figure; `offShare`: share of those on board who get off at Nashik Road; colours are
+ * for the trains list.
+ */
+export const TRAIN_KINDS = Object.freeze({
+  KMS: { name: 'Kumbh Mela Special', code: 'KMS', coaches: 22, mult: 1.5, offShare: 0.9, color: '#ea580c' },
+  ME: { name: 'Mail / Express', code: 'ME', coaches: 22, mult: 0.6, offShare: 0.35, color: '#2563eb' },
+  MEMU: { name: 'MEMU', code: 'MEMU', coaches: 12, mult: 0.5, offShare: 0.5, color: '#059669' },
+  PAS: { name: 'Passenger', code: 'PAS', coaches: 18, mult: 0.4, offShare: 0.45, color: '#64748b' },
+});
+const ORDINARY = ['ME', 'MEMU', 'ME', 'PAS'];
+/** Direction of each call (Devlali end is the Mumbai side, as on the plan). */
+const FROM = ['from Mumbai side', 'from Manmad side'];
+
+/** Kind of the k-th regular train: Kumbh specials make up `kumbhShare` of the trains. */
+function kindFor(k, share) {
+  const frac = (k * 0.6180339887) % 1;
+  return frac < share ? 'KMS' : ORDINARY[k % ORDINARY.length];
+}
 
 const plat = (z) => PLATS.find((p) => p.z === z);
 const platArea = (z) => {
@@ -93,6 +130,15 @@ export function fobFlowPerS() {
   return (FOBS.length * 2 * FOB_DECK_HALF_WIDTH_M * ASSUMPTIONS.fobFlowPerMinPerM) / 60;
 }
 
+/**
+ * Walking capacity of a gate, people per hour each way: its assumed clear width × the assumed
+ * walking flow (ENGINEERING REFERENCE REQUIRED – NOT VERIFIED).
+ * @param {{ widthM: number }} gate
+ */
+export function gateCapacityPerHour(gate) {
+  return Math.round((gate.widthM * ASSUMPTIONS.fobFlowPerMinPerM * 60) / 100) * 100;
+}
+
 /** @param {number} pct */
 export function levelOf(pct) {
   const [busy, crowded, critical] = ASSUMPTIONS.levels;
@@ -115,6 +161,9 @@ export const LEVEL_TEXT = Object.freeze({ normal: 'Normal', busy: 'Busy', crowde
 export function createScenario(params = {}) {
   const areas = stationAreas();
   const p = { ...PRESETS.moderate, capacity: defaultCapacity(areas), ...params };
+  p.trainsArrive = p.trainsArrive ?? p.trainsPerHour;
+  p.trainsDepart = p.trainsDepart ?? p.trainsPerHour;
+  p.trainsPerHour = Math.max(1, p.trainsArrive, p.trainsDepart);
   const total = areas.reduce((s, a) => s + a.m2, 0);
   p.focus = p.focus ?? [];
   const s = {
@@ -150,6 +199,9 @@ export function createScenario(params = {}) {
     lastLevel: {},
     stationMark: 0,
     warned: {},
+    /** Stampede forecasts waiting for their train: did the platform actually go over? */
+    pending: [],
+    rot: 0,
   };
   // Start the situation part-filled (startPct of each area), so its effect shows at once;
   // with a focus, only the chosen areas start at the chosen level
@@ -166,14 +218,66 @@ export function createScenario(params = {}) {
   }
   s.initial = Object.values(areaCounts(s)).reduce((a, b) => a + b, 0);
   for (const a of s.areas) s.lastLevel[a.id] = 'normal';
+  applyEvents(s);
   return s;
 }
+
+/** Set up the chosen events (late train, two trains together). */
+function applyEvents(s) {
+  const ev = s.params.events ?? {};
+  const pf = ev.delay;
+  if (pf) {
+    const t = makeTrain(s, pf, DELAY_S, s.params.kumbhShare ? 'KMS' : 'ME', true);
+    t.delayed = true;
+    s.trains.push(t);
+    alert(s, 'busy', 'Train running late', nameOf(pf), `Expected about 45 minutes late (${clockText(DELAY_S)}). Its passengers will keep waiting on the platform; it will arrive with around ${fmtN(t.alight)} to get off.`, areaOf(pf), { note: `Due ${clockText(DELAY_S)} · ${fmtN(t.alight)} off` });
+  }
+  if (ev.bunch) {
+    for (const p2 of ['PF2', 'PF3']) s.trains.push(makeTrain(s, p2, 600, 'KMS', true));
+    alert(s, 'busy', 'Two trains together', 'Platform 2 / 3', `Two crowded trains are due at Platforms 2 and 3 at ${clockText(600)}, both on the island platform at once.`, 'PF23', { note: `Both due ${clockText(600)}` });
+  }
+  s.trains.sort((x, y) => x.tArr - y.tArr);
+}
+
+/** A late train: no regular calls at its platform until it arrives. */
+const DELAY_S = 2700;
 
 /** Whether an area gets the chosen level (no focus = the whole station). */
 const inFocus = (s, area) => !s.params.focus.length || s.params.focus.includes(area);
 
 /** Passengers getting off a train at this platform (focused platforms get the chosen level). */
-const alightFor = (s, pf) => (inFocus(s, areaOf(pf)) ? s.params.alightPerTrain : Math.min(s.params.alightPerTrain, PRESETS.light.alightPerTrain));
+const alightFor = (s, pf, kind = 'ME') =>
+  (inFocus(s, areaOf(pf)) ? s.params.alightPerTrain : Math.min(s.params.alightPerTrain, PRESETS.light.alightPerTrain)) * TRAIN_KINDS[kind].mult;
+
+/** New train record. */
+function makeTrain(s, platform, tArr, kind, extra = false) {
+  const K = TRAIN_KINDS[kind] ?? TRAIN_KINDS.ME;
+  const k = s.nextK++;
+  // Of the calls each hour, `trainsArrive` bring passengers and `trainsDepart` take them away
+  const calls = s.params.trainsPerHour;
+  const brings = extra || spread(k, (s.params.trainsArrive ?? calls) / calls);
+  const takes = extra || spread(k, (s.params.trainsDepart ?? calls) / calls);
+  const alight = !brings ? 0 : extra ? Math.round(s.params.alightPerTrain * 2.5) : Math.round(alightFor(s, platform, kind));
+  return {
+    brings,
+    takes,
+    k,
+    kind,
+    name: K.name,
+    code: `${K.code}-${String(k + 1).padStart(2, '0')}`,
+    from: FROM[k % 2],
+    coaches: K.coaches,
+    platform,
+    tArr,
+    alight,
+    onboard: brings ? Math.round(alight / K.offShare) : K.coaches * 10,
+    board: 0,
+    extra,
+  };
+}
+
+/** Spread `share` (0–1) of a run of items evenly: whether item k is one of them. */
+const spread = (k, share) => Math.floor((k + 1) * share + 1e-9) > Math.floor(k * share + 1e-9);
 
 /** Schedule regular trains so there is always at least an hour ahead. */
 function schedule(s) {
@@ -182,23 +286,33 @@ function schedule(s) {
   let last = regular.length ? regular[regular.length - 1].tArr : TRAIN_APPROACH_S + 60 - gap;
   while (last < s.t + 3600) {
     last += gap;
-    const platform = TRAIN_PLATFORMS[s.nextK % TRAIN_PLATFORMS.length].id;
-    s.trains.push({ k: s.nextK++, platform, tArr: last, alight: alightFor(s, platform), board: 0 });
+    let platform = TRAIN_PLATFORMS[s.rot++ % TRAIN_PLATFORMS.length].id;
+    // The late train's platform gets no other calls before it arrives
+    if (platform === s.params.events?.delay && last < DELAY_S + 120) platform = TRAIN_PLATFORMS[s.rot++ % TRAIN_PLATFORMS.length].id;
+    s.trains.push(makeTrain(s, platform, last, kindFor(s.nextK, s.params.kumbhShare ?? 0)));
   }
   s.trains.sort((a, b) => a.tArr - b.tArr);
 }
 
 /** Change the situation while running (keeps everyone already in the station). */
 export function updateParams(s, params) {
-  const regenerate = params.trainsPerHour !== undefined && params.trainsPerHour !== s.params.trainsPerHour;
+  const before = s.params.trainsPerHour;
   Object.assign(s.params, params);
+  if (params.trainsPerHour !== undefined) s.params.trainsArrive = s.params.trainsDepart = params.trainsPerHour;
+  s.params.trainsPerHour = Math.max(1, s.params.trainsArrive, s.params.trainsDepart);
+  const regenerate = s.params.trainsPerHour !== before || params.trainsArrive !== undefined || params.trainsDepart !== undefined;
   if (params.capacity !== undefined) {
     const total = s.areas.reduce((a, b) => a + b.m2, 0);
     for (const a of s.areas) a.cap = Math.max(1, Math.round((s.params.capacity * a.m2) / total));
   }
   // Future trains take the new numbers
   s.trains = s.trains.filter((t) => t.extra || t.tArr - TRAIN_APPROACH_S <= s.t || !regenerate);
-  for (const t of s.trains) if (!t.extra && t.tArr - TRAIN_APPROACH_S > s.t) t.alight = alightFor(s, t.platform);
+  for (const t of s.trains) {
+    if (t.extra || t.tArr - TRAIN_APPROACH_S <= s.t) continue;
+    if (!t.brings) continue;
+    t.alight = Math.round(alightFor(s, t.platform, t.kind));
+    t.onboard = Math.round(t.alight / (TRAIN_KINDS[t.kind] ?? TRAIN_KINDS.ME).offShare);
+  }
   schedule(s);
 }
 
@@ -209,25 +323,48 @@ export function updateParams(s, params) {
 export function addSurgeTrain(s, platform) {
   const pf = platform ?? TRAIN_PLATFORMS[0].id;
   const tArr = s.t + TRAIN_APPROACH_S + 30;
-  const alight = Math.round(s.params.alightPerTrain * 2.5);
-  s.trains.push({ k: s.nextK++, platform: pf, tArr, alight, board: 0, extra: true });
+  const train = makeTrain(s, pf, tArr, 'KMS', true);
+  const alight = train.alight;
+  s.trains.push(train);
   s.trains.sort((a, b) => a.tArr - b.tArr);
   s.log.push({ t: s.t, text: `Extra crowded train announced for ${nameOf(pf)}` });
-  alert(s, 'busy', `Extra crowded train for ${nameOf(pf)}`, `Arrives in about ${Math.round((tArr - s.t) / 60)} min with around ${fmtN(alight)} passengers to get off.`, areaOf(pf));
+  alert(s, 'busy', 'Extra crowded train', nameOf(pf), `Arrives in about ${Math.round((tArr - s.t) / 60)} min with around ${fmtN(alight)} passengers to get off.`, areaOf(pf), { note: `In ${Math.round((tArr - s.t) / 60)} min · ${fmtN(alight)} off` });
 }
 
 /** Entry held at / reopened at the gates (crowd control). */
 export function setHoldEntry(s, on) {
   if (s.holdEntry === on) return;
   s.holdEntry = on;
-  alert(s, 'info', on ? 'Entry held at all gates' : 'Gates open again', on ? 'Nobody enters from outside; train passengers still arrive.' : 'People are entering at the gates again.', null);
+  alert(s, 'info', on ? 'Entry held' : 'Gates reopened', 'All gates', on ? 'No one enters from outside for now; train passengers still arrive.' : 'People are entering at the gates again.', null);
 }
 
 const fmtN = (n) => Math.round(n).toLocaleString('en-IN');
 
 /** Add an alert to the timeline. */
-function alert(s, level, title, text, area, extra = {}) {
-  s.alerts.push({ id: ++s.alertSeq, t: s.t, level, title, text, area, ...extra });
+/** What staff should do, in a few words (operational suggestion, not a standard). */
+const ACTIONS = {
+  'Stampede risk': 'Hold people at FOB, clear stairs',
+  'Over capacity': 'Stop inflow, open all exits',
+  Crowding: 'Regulate entry',
+  'Back to normal': 'No action',
+  'Entry held': 'Gates closed',
+  'Gates reopened': 'No action',
+  'Extra crowded train': 'Announce platform early',
+  'Train running late': 'Announce delay',
+  'Two trains together': 'Staff PF-2 / 3 stairs',
+};
+const actionFor = (type, pct) =>
+  ACTIONS[type] ?? (type.startsWith('Station') ? (pct >= 80 ? 'Regulate gates, use holding areas' : 'Watch on CCTV') : 'Watch on CCTV');
+
+/**
+ * @param {string} type kind of alert, e.g. 'Stampede risk'
+ * @param {string} location where (platform, area, gates)
+ * @param {{ people?: number, cap?: number, pct?: number, crossed?: 'yes' | 'no' | 'waiting' }} [extra]
+ */
+function alert(s, level, type, location, text, area, extra = {}) {
+  const a = { id: ++s.alertSeq, t: s.t, level, type, location, title: `${type} · ${location}`, text, area, action: actionFor(type, extra.pct), note: '', ...extra };
+  if (a.pct != null && a.crossed == null) a.crossed = a.pct >= 100 ? 'yes' : 'no';
+  s.alerts.push(a);
   if (s.alerts.length > 60) s.alerts.splice(0, s.alerts.length - 60);
 }
 
@@ -257,11 +394,13 @@ export function step(s, dt) {
   // (with a focus, most head for the focused platforms' trains)
   const upcoming = s.trains.filter((t) => !t.done && t.tArr > s.t + 90).slice(0, 3);
   const targets = upcoming.length ? upcoming.map((t) => t.platform) : [ids[0]];
-  const weight = targets.map((pf) => (P.focus.length && inFocus(s, areaOf(pf)) ? 4 : 1));
+  // People for the late train wait on its platform until it comes
+  if (P.events?.delay && s.t < DELAY_S && !targets.includes(P.events.delay)) targets.push(P.events.delay);
+  const weight = targets.map((pf) => (pf === P.events?.delay && s.t < DELAY_S ? 2 : P.focus.length && inFocus(s, areaOf(pf)) ? 4 : 1));
   const wSum = weight.reduce((a, b) => a + b, 0);
 
   // FOB walking capacity is shared by both directions (each gets half; spare half goes across)
-  const budget = fobFlowPerS() * dt;
+  const budget = fobFlowPerS() * (P.events?.fobClosed ? (FOBS.length - 1) / FOBS.length : 1) * dt;
   const totalAlighted = ids.reduce((a, pf) => a + s.alighted[pf], 0);
   const wantUp = drain(s.hallIn, dt, 150);
   const wantOut = drain(totalAlighted, dt, 90);
@@ -295,7 +434,7 @@ export function step(s, dt) {
       s.alighted[t.platform] += t.alight;
       s.entered += t.alight;
       s.offTrains += t.alight;
-      const board = s.waiting[t.platform] * P.boardShare;
+      const board = t.takes === false ? 0 : s.waiting[t.platform] * P.boardShare;
       s.waiting[t.platform] -= board;
       s.exited += board;
       s.onTrains += board;
@@ -326,21 +465,22 @@ function checkAlerts(s) {
     const pct = Math.round((people / a.cap) * 100);
     const lv = levelOf(pct);
     const was = s.lastLevel[a.id];
-    const snap = { people: Math.round(people), cap: a.cap, pct };
+    const snap = { people: Math.round(people), cap: a.cap, pct, note: '' };
     const key = `${a.id}:${lv}`;
     const quiet = s.t - (s.warned[key] ?? -1e9) < 900; // same alert again only after 15 min
     if (order.indexOf(lv) > order.indexOf(was) && (lv === 'crowded' || lv === 'critical') && !quiet) {
       s.warned[key] = s.t;
       const next = s.trains.find((t) => !t.done && areaOf(t.platform) === a.id);
       const coming = next ? ` Next train here in ${Math.max(1, Math.ceil((next.tArr - s.t) / 60))} min brings about ${fmtN(next.alight)} more.` : '';
+      if (next) snap.note = `Next train ${Math.max(1, Math.ceil((next.tArr - s.t) / 60))} min · ${fmtN(next.alight)} off`;
       if (lv === 'critical') {
-        alert(s, 'critical', `Crush risk — ${a.name} over capacity`, `${fmtN(people)} people where ${fmtN(a.cap)} is the limit.${coming} Stop people going towards it, open every stair and exit, announce on PA, RPF / GRP to the stair heads.`, a.id, snap);
+        alert(s, 'critical', 'Over capacity', a.name, `More people than the area can safely hold.${coming} Suggested: stop people moving towards it, open all stairs and exits, PA announcement, RPF / GRP at the stair heads.`, a.id, snap);
       } else {
-        alert(s, 'crowded', `${a.name} is crowded`, `${fmtN(people)} of ${fmtN(a.cap)}.${coming} Regulate entry and keep people moving.`, a.id, snap);
+        alert(s, 'crowded', 'Crowding', a.name, `Getting close to capacity.${coming} Suggested: regulate entry and keep people moving.`, a.id, snap);
       }
       s.lastLevel[a.id] = lv;
     } else if (lv === 'normal' && (was === 'crowded' || was === 'critical')) {
-      alert(s, 'info', `${a.name} back to normal`, `${fmtN(people)} people now (${pct}%).`, a.id, snap);
+      alert(s, 'info', 'Back to normal', a.name, 'Crowd has eased.', a.id, snap);
       s.lastLevel[a.id] = lv;
     } else if (order.indexOf(lv) < order.indexOf(was) - 1 || (lv === 'busy' && was === 'normal')) {
       s.lastLevel[a.id] = lv;
@@ -358,14 +498,32 @@ function checkAlerts(s) {
       s,
       lv,
       `Station ${mark}% full`,
-      `${fmtN(inside)} people inside of ${fmtN(s.params.capacity)}. ${due.length} more trains are due in the next hour, bringing about ${fmtN(bring)} people.${mark >= 80 ? ' Mass-crowding risk across the station — regulate entry at the gates and use the holding areas.' : ''}`,
+      'Whole station',
+      `${due.length} more trains are due in the next hour, bringing about ${fmtN(bring)} people.${mark >= 80 ? ' Risk of crowding across the station. Suggested: regulate entry at the gates and use the holding areas.' : ''}`,
       null,
-      { people: Math.round(inside), cap: s.params.capacity, pct: Math.round(pct) }
+      { people: Math.round(inside), cap: s.params.capacity, pct: Math.round(pct), note: `${due.length} trains due · ${fmtN(bring)} people` }
     );
     s.stationMark = mark;
   } else if (pct < s.stationMark - 10) {
     s.stationMark = [80, 60].find((m) => pct >= m) ?? 0;
   }
+
+  // Crowd control: hold entry above 80 %, reopen below 65 %
+  if (s.params.events?.autoHold) {
+    if (!s.holdEntry && pct >= 80) setHoldEntry(s, true);
+    else if (s.holdEntry && pct < 65) setHoldEntry(s, false);
+  }
+
+  // Stampede forecasts: once the train has come, record whether the platform went over capacity
+  for (const f of s.pending) {
+    const t = s.trains.find((q) => q.k === f.k);
+    if (t && !t.done) continue;
+    const a = s.alerts.find((q) => q.id === f.alertId);
+    const cap = s.areas.find((q) => q.id === f.area).cap;
+    if (a) a.crossed = counts[f.area] >= cap ? 'yes' : 'no';
+    f.resolved = true;
+  }
+  s.pending = s.pending.filter((f) => !f.resolved);
 
   // A train about to overfill its platform (5 minutes ahead)
   for (const t of s.trains) {
@@ -377,11 +535,13 @@ function checkAlerts(s) {
       alert(
         s,
         'critical',
-        `Stampede risk — train to ${nameOf(t.platform)} in ${Math.max(1, Math.ceil((t.tArr - s.t) / 60))} min`,
-        `${fmtN(t.alight)} getting off onto ${fmtN(counts[area.id])} already there: the platform will reach ${proj}%. Hold people at the FOB and the holding areas, keep the stairs clear, staff both stair heads.`,
+        'Stampede risk',
+        nameOf(t.platform),
+        `Train due in ${Math.max(1, Math.ceil((t.tArr - s.t) / 60))} min with about ${fmtN(t.alight)} getting off — the platform would reach ${proj}%. Suggested: hold passengers at the FOB and holding areas, keep the stairs clear.`,
         area.id,
-        { people: Math.round(counts[area.id]), cap: area.cap, pct: Math.round((counts[area.id] / area.cap) * 100) }
+        { people: Math.round(counts[area.id]), cap: area.cap, pct: Math.round((counts[area.id] / area.cap) * 100), projected: proj, crossed: 'waiting', note: `Train in ${Math.max(1, Math.ceil((t.tArr - s.t) / 60))} min · ${fmtN(t.alight)} off` }
       );
+      s.pending.push({ alertId: s.alertSeq, k: t.k, area: area.id });
     }
   }
 }
@@ -473,14 +633,22 @@ export function snapshot(s) {
     next,
     holdEntry: s.holdEntry,
     focus: [...s.params.focus],
-    entries: GATES.filter((g) => g.use !== 'out').map((g) => ({ id: g.id, name: g.name, side: g.side, zone: g.zone, count: Math.round(s.gateIn[g.id]) })),
-    exits: GATES.filter((g) => g.use !== 'in').map((g) => ({ id: g.id, name: g.name, side: g.side, zone: g.zone, count: Math.round(s.gateOut[g.id]) })),
+    entries: GATES.filter((g) => g.use !== 'out').map((g) => ({ id: g.id, name: g.name, side: g.side, zone: g.zone, capPerHour: gateCapacityPerHour(g), count: Math.round(s.gateIn[g.id]) })),
+    exits: GATES.filter((g) => g.use !== 'in').map((g) => ({ id: g.id, name: g.name, side: g.side, zone: g.zone, capPerHour: gateCapacityPerHour(g), count: Math.round(s.gateOut[g.id]) })),
     offTrains: Math.round(s.offTrains),
     onTrains: Math.round(s.onTrains),
     trainList: s.trains
       .filter((t) => t.tArr - s.t < 1800)
       .map((t) => ({
         k: t.k,
+        train: t.name,
+        code: t.code,
+        kind: t.kind,
+        color: TRAIN_KINDS[t.kind].color,
+        from: t.from,
+        coaches: t.coaches,
+        onboard: t.onboard,
+        service: t.brings && t.takes ? 'stops' : t.brings ? 'terminates' : 'starts',
         name: nameOf(t.platform),
         platform: t.platform,
         clock: clockText(t.tArr),
@@ -490,7 +658,8 @@ export function snapshot(s) {
         on: Math.round(t.board ?? 0),
         extra: !!t.extra,
       })),
-    alerts: s.alerts.map((a) => ({ ...a, clock: clockText(a.t) })).reverse(),
+    alerts: s.alerts.map((a) => ({ ...a, no: a.id, clock: clockText(a.t) })).reverse(),
+    events: { ...(s.params.events ?? {}) },
     advice: adviceFor(worst, next, s.holdEntry),
     trains: trainStages(s),
     log: s.log.slice(-4).reverse(),

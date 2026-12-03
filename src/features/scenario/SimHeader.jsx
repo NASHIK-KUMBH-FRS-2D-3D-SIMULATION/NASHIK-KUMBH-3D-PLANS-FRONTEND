@@ -1,5 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
-import { ASSUMPTIONS, defaultCapacity, FOCUS_AREAS, levelOf, PRESETS, SIM_SPEED, TRAIN_PLATFORMS } from '../../domain/crowdScenario.js';
+import { createPortal } from 'react-dom';
+import { REGION_GROUPS, SIM_AREA_OF_ZONE } from '../../data/regionGroups.js';
+import { ZM } from '../../data/zones.js';
+import { ASSUMPTIONS, defaultCapacity, PRESETS, TRAIN_PLATFORMS } from '../../domain/crowdScenario.js';
 import { useAppStore } from '../../store/useAppStore.js';
 import { Icon } from '../../ui/icons.jsx';
 import { scenarioRunner } from './scenarioRunner.js';
@@ -7,50 +10,49 @@ import { scenarioRunner } from './scenarioRunner.js';
 const fmt = (n) => Math.round(n).toLocaleString('en-IN');
 
 /**
- * Header counters while a simulation runs: entered, exited, inside, trains. Each opens the
- * matching list in the side drawer.
+ * Header group (always shown): the Simulation menu, then entered, exited, inside, trains and the
+ * simulated clock. Each counter opens its table in the side drawer; before a run they read 0.
  */
 export function SimStats() {
   const running = useAppStore((s) => s.scenario.running);
+  const paused = useAppStore((s) => s.scenario.paused);
   const drawer = useAppStore((s) => s.scenario.drawer);
   const snap = useAppStore((s) => s.scenarioSnap);
   const setScenario = useAppStore((s) => s.setScenario);
-  const paused = useAppStore((s) => s.scenario.paused);
-  if (!running || !snap) return null;
-  const open = (view) => setScenario({ drawer: drawer === view ? null : view });
-  const item = (view, label, value, extra) => (
-    <button type="button" className={drawer === view ? 'on' : ''} aria-pressed={drawer === view} onClick={() => open(view)}>
+  const v = running && snap ? snap : null;
+  const item = (view, label, value) => (
+    <button
+      type="button"
+      className={drawer === view ? 'on' : ''}
+      aria-pressed={drawer === view}
+      onClick={() => setScenario({ drawer: drawer === view ? null : view })}
+    >
       <small>{label}</small>
       <b>{value}</b>
-      {extra}
     </button>
   );
   return (
-    <div className="sim-stats" role="group" aria-label="Simulation counts (simulated)">
-      {item('entries', 'Entered', fmt(snap.entered))}
-      {item('exits', 'Exited', fmt(snap.exited))}
-      {item(
-        'inside',
-        'Inside',
-        fmt(snap.inside),
-        <em className={`lv lv-${levelOf(snap.pct)}`}>{snap.pct}%</em>
-      )}
-      {item('trains', 'Trains', `${snap.trainsArrived} in · ${snap.trainsDeparted} out`)}
+    <div className={`sim-stats ${v ? '' : 'idle'}`} role="group" aria-label="Crowd simulation">
+      <SimMenu />
+      {item('entries', 'Entered', fmt(v?.entered ?? 0))}
+      {item('exits', 'Exited', fmt(v?.exited ?? 0))}
+      {item('inside', 'Inside', fmt(v?.inside ?? 0))}
+      {item('trains', 'Trains in / out', v ? `${v.trainsArrived} / ${v.trainsDeparted}` : '0 / 0')}
       <span className="sim-clock" title="Simulated clock">
-        {snap.clock}
-        {paused ? ' · paused' : ''}
+        <small>{v ? (paused ? 'Paused' : 'Sim time') : 'Simulation'}</small>
+        <b>{v ? v.clock : 'Off'}</b>
       </span>
     </div>
   );
 }
 
-/** Bell with the number of unread warnings; opens the alerts timeline. */
+/** Bell with the number of unread warnings; opens the alerts list. */
 export function AlertsBell() {
   const sc = useAppStore((s) => s.scenario);
   const snap = useAppStore((s) => s.scenarioSnap);
   const setScenario = useAppStore((s) => s.setScenario);
-  if (!snap) return null;
-  const unread = snap.alerts.filter((a) => a.id > sc.seenAlerts && a.level !== 'info');
+  const alerts = snap?.alerts ?? [];
+  const unread = alerts.filter((a) => a.id > sc.seenAlerts && a.level !== 'info');
   const worst = unread.some((a) => a.level === 'critical') ? 'critical' : unread.length ? 'crowded' : '';
   const open = sc.drawer === 'alerts';
   return (
@@ -60,7 +62,12 @@ export function AlertsBell() {
       title="Crowd alerts"
       aria-label={unread.length ? `Crowd alerts, ${unread.length} new` : 'Crowd alerts'}
       aria-pressed={open}
-      onClick={() => setScenario({ drawer: open ? null : 'alerts', seenAlerts: snap.alerts[0]?.id ?? sc.seenAlerts })}
+      onClick={() =>
+        setScenario({
+          drawer: open ? null : 'alerts',
+          seenAlerts: alerts[0]?.id ?? sc.seenAlerts,
+        })
+      }
     >
       <Icon name="bell" />
       {unread.length ? <span className={`badge ${worst}`}>{unread.length > 9 ? '9+' : unread.length}</span> : null}
@@ -69,64 +76,82 @@ export function AlertsBell() {
 }
 
 const FIELDS = [
-  { key: 'entryPerMin', label: 'People entering per minute', min: 0, max: 2000, step: 5 },
-  { key: 'alightPerTrain', label: 'Getting off each train', min: 0, max: 6000, step: 50 },
-  { key: 'trainsPerHour', label: 'Trains per hour', min: 1, max: 30, step: 1 },
-  { key: 'capacity', label: 'Station capacity', min: 1000, max: 200000, step: 500 },
+  {
+    key: 'entryPerMin',
+    label: 'People entering per minute',
+    min: 0,
+    max: 2000,
+    step: 5,
+  },
+  {
+    key: 'alightPerTrain',
+    label: 'Getting off each arriving train',
+    min: 0,
+    max: 6000,
+    step: 50,
+  },
+  {
+    key: 'capacity',
+    label: 'Station capacity',
+    min: 1000,
+    max: 200000,
+    step: 500,
+  },
 ];
 
+/** − value + control for a small whole number. */
+function Stepper({ label, value, onChange, min = 0, max = 40 }) {
+  const set = (v) => onChange(Math.max(min, Math.min(max, Math.round(Number(v) || 0))));
+  return (
+    <label className="stepper">
+      <span>{label}</span>
+      <span className="ctl">
+        <button type="button" aria-label={`Fewer ${label.toLowerCase()}`} onClick={() => set(value - 1)}>
+          −
+        </button>
+        <input type="number" inputMode="numeric" min={min} max={max} value={value} onChange={(e) => set(e.target.value)} />
+        <button type="button" aria-label={`More ${label.toLowerCase()}`} onClick={() => set(value + 1)}>
+          +
+        </button>
+      </span>
+    </label>
+  );
+}
+
 /**
- * "Simulation" header menu (opens on hover or click): choose the area(s) and how busy, then start.
- * While running it also holds the controls: pause, stop, hold entry, crowded train.
+ * "Simulation" cell: opens a small dialog to pick the area, the crowd level and the trains per
+ * hour, then start. While running the same dialog holds the live controls.
  */
-export function SimMenu() {
+function SimMenu() {
   const sc = useAppStore((s) => s.scenario);
   const snap = useAppStore((s) => s.scenarioSnap);
   const setScenario = useAppStore((s) => s.setScenario);
   const [open, setOpen] = useState(false);
-  const [pinned, setPinned] = useState(false);
-  const [areas, setAreas] = useState(sc.focus);
+  const [regions, setRegions] = useState(sc.regions ?? []);
   const [level, setLevel] = useState(sc.preset);
+  const [arrive, setArrive] = useState(sc.trains.arrive ?? PRESETS[sc.preset].trainsPerHour);
+  const [depart, setDepart] = useState(sc.trains.depart ?? PRESETS[sc.preset].trainsPerHour);
   const [surgePf, setSurgePf] = useState('PF1');
-  const wrap = useRef(null);
-  const timer = useRef(0);
+  const dialog = useRef(null);
 
   useEffect(() => {
     if (!open) return undefined;
-    const onDown = (e) => {
-      if (wrap.current && !wrap.current.contains(e.target)) {
-        setOpen(false);
-        setPinned(false);
-      }
-    };
-    const onKey = (e) => {
-      if (e.key === 'Escape') {
-        setOpen(false);
-        setPinned(false);
-      }
-    };
-    document.addEventListener('pointerdown', onDown);
+    dialog.current?.querySelector('button, input')?.focus();
+    const onKey = (e) => e.key === 'Escape' && setOpen(false);
     document.addEventListener('keydown', onKey);
-    return () => {
-      document.removeEventListener('pointerdown', onDown);
-      document.removeEventListener('keydown', onKey);
-    };
+    return () => document.removeEventListener('keydown', onKey);
   }, [open]);
 
-  const enter = () => {
-    clearTimeout(timer.current);
-    setOpen(true);
+  const pickLevel = (key) => {
+    setLevel(key);
+    // Trains follow the crowd level unless the user is mid-run with their own numbers
+    setArrive(PRESETS[key].trainsPerHour);
+    setDepart(PRESETS[key].trainsPerHour);
   };
-  const leave = () => {
-    clearTimeout(timer.current);
-    timer.current = window.setTimeout(() => {
-      // Stay open while typing in it or after a click opened it
-      if (pinned || wrap.current?.contains(document.activeElement)) return;
-      setOpen(false);
-    }, 280);
-  };
-
-  const toggleArea = (id) => setAreas((a) => (a.includes(id) ? a.filter((x) => x !== id) : [...a, id]));
+  const toggleRegion = (z) => setRegions((a) => (a.includes(z) ? a.filter((x) => x !== z) : [...a, z]));
+  const toggleGroup = (zones) => setRegions((a) => (zones.every((z) => a.includes(z)) ? a.filter((x) => !zones.includes(x)) : [...new Set([...a, ...zones])]));
+  /** Simulation areas covered by the chosen regions (none chosen = entire station). */
+  const focus = [...new Set(regions.map((z) => SIM_AREA_OF_ZONE[z]).filter(Boolean))];
   const base = { ...PRESETS[level], capacity: defaultCapacity() };
   const setNum = (f, raw) => {
     const v = Math.max(f.min, Math.min(f.max, Number(raw) || 0));
@@ -134,140 +159,176 @@ export function SimMenu() {
     if (sc.running) scenarioRunner.setParams({ [f.key]: v });
   };
   const start = () => {
-    scenarioRunner.start(level, areas);
+    scenarioRunner.start(level, focus, { arrive, depart }, regions);
     setOpen(false);
-    setPinned(false);
   };
-  const changed = sc.running && (level !== sc.preset || areas.join() !== sc.focus.join());
+  const changed =
+    sc.running && (level !== sc.preset || regions.join() !== (sc.regions ?? []).join() || arrive !== sc.trains.arrive || depart !== sc.trains.depart);
 
   return (
-    <div className="simmenu" ref={wrap} onMouseEnter={enter} onMouseLeave={leave}>
-      <button
-        type="button"
-        className={`hbtn ${sc.running ? 'live' : ''}`}
-        aria-haspopup="dialog"
-        aria-expanded={open}
-        onClick={() => {
-          setOpen(!pinned);
-          setPinned(!pinned);
-        }}
-      >
+    <div className="simmenu">
+      <button type="button" className={`sim-open ${open ? 'on' : ''}`} aria-haspopup="dialog" aria-expanded={open} onClick={() => setOpen(!open)}>
         <Icon name="crowd" />
         <span>Simulation</span>
-        {sc.running ? <i className="live-dot" aria-label="running" /> : null}
         <Icon name="chevD" size="sm" />
       </button>
 
-      {open ? (
-        <div className="simpop" role="dialog" aria-label="Crowd simulation">
-          <div className="simpop-sec">
-            <h4>Area</h4>
-            <div className="chips" role="group" aria-label="Area">
-              <button type="button" className={areas.length ? '' : 'on'} aria-pressed={!areas.length} onClick={() => setAreas([])}>
-                Whole station
-              </button>
-              {FOCUS_AREAS.map((a) => (
-                <button key={a.id} type="button" className={areas.includes(a.id) ? 'on' : ''} aria-pressed={areas.includes(a.id)} onClick={() => toggleArea(a.id)}>
-                  {a.name}
-                </button>
-              ))}
-            </div>
-            <p className="hint">Pick one or more. The rest of the station stays light.</p>
-          </div>
+      {open
+        ? createPortal(
+            <div className="sim-modal-wrap" onPointerDown={(e) => e.target === e.currentTarget && setOpen(false)}>
+              <div className="sim-modal" role="dialog" aria-modal="true" aria-label="Crowd simulation" ref={dialog}>
+                <header>
+                  <h3>Crowd simulation</h3>
+                  <button type="button" className="ibtn" aria-label="Close" title="Close" onClick={() => setOpen(false)}>
+                    <Icon name="x" />
+                  </button>
+                </header>
 
-          <div className="simpop-sec">
-            <h4>Crowd</h4>
-            <div className="levels" role="radiogroup" aria-label="Crowd">
-              {Object.entries(PRESETS).map(([key, p]) => (
-                <label key={key} className={`${level === key ? 'on' : ''} pr-${key}`}>
-                  <input type="radio" name="sim-level" value={key} checked={level === key} onChange={() => setLevel(key)} />
-                  <b>{p.label}</b>
-                  <small>{p.hint}</small>
-                </label>
-              ))}
-            </div>
-          </div>
+                <div className="sim-body">
+                  <section>
+                    <h4>
+                      Area <small>{regions.length ? `${regions.length} selected` : 'entire station'}</small>
+                    </h4>
+                    <label className={`rg-all ${regions.length ? '' : 'on'}`}>
+                      <input type="checkbox" checked={!regions.length} onChange={() => setRegions([])} />
+                      <span className="mark" aria-hidden="true" />
+                      Entire station
+                    </label>
+                    <div className="rg-groups">
+                      {REGION_GROUPS.map((g) => {
+                        const zones = g.zones.filter((z) => SIM_AREA_OF_ZONE[z] && ZM[z]);
+                        if (!zones.length) return null;
+                        const all = zones.every((z) => regions.includes(z));
+                        return (
+                          <fieldset key={g.id} className="rg">
+                            <legend>
+                              <button type="button" className={all ? 'on' : ''} aria-pressed={all} onClick={() => toggleGroup(zones)}>
+                                {g.name}
+                              </button>
+                            </legend>
+                            {zones.map((z) => (
+                              <label key={z} className={regions.includes(z) ? 'on' : ''}>
+                                <input type="checkbox" checked={regions.includes(z)} onChange={() => toggleRegion(z)} />
+                                <span className="mark" aria-hidden="true" />
+                                <i style={{ background: ZM[z].col }} aria-hidden="true" />
+                                {ZM[z].name}
+                              </label>
+                            ))}
+                          </fieldset>
+                        );
+                      })}
+                    </div>
+                  </section>
 
-          <details className="simpop-sec nums">
-            <summary>
-              <Icon name="chevR" size="sm" />
-              Numbers
-            </summary>
-            {FIELDS.map((f) => (
-              <label key={f.key} className="num">
-                <span>{f.label}</span>
-                <input
-                  type="number"
-                  inputMode="numeric"
-                  min={f.min}
-                  max={f.max}
-                  step={f.step}
-                  value={sc.custom[f.key] ?? base[f.key]}
-                  onChange={(e) => setNum(f, e.target.value)}
-                />
-              </label>
-            ))}
-            {Object.keys(sc.custom).length ? (
-              <button type="button" className="link" onClick={() => setScenario({ custom: {} })}>
-                Reset to {PRESETS[level].label.toLowerCase()} numbers
-              </button>
-            ) : null}
-            <p className="hint">
-              Capacity is {ASSUMPTIONS.personsPerM2} person per m² of platforms, FOBs and halls; levels busy {ASSUMPTIONS.levels[0]}%, crowded{' '}
-              {ASSUMPTIONS.levels[1]}%, critical {ASSUMPTIONS.levels[2]}%. Assumptions — {ASSUMPTIONS.note}.
-            </p>
-          </details>
+                  <section>
+                    <h4>Crowd</h4>
+                    <div className="seg" role="radiogroup" aria-label="Crowd">
+                      {Object.entries(PRESETS).map(([key, p]) => (
+                        <button
+                          key={key}
+                          type="button"
+                          role="radio"
+                          aria-checked={level === key}
+                          className={`${level === key ? 'on' : ''} pr-${key}`}
+                          onClick={() => pickLevel(key)}
+                        >
+                          <b>{p.label}</b>
+                          <small>{p.hint}</small>
+                        </button>
+                      ))}
+                    </div>
+                  </section>
 
-          {sc.running && snap ? (
-            <div className="simpop-sec acts">
-              <h4>During the run</h4>
-              <div className="row">
-                <button type="button" className={`btn ${snap.holdEntry ? 'danger' : ''}`} aria-pressed={snap.holdEntry} onClick={() => scenarioRunner.setHoldEntry(!snap.holdEntry)}>
-                  <Icon name="gate" size="sm" />
-                  {snap.holdEntry ? 'Open the gates' : 'Hold entry at gates'}
-                </button>
+                  <section>
+                    <h4>Trains per hour</h4>
+                    <div className="steppers">
+                      <Stepper label="Arriving" value={arrive} onChange={setArrive} />
+                      <Stepper label="Departing" value={depart} onChange={setDepart} />
+                    </div>
+                  </section>
+
+                  <details className="nums">
+                    <summary>
+                      <Icon name="chevR" size="sm" />
+                      Adjust numbers
+                    </summary>
+                    {FIELDS.map((f) => (
+                      <label key={f.key} className="num">
+                        <span>{f.label}</span>
+                        <input
+                          type="number"
+                          inputMode="numeric"
+                          min={f.min}
+                          max={f.max}
+                          step={f.step}
+                          value={sc.custom[f.key] ?? base[f.key]}
+                          onChange={(e) => setNum(f, e.target.value)}
+                        />
+                      </label>
+                    ))}
+                    {Object.keys(sc.custom).length ? (
+                      <button type="button" className="link" onClick={() => setScenario({ custom: {} })}>
+                        Reset to the {PRESETS[level].label.toLowerCase()} numbers
+                      </button>
+                    ) : null}
+                    <p className="hint">Capacity is {ASSUMPTIONS.personsPerM2} person per m² of platforms, FOBs and halls (assumption, not verified).</p>
+                  </details>
+
+                  {sc.running && snap ? (
+                    <section className="acts">
+                      <button
+                        type="button"
+                        className={`btn ${snap.holdEntry ? 'danger' : ''}`}
+                        aria-pressed={snap.holdEntry}
+                        onClick={() => scenarioRunner.setHoldEntry(!snap.holdEntry)}
+                      >
+                        <Icon name="gate" size="sm" />
+                        {snap.holdEntry ? 'Open the gates' : 'Hold entry at gates'}
+                      </button>
+                      <div className="row">
+                        <button type="button" className="btn" onClick={() => scenarioRunner.surge(surgePf)}>
+                          <Icon name="train" size="sm" />
+                          Send a crowded train to
+                        </button>
+                        <select aria-label="Platform" value={surgePf} onChange={(e) => setSurgePf(e.target.value)}>
+                          {TRAIN_PLATFORMS.map((t) => (
+                            <option key={t.id} value={t.id}>
+                              {t.name}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+                    </section>
+                  ) : null}
+                </div>
+
+                <footer>
+                  {sc.running ? (
+                    <>
+                      <button type="button" className="btn" onClick={() => scenarioRunner.togglePause()}>
+                        <Icon name={sc.paused ? 'play' : 'pause'} size="sm" />
+                        {sc.paused ? 'Resume' : 'Pause'}
+                      </button>
+                      <button type="button" className="btn" onClick={() => scenarioRunner.stop()}>
+                        <Icon name="stop" size="sm" />
+                        Stop
+                      </button>
+                      <button type="button" className="btn primary" disabled={!changed} onClick={start}>
+                        Apply changes
+                      </button>
+                    </>
+                  ) : (
+                    <button type="button" className="btn primary wide" onClick={start}>
+                      <Icon name="play" size="sm" />
+                      Start simulation
+                    </button>
+                  )}
+                </footer>
               </div>
-              <div className="row">
-                <button type="button" className="btn" onClick={() => scenarioRunner.surge(surgePf)}>
-                  <Icon name="train" size="sm" />
-                  Crowded train to
-                </button>
-                <select aria-label="Platform" value={surgePf} onChange={(e) => setSurgePf(e.target.value)}>
-                  {TRAIN_PLATFORMS.map((t) => (
-                    <option key={t.id} value={t.id}>
-                      {t.name}
-                    </option>
-                  ))}
-                </select>
-              </div>
-            </div>
-          ) : null}
-
-          <div className="simpop-foot">
-            {sc.running ? (
-              <>
-                <button type="button" className="btn" onClick={() => scenarioRunner.togglePause()}>
-                  <Icon name={sc.paused ? 'play' : 'pause'} size="sm" />
-                  {sc.paused ? 'Resume' : 'Pause'}
-                </button>
-                <button type="button" className="btn" onClick={() => scenarioRunner.stop()}>
-                  <Icon name="stop" size="sm" />
-                  Stop
-                </button>
-                <button type="button" className="btn primary" disabled={!changed} onClick={start}>
-                  Restart
-                </button>
-              </>
-            ) : (
-              <button type="button" className="btn primary wide" onClick={start}>
-                <Icon name="play" size="sm" />
-                Start simulation
-              </button>
-            )}
-          </div>
-          <p className="simpop-note">Simulated — model output, not live counts. Time runs {SIM_SPEED}× faster.</p>
-        </div>
-      ) : null}
+            </div>,
+            document.body,
+          )
+        : null}
     </div>
   );
 }

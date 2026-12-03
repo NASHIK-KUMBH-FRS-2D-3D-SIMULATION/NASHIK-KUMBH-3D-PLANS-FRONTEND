@@ -1,5 +1,5 @@
-import { useEffect } from 'react';
-import { FOCUS_AREAS, LEVEL_TEXT, levelOf } from '../../domain/crowdScenario.js';
+import { useEffect, useState } from 'react';
+import { ASSUMPTIONS, FOCUS_AREAS, LEVEL_TEXT, levelOf, TRAIN_KINDS } from '../../domain/crowdScenario.js';
 import { useAppStore } from '../../store/useAppStore.js';
 import { Icon } from '../../ui/icons.jsx';
 
@@ -14,6 +14,7 @@ const TABS = [
 ];
 
 const ZONE_OF_AREA = Object.fromEntries(FOCUS_AREAS.map((a) => [a.id, a.zone]));
+const SIDES = ['Station Road side', 'PF-4 side'];
 
 /** Thin bar showing how full something is. */
 const Fill = ({ pct }) => (
@@ -22,73 +23,86 @@ const Fill = ({ pct }) => (
   </span>
 );
 
-/** Gate list (entries or exits) with counts, and the train line at the end. */
-function GateList({ rows, total, trainRow }) {
+/** Entries or exits: location, its capacity per hour and how many have passed so far. */
+function GateTable({ rows, total, countLabel, trainRow }) {
   const go = useAppStore((s) => s.setCurrentRegion);
-  const sides = ['Station Road side', 'PF-4 side'];
-  const max = Math.max(1, ...rows.map((r) => r.count));
   return (
-    <>
-      <div className="dr-total">
-        <span>{fmt(total)}</span>
-        <small>people in total</small>
-      </div>
-      {sides.map((side) => (
-        <section key={side}>
-          <h5>{side}</h5>
-          <ul className="dr-rows">
-            {rows
-              .filter((r) => r.side === side)
-              .map((r) => (
-                <li key={r.id}>
-                  <button type="button" title="Show on the map" onClick={() => go(r.zone)}>
-                    <span className="nm">{r.name}</span>
-                    <span className="ct">{fmt(r.count)}</span>
-                    <span className="share" aria-hidden="true">
-                      <i style={{ width: `${(r.count / max) * 100}%` }} />
-                    </span>
-                  </button>
-                </li>
-              ))}
-          </ul>
-        </section>
+    <table className="dt">
+      <thead>
+        <tr>
+          <th>Location</th>
+          <th className="n">Capacity / hr</th>
+          <th className="n">{countLabel}</th>
+        </tr>
+      </thead>
+      {SIDES.map((side) => (
+        <tbody key={side}>
+          <tr className="grp">
+            <th colSpan={3}>{side}</th>
+          </tr>
+          {rows
+            .filter((r) => r.side === side)
+            .map((r) => (
+              <tr key={r.id} className="link-row" tabIndex={0} title="Show on the map" onClick={() => go(r.zone)} onKeyDown={(e) => e.key === 'Enter' && go(r.zone)}>
+                <td>{r.name}</td>
+                <td className="n muted">{fmt(r.capPerHour)}</td>
+                <td className="n">{fmt(r.count)}</td>
+              </tr>
+            ))}
+        </tbody>
       ))}
-      <ul className="dr-rows">
-        <li className="plain">
-          <span className="nm">{trainRow[0]}</span>
-          <span className="ct">{fmt(trainRow[1])}</span>
-        </li>
-      </ul>
-    </>
+      <tfoot>
+        <tr>
+          <td>{trainRow[0]}</td>
+          <td className="n muted">—</td>
+          <td className="n">{fmt(trainRow[1])}</td>
+        </tr>
+        <tr className="total">
+          <td>Total</td>
+          <td />
+          <td className="n">{fmt(total)}</td>
+        </tr>
+      </tfoot>
+    </table>
   );
 }
 
 /**
- * Right-side drawer for the simulation: alerts timeline, entries, exits, people inside by area,
- * and trains. Opened from the header counters and the bell.
+ * Right-side drawer for the crowd simulation, full window height: alerts timeline, entries,
+ * exits, people inside by area and the trains timeline. Opens from the header counters and the
+ * bell; can be widened.
  */
 export function SimDrawer() {
   const view = useAppStore((s) => s.scenario.drawer);
+  const running = useAppStore((s) => s.scenario.running);
   const snap = useAppStore((s) => s.scenarioSnap);
   const setScenario = useAppStore((s) => s.setScenario);
   const go = useAppStore((s) => s.setCurrentRegion);
+  const [wide, setWide] = useState(false);
+  const mode = useAppStore((s) => s.mode);
 
   // The camera card steps aside while the drawer is open
   useEffect(() => {
-    document.documentElement.dataset.scn = view && snap ? 'open' : '';
+    document.documentElement.dataset.scn = view && mode === '3d' ? (wide ? 'wide' : 'open') : '';
     return () => {
       document.documentElement.dataset.scn = '';
     };
-  }, [view, snap]);
+  }, [view, wide, mode]);
 
-  if (!view || !snap) return null;
-  const setView = (v) => setScenario(v === 'alerts' ? { drawer: v, seenAlerts: snap.alerts[0]?.id ?? 0 } : { drawer: v });
+  if (!view || mode !== '3d') return null;
+  const v = running ? snap : null;
+  const setView = (id) => setScenario(id === 'alerts' ? { drawer: id, seenAlerts: snap?.alerts[0]?.id ?? 0 } : { drawer: id });
 
   return (
-    <aside className="drawer" aria-label="Simulation details">
+    <aside className={`drawer ${wide ? 'wide' : ''}`} aria-label="Crowd simulation details">
       <header>
-        <h3>Crowd simulation</h3>
-        <span className="sim-tag">Simulated</span>
+        <div>
+          <h3>Crowd simulation</h3>
+          <small>{v ? `Simulated · ${v.clock}` : 'Simulated · not running'}</small>
+        </div>
+        <button type="button" className="ibtn" title={wide ? 'Narrow' : 'Widen'} aria-label={wide ? 'Narrow the panel' : 'Widen the panel'} onClick={() => setWide(!wide)}>
+          <Icon name={wide ? 'collapse' : 'expand'} />
+        </button>
         <button type="button" className="ibtn" aria-label="Close" title="Close" onClick={() => setScenario({ drawer: null })}>
           <Icon name="x" />
         </button>
@@ -102,98 +116,171 @@ export function SimDrawer() {
       </nav>
 
       <div className="dr-body">
-        {view === 'alerts' ? (
-          snap.alerts.length ? (
-            <ol className="timeline">
-              {snap.alerts.map((a) => (
-                <li key={a.id} className={`lv-${a.level}`}>
-                  <time>{a.clock}</time>
-                  <div>
-                    <b>{a.title}</b>
-                    <p>{a.text}</p>
-                    {a.pct != null ? (
-                      <div className="snap">
-                        <Fill pct={a.pct} />
-                        <span>
-                          {fmt(a.people)} / {fmt(a.cap)} · {a.pct}%
-                        </span>
-                        {a.area ? (
-                          <button type="button" className="link" onClick={() => go(ZONE_OF_AREA[a.area] ?? null)}>
-                            Show
-                          </button>
-                        ) : null}
-                      </div>
-                    ) : null}
-                  </div>
-                </li>
-              ))}
-            </ol>
+        {!v ? (
+          <p className="dr-empty">Start a simulation from the Simulation menu in the header to see entries, exits, people inside, trains and alerts here.</p>
+        ) : null}
+
+        {v && view === 'alerts' ? (
+          v.alerts.length ? (
+            <table className="dt alerts-t">
+              <thead>
+                <tr>
+                  <th>Time</th>
+                  <th>Alert</th>
+                  <th className="n">People / capacity</th>
+                  <th className="n">Full</th>
+                  <th>Over?</th>
+                  <th>Do now</th>
+                </tr>
+              </thead>
+              <tbody>
+                {v.alerts.map((a) => {
+                  const zone = a.area ? (ZONE_OF_AREA[a.area] ?? null) : null;
+                  return (
+                    <tr
+                      key={a.id}
+                      className={`lv-${a.level} ${zone ? 'link-row' : ''}`}
+                      tabIndex={zone ? 0 : undefined}
+                      title={zone ? 'Show on the map' : undefined}
+                      onClick={zone ? () => go(zone) : undefined}
+                      onKeyDown={zone ? (e) => e.key === 'Enter' && go(zone) : undefined}
+                    >
+                      <td className="tm">
+                        {a.clock}
+                        <small>#{a.no}</small>
+                      </td>
+                      <td>
+                        <b className="ty">{a.type}</b>
+                        <small>{a.location}</small>
+                      </td>
+                      <td className="n">{a.pct != null ? `${fmt(a.people)} / ${fmt(a.cap)}` : '—'}</td>
+                      <td className="n pc">{a.pct == null ? '—' : a.projected ? `${a.pct}→${a.projected}%` : `${a.pct}%`}</td>
+                      <td className={`yn yn-${a.crossed ?? 'none'}`}>{a.crossed === 'yes' ? 'Yes' : a.crossed === 'no' ? 'No' : a.crossed === 'waiting' ? 'Wait' : '—'}</td>
+                      <td>
+                        {a.action}
+                        {a.note ? <small>{a.note}</small> : null}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
           ) : (
             <p className="dr-empty">No alerts yet. Crowd warnings appear here as they happen.</p>
           )
         ) : null}
 
-        {view === 'entries' ? <GateList rows={snap.entries} total={snap.entered} trainRow={['Got off trains', snap.offTrains]} /> : null}
-        {view === 'exits' ? <GateList rows={snap.exits} total={snap.exited} trainRow={['Boarded trains', snap.onTrains]} /> : null}
+        {v && view === 'entries' ? <GateTable rows={v.entries} total={v.entered} countLabel="Entered" trainRow={['Got off trains', v.offTrains]} /> : null}
+        {v && view === 'exits' ? <GateTable rows={v.exits} total={v.exited} countLabel="Exited" trainRow={['Boarded trains', v.onTrains]} /> : null}
 
-        {view === 'inside' ? (
+        {v && view === 'inside' ? (
           <>
-            <div className="dr-total">
-              <span>{fmt(snap.inside)}</span>
-              <small>
-                inside of {fmt(snap.capacity)} · {snap.pct}% · {LEVEL_TEXT[levelOf(snap.pct)]}
-              </small>
-            </div>
-            <ul className="dr-rows">
-              {snap.areas.map((a) => (
-                <li key={a.id}>
-                  <button type="button" title="Show on the map" onClick={() => go(ZONE_OF_AREA[a.id] ?? null)}>
-                    <span className="nm">{a.name}</span>
-                    <span className="ct">
-                      {fmt(a.people)} <small>/ {fmt(a.cap)}</small>
-                    </span>
-                    <span className={`pc lv-${a.level}`}>{a.pct}%</span>
-                    <Fill pct={a.pct} />
-                  </button>
-                </li>
-              ))}
-            </ul>
-            {snap.next ? (
-              <p className="dr-foot">
-                Next train: {snap.next.name}, {snap.next.inMin ? `in ${snap.next.inMin} min` : 'arriving'} — {fmt(snap.next.alight)} getting off, platform
-                will be {snap.next.projectedPct}% full.
-              </p>
-            ) : null}
+            <table className="dt">
+              <thead>
+                <tr>
+                  <th>Area</th>
+                  <th className="n">Capacity</th>
+                  <th className="n">Now</th>
+                  <th className="n">Occupancy</th>
+                </tr>
+              </thead>
+              <tbody>
+                {v.areas.map((a) => (
+                  <tr key={a.id} className="link-row" tabIndex={0} title="Show on the map" onClick={() => go(ZONE_OF_AREA[a.id] ?? null)} onKeyDown={(e) => e.key === 'Enter' && go(ZONE_OF_AREA[a.id] ?? null)}>
+                    <td>{a.name}</td>
+                    <td className="n muted">{fmt(a.cap)}</td>
+                    <td className="n">{fmt(a.people)}</td>
+                    <td className="n occ">
+                      <span className={`pc lv-${a.level}`}>{a.pct}%</span>
+                      <Fill pct={a.pct} />
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+              <tfoot>
+                <tr className="total">
+                  <td>Station</td>
+                  <td className="n">{fmt(v.capacity)}</td>
+                  <td className="n">{fmt(v.inside)}</td>
+                  <td className="n occ">
+                    <span className={`pc lv-${levelOf(v.pct)}`}>{v.pct}%</span>
+                    <Fill pct={v.pct} />
+                  </td>
+                </tr>
+              </tfoot>
+            </table>
+            <p className="dr-foot">
+              {LEVEL_TEXT[v.level]}
+              {v.next ? ` · Next train ${v.next.name}, ${v.next.inMin ? `in ${v.next.inMin} min` : 'arriving'}: ${fmt(v.next.alight)} getting off, platform will be ${v.next.projectedPct}% full.` : ''}
+              <br />
+              Capacity: {ASSUMPTIONS.personsPerM2} person per m² of walkable area (assumption, not verified).
+            </p>
           </>
         ) : null}
 
-        {view === 'trains' ? (
+        {v && view === 'trains' ? (
           <>
-            <div className="dr-total two">
+            <div className="dr-sum">
               <div>
-                <span>{snap.trainsArrived}</span>
+                <b>{v.trainsArrived}</b>
                 <small>arrived</small>
               </div>
               <div>
-                <span>{snap.trainsDeparted}</span>
+                <b>{v.trainsDeparted}</b>
                 <small>departed</small>
               </div>
+              <div>
+                <b>{fmt(v.offTrains)}</b>
+                <small>got off</small>
+              </div>
+              <div>
+                <b>{fmt(v.onTrains)}</b>
+                <small>boarded</small>
+              </div>
             </div>
-            <ul className="dr-rows trains">
-              {[...snap.trainList].reverse().map((t) => (
-                <li key={t.k} className={`st-${t.state.replace(' ', '-')}`}>
+            <div className="kinds" aria-label="Train types">
+              {Object.values(TRAIN_KINDS).map((k) => (
+                <span key={k.code}>
+                  <i style={{ background: k.color }} />
+                  {k.name}
+                </span>
+              ))}
+            </div>
+            <ol className="tl-trains">
+              {[...v.trainList].reverse().map((t) => (
+                <li key={t.k} className={`st-${t.state.replace(' ', '-')}`} style={{ '--tc': t.color }}>
                   <time>{t.clock}</time>
-                  <span className="nm">
-                    {t.name}
-                    {t.extra ? <em> · extra, crowded</em> : null}
-                    <small>{t.state === 'due' ? `due in ${t.inMin} min` : t.state}</small>
+                  <span className="node" aria-hidden="true">
+                    <Icon name="train" size="sm" />
                   </span>
-                  <span className="ct">
-                    {fmt(t.off)} off{t.state === 'at platform' || t.state === 'departed' ? ` · ${fmt(t.on)} on` : ''}
-                  </span>
+                  <div className="body">
+                    <div className="top">
+                      <b>{t.train}</b>
+                      <code>{t.code}</code>
+                      <span className={`state st-${t.state.replace(' ', '-')}`}>{t.state === 'due' ? `in ${t.inMin} min` : t.state}</span>
+                    </div>
+                    <small>
+                      {t.name} · {t.from} · {t.coaches} coaches
+                    </small>
+                    <dl>
+                      <div>
+                        <dt>On board</dt>
+                        <dd>{fmt(t.onboard)}</dd>
+                      </div>
+                      <div>
+                        <dt>Getting off</dt>
+                        <dd>{fmt(t.off)}</dd>
+                      </div>
+                      <div>
+                        <dt>Boarding</dt>
+                        <dd>{t.state === 'at platform' || t.state === 'departed' ? fmt(t.on) : '—'}</dd>
+                      </div>
+                    </dl>
+                  </div>
                 </li>
               ))}
-            </ul>
+            </ol>
+            <p className="dr-foot">Train types and run codes are simulated, not the real timetable.</p>
           </>
         ) : null}
       </div>

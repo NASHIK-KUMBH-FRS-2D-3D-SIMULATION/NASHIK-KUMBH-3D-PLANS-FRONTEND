@@ -6,7 +6,7 @@ import { ProfileMenu } from '../features/navigation/ProfileMenu.jsx';
 import { SideMenu } from '../features/navigation/SideMenu.jsx';
 import { Plan2D } from '../features/plan2d/Plan2D.jsx';
 import { SimDrawer } from '../features/scenario/SimDrawer.jsx';
-import { AlertsBell, SimMenu, SimStats } from '../features/scenario/SimHeader.jsx';
+import { AlertsBell, SimStats } from '../features/scenario/SimHeader.jsx';
 import { useAppStore } from '../store/useAppStore.js';
 import { Brand } from '../ui/Brand.jsx';
 import { Icon } from '../ui/icons.jsx';
@@ -93,23 +93,22 @@ export function App() {
       <Brand />
       <span className="brand-sep" aria-hidden="true" />
       <h1>Nasik Road Railway Station</h1>
-      <span className="hsp" />
-      <SimStats />
-      <span className="hsp" />
-      <SimMenu />
-      <AlertsBell />
-      <SegmentSwitch
-        className="seg-follow"
-        ariaLabel="Follow fly-through"
-        icon="follow"
-        value={followActive ? followKind : 'off'}
-        onChange={setFollow}
-        options={[
-          { value: 'off', label: 'Off', title: 'Follow off' },
-          { value: 'inside', label: 'Inside', title: 'Walk inside at eye level: main entrance → platforms → FOBs, end to end' },
-          { value: 'outside', label: 'Outside', title: 'Aerial fly-through: whole station Manmad end → Devlali end, then the regions' },
-        ]}
-      />
+      {/* Crowd simulation lives in the 3D view only */}
+      <div className="hdr-center">{mode === '3d' ? <SimStats /> : null}</div>
+      {mode === '3d' ? (
+        <SegmentSwitch
+          className="seg-follow"
+          ariaLabel="Follow fly-through"
+          icon="follow"
+          value={followActive ? followKind : 'off'}
+          onChange={setFollow}
+          options={[
+            { value: 'off', label: 'Off', title: 'Follow off' },
+            { value: 'inside', label: 'Inside', title: 'Walk inside at eye level: main entrance → platforms → FOBs, end to end' },
+            { value: 'outside', label: 'Outside', title: 'Aerial fly-through: whole station Manmad end → Devlali end, then the regions' },
+          ]}
+        />
+      ) : null}
       <TextSwitch
         ariaLabel="3D view"
         title="Switch between the 2D plan and the 3D digital twin"
@@ -130,6 +129,7 @@ export function App() {
         onChange={(on) => setTheme(on ? 'dark' : 'light')}
       />
       <span className="hdr-div" aria-hidden="true" />
+      {mode === '3d' ? <AlertsBell /> : null}
       <ProfileMenu />
     </>
   );
@@ -145,8 +145,9 @@ export function App() {
           </Suspense>
         )}
         <RegionBar />
-        <SimDrawer />
       </Layout>
+
+      <SimDrawer />
 
       <SideMenu onJumpToPoint={(pointId) => setJumpRequest({ pointId, seq: Date.now() })} />
       <DetailsModal />
