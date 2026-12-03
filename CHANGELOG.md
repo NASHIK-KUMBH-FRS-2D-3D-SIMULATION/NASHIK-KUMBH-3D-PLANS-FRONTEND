@@ -368,3 +368,14 @@
 - Tiled walls with a maroon dado, flat roof with parapet and a black overhead water tank, louvred ventilation band.
 - Three screened entrances facing the platform, with blue-on-white signs: पुरुष / GENTS, दिव्यांगजन / ACCESSIBLE (wheelchair symbol), महिला / LADIES. Rooftop board शौचालय / TOILETS.
 - Wash basins with a mirror at the east end. Label and a Street View zone added; the simulated lamp post that fell on the spot is skipped.
+
+## Post office and RPF moved onto Platform 1
+- **RPF post** (`RPF_PF1`) and **India Post Transit Mail Office** (`POST_PF1`) now stand on the PF-1 deck, facing the tracks. Both were previously outside the platform.
+- Order along PF-1 towards the Devlali end: washrooms (x 131–147) → RPF post (x 152.5–167.5) → India Post office (x 190.5–203.5) → platform end. The SSE / Tele office, SSE / Signal office and Relay / IPS room follow outside the platform towards the yards (unchanged plan buildings).
+- Both blocks are on the platform's back side, clear of the FOB-5 stairs and deck, the walking routes, the PF-1 OFC trench and every camera / JB.
+- They keep their boards (RPF Helpline 182; India Post with the Nasik Road R.S. Transit Mail Office panel), doors, windows and the red letter box, now on the platform face.
+- `PF1_BLOCKS` keeps lamp posts off all three blocks. Street View zones were moved to platform level.
+
+## FOB access points clearly shown (no continuous cage)
+- **Openings:** the FOB lattice parapets now open at every access point (stairs and folded-ramp stairs, escalators, lift doors, end stairs and the PF-4 back-road slope), with a heavier post on each edge of the opening. Previously the railing ran unbroken across them and the deck read as a closed cage. Roof posts are never placed inside an opening; there is one at each edge.
+- **Markings:** at each access there is a yellow tactile warning band on the deck edge, and an overhead blue direction sign facing along the deck, e.g. "प्लेटफार्म 1 / ↓ Platform 1 · Stairs", "↓ Platforms 2 / 3 · Escalator", "Platform 4 · Lift", "निकास / ↓ Exit · Stairs" (IRWM Jan 2026 para 410(1)(d)). Signs hang 2.3 m above the deck at their lower edge, above the 2 m head-clearance rule.

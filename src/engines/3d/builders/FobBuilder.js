@@ -151,6 +151,47 @@ export function buildFobs({ groups, materials, labels }) {
     truss.push(tq.matrix.clone());
   };
 
+  /** Where a connector meets the deck: deck side (−1 west / +1 east), plan-y span, kind, destination. */
+  const DEST = { PF4: 'Platform 4', PF3: 'Platform 3', PF2: 'Platform 2', ISL: 'Platforms 2 / 3', PF1: 'Platform 1', END: 'Exit' };
+  const DEST_HI = { PF4: 'प्लेटफार्म 4', PF3: 'प्लेटफार्म 3', PF2: 'प्लेटफार्म 2', ISL: 'प्लेटफार्म 2 / 3', PF1: 'प्लेटफार्म 1', END: 'निकास' };
+  const accessOf = (c) => {
+    const dest = { en: DEST[c.band] ?? 'Exit', hi: DEST_HI[c.band] ?? 'निकास' };
+    if (c.kind === 'framp') return { side: c.side, a0: cy(c.band) - 4, a1: cy(c.band) + 4, kind: 'Stairs', dest };
+    if (c.kind === 'stair') {
+      const [a0, a1] = c.y0 != null ? [c.y0, c.y1] : [cy(c.band) - 4, cy(c.band) + 4];
+      return { side: c.side, a0, a1, kind: 'Stairs', dest };
+    }
+    if (c.kind === 'esc') return { side: 1, a0: c.y0, a1: c.y1, kind: 'Escalator', dest };
+    if (c.kind === 'lift') return { side: c.side, a0: cy(c.band) - 3, a1: cy(c.band) + 3, kind: 'Lift', dest };
+    if (c.kind === 'slope') return { side: -1, a0: 28, a1: 36, kind: 'Stairs', dest: { en: 'PF-4 back road · Exit', hi: 'निकास' } };
+    return null;
+  };
+  const tactileMat = materials.standard(0xe0b11c, { roughness: 0.85 });
+  const accessSignGeo = new THREE.PlaneGeometry(2.4, 0.62);
+  const signCache = new Map();
+  /** Blue direction sign: Hindi destination over "↓ Destination · Stairs / Escalator / Lift". */
+  const accessSignMat = (dest, kind) => {
+    const key = `${dest.en}|${kind}`;
+    if (!signCache.has(key)) {
+      const t = materials.canvasTexture(512, 132, (cg, w, h) => {
+        cg.fillStyle = '#1f4e9a';
+        cg.fillRect(0, 0, w, h);
+        cg.strokeStyle = '#ffffff';
+        cg.lineWidth = 5;
+        cg.strokeRect(6, 6, w - 12, h - 12);
+        cg.fillStyle = '#ffffff';
+        cg.textAlign = 'center';
+        cg.textBaseline = 'middle';
+        cg.font = 'bold 40px "Noto Sans Devanagari", "Mangal", sans-serif';
+        cg.fillText(dest.hi, w / 2, 42);
+        cg.font = '800 34px "Plus Jakarta Sans", "Segoe UI", Arial, sans-serif';
+        cg.fillText(`${kind === 'Lift' ? '' : '↓ '}${dest.en} · ${kind}`, w / 2, 96);
+      });
+      signCache.set(key, materials.standard(0xffffff, { map: t, roughness: 0.6 }));
+    }
+    return signCache.get(key);
+  };
+
   /** Thin steel members for the lattice parapets, one instanced mesh for all FOBs. */
   const lattice = [];
   const ld = new THREE.Object3D();
@@ -235,27 +276,67 @@ export function buildFobs({ groups, materials, labels }) {
     // Services purlin along the bridge centreline at bottom-chord level: deck cameras hang from it
     addBox(f.x - 0.08, f.top, f.x + 0.08, f.bot, DT + FOB_PURLIN_H, DT + FOB_PURLIN_H + 0.12, frameMat, g, false);
 
-    // Lattice parapet as on Indian Railways FOBs: kick plate, top and mid rails, posts and diagonals
-    for (const x of [x0 + 0.15, x1 - 0.15]) {
-      addBox(x - 0.06, f.top, x + 0.06, f.bot, DT, DT + 0.15, railFMat, g, false);
-      const z0 = f.top * ZS;
-      const z1 = f.bot * ZS;
-      latticeBeam(x, DT + 1.1, z0, x, DT + 1.1, z1, 0.09);
-      latticeBeam(x, DT + 0.6, z0, x, DT + 0.6, z1, 0.05);
-      const n = Math.max(1, Math.round((z1 - z0) / 1.2));
-      for (let k = 0; k <= n; k++) {
-        const z = z0 + ((z1 - z0) * k) / n;
-        latticeBeam(x, DT + 0.15, z, x, DT + 1.1, z, 0.05);
-        if (k < n) {
-          const zn = z0 + ((z1 - z0) * (k + 1)) / n;
-          latticeBeam(x, DT + 0.15, z, x, DT + 0.6, zn, 0.03);
-          latticeBeam(x, DT + 0.6, z, x, DT + 1.1, zn, 0.03);
+    // Access points (stairs, escalators, lifts) on each deck edge: the parapet is open there
+    const openings = f.connectors.map((c) => accessOf(c)).filter(Boolean);
+    const gapsOn = (side) => openings.filter((o) => o.side === side).map((o) => [o.a0, o.a1]);
+
+    // Lattice parapet as on Indian Railways FOBs (kick plate, top and mid rails, posts, diagonals),
+    // broken at every access so the way on and off the bridge reads clearly
+    for (const side of [-1, 1]) {
+      const x = side < 0 ? x0 + 0.15 : x1 - 0.15;
+      const runs = gapsOn(side).reduce(
+        (iv, [a, b]) => iv.flatMap(([u, v]) => (b <= u || a >= v ? [[u, v]] : [[u, a], [b, v]].filter(([m, n]) => n - m > 0.6))),
+        [[f.top, f.bot]]
+      );
+      for (const [ya, yb] of runs) {
+        addBox(x - 0.06, ya, x + 0.06, yb, DT, DT + 0.15, railFMat, g, false);
+        const z0 = ya * ZS;
+        const z1 = yb * ZS;
+        latticeBeam(x, DT + 1.1, z0, x, DT + 1.1, z1, 0.09);
+        latticeBeam(x, DT + 0.6, z0, x, DT + 0.6, z1, 0.05);
+        const n = Math.max(1, Math.round((z1 - z0) / 1.2));
+        for (let k = 0; k <= n; k++) {
+          const z = z0 + ((z1 - z0) * k) / n;
+          latticeBeam(x, DT + 0.15, z, x, DT + 1.1, z, k === 0 || k === n ? 0.09 : 0.05);
+          if (k < n) {
+            const zn = z0 + ((z1 - z0) * (k + 1)) / n;
+            latticeBeam(x, DT + 0.15, z, x, DT + 0.6, zn, 0.03);
+            latticeBeam(x, DT + 0.6, z, x, DT + 1.1, zn, 0.03);
+          }
         }
       }
+      // Roof posts every 12 units, never inside an opening; a post on each edge of every opening
+      const gaps = gapsOn(side);
+      const xp = side < 0 ? x0 + 0.2 : x1 - 0.2;
+      for (let y = f.top; y <= f.bot; y += 12) {
+        if (gaps.some(([a, b]) => y > a - 0.5 && y < b + 0.5)) continue;
+        addBox(xp - 0.07, y - 0.2, xp + 0.07, y + 0.2, DT, DT + 3.3, frameMat, g, false);
+      }
+      for (const [a, b] of gaps) {
+        for (const y of [a - 0.3, b + 0.3]) addBox(xp - 0.07, y - 0.2, xp + 0.07, y + 0.2, DT, DT + 3.3, frameMat, g, false);
+      }
     }
-    for (let y = f.top; y <= f.bot; y += 12) {
-      for (const x of [x0 + 0.2, x1 - 0.2]) {
-        addBox(x - 0.07, y - 0.2, x + 0.07, y + 0.2, DT, DT + 3.3, frameMat, g, false);
+
+    // At each access: yellow tactile warning band on the deck edge and an overhead direction sign
+    // (IRWM Jan 2026 para 410(1)(d): FOBs shall show the direction to each platform and the exit)
+    for (const o of openings) {
+      const xi = o.side < 0 ? x0 + 0.15 : x1 - 0.75;
+      addBox(xi, o.a0 + 0.2, xi + 0.6, o.a1 - 0.2, DT, DT + 0.025, tactileMat, g, false);
+      const sx = o.side < 0 ? x0 + 1.8 : x1 - 1.8;
+      const zc = ((o.a0 + o.a1) / 2) * ZS;
+      const sign = new THREE.Group();
+      for (const r of [0, Math.PI]) {
+        const m = new THREE.Mesh(accessSignGeo, accessSignMat(o.dest, o.kind));
+        m.rotation.y = r; // faces along the deck, towards people walking across the bridge
+        m.position.z = r ? -0.02 : 0.02;
+        sign.add(m);
+      }
+      sign.position.set(sx, DT + 2.6, zc);
+      g.add(sign);
+      for (const dx of [-0.9, 0.9]) {
+        const rod = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 0.45, 5), frameMat);
+        rod.position.set(sx + dx, DT + 3.08, zc);
+        g.add(rod);
       }
     }
 

@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { shelterSegments, WASHROOM_PF1 } from '../../../data/structures.js';
+import { PF1_BLOCKS, shelterSegments } from '../../../data/structures.js';
 import { PLAN } from '../../../domain/plan.js';
 import { HAIR, KURTA, SAREE, SHIRT, SHOE, SKIN, TROUSER } from '../simulation/peoplePalette.js';
 import { PLATS } from '../../../data/site.js';
@@ -267,9 +267,8 @@ export function buildStationDetail({ groups, materials }) {
     const yc = { PF4: 78, ISL: 170, PF1: 261 }[band];
     const covered = (x) => segs.some((g) => g.band === band && x >= g.x0 - 4 && x <= g.x1 + 4);
     for (let x = p.x0 + 14; x <= p.x1 - 14; x += 25) {
-      const W = WASHROOM_PF1;
-      const onWashroom = p.z === 'PF1' && x > W.x0 - 2 && x < W.x1 + 2;
-      if (!covered(x) && !nearCamera(x, yc, 5) && !isDeckAt(x, yc) && !onWashroom) lampPts.push([x, yc * ZS]);
+      const onBlock = p.z === 'PF1' && PF1_BLOCKS.some((b) => x > b.x0 - 2 && x < b.x1 + 2);
+      if (!covered(x) && !nearCamera(x, yc, 5) && !isDeckAt(x, yc) && !onBlock) lampPts.push([x, yc * ZS]);
     }
   }
   const lampGeo = mergeGeometries(

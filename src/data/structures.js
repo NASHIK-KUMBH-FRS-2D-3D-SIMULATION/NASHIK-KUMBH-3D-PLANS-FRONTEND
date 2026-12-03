@@ -97,6 +97,15 @@ export const MAIN_HALL = Object.freeze({ x0: -27, x1: 1, door0: -22, door1: -4, 
  * Position is a visual placement (not surveyed).
  */
 export const WASHROOM_PF1 = Object.freeze({ x0: 131, x1: 147, y0: 256, y1: 266, h: 3.4 });
+/** RPF post on Platform 1, after the washrooms towards the Devlali end (visual placement). */
+export const RPF_PF1 = Object.freeze({ x0: 152.5, x1: 167.5, y0: 256, y1: 266, h: 3.6 });
+/**
+ * India Post Transit Mail Office on Platform 1, at the platform's Devlali end; the SSE / signal /
+ * relay offices follow outside the platform, towards the yards (visual placement).
+ */
+export const POST_PF1 = Object.freeze({ x0: 190.5, x1: 203.5, y0: 256, y1: 266, h: 3.4 });
+/** Amenity blocks standing on the PF-1 deck (kept clear of lamp posts and other furniture). */
+export const PF1_BLOCKS = Object.freeze([WASHROOM_PF1, RPF_PF1, POST_PF1]);
 
 /** Station frontage canopy (plan coords) and its level band (m). Model assumption. */
 export const FRONTAGE_CANOPY = Object.freeze({ x0: -330, x1: 110, y0: 271, y1: 282, z0: 4.4, z1: 4.6 });

@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { MAIN_HALL, shelterSegments, WASHROOM_PF1 } from '../../../data/structures.js';
+import { MAIN_HALL, POST_PF1, RPF_PF1, shelterSegments, WASHROOM_PF1 } from '../../../data/structures.js';
 import { PLATS } from '../../../data/site.js';
 import { addBox, PH, ROOF, shelterProfile, toXZ, ZS } from './helpers3d.js';
 
@@ -11,7 +11,8 @@ import { addBox, PH, ROOF, shelterProfile, toXZ, ZS } from './helpers3d.js';
  * - yellow principal name boards at both ends of every platform (with the altitude line)
  * - diamond "मध्य रेल / CENTRAL RAILWAY" roundel boards on shelter columns, on a granite plinth
  * - yellow name boards hung from the shelter eaves on the track side
- * - India Post Transit Mail Office near the PF-1 end beside the SSE offices
+ * - RPF post and India Post Transit Mail Office on Platform 1 (Devlali end); the SSE / signal /
+ *   relay offices stay outside the platform, towards the yards
  * - MSRTC Nashik Road bus stand across Station Road, opposite the main entrance
  * All texts are as photographed. Positions of these additions are visual placements (not surveyed).
  */
@@ -22,9 +23,8 @@ const LAT = '"Plus Jakarta Sans", "Segoe UI", Arial, sans-serif';
 /** Main entrance on the Main Station Building (x −59…32), forecourt face at plan y 330. */
 const ENTRY = { x0: -30, x1: 4, face: 330 };
 /** Post office footprint (plan) and bus stand footprint (plan). */
-const POST = { x0: 214.5, x1: 220.5, y0: 300, y1: 325 };
-/** RPF post on the PF-1 side, between the platform centre and the SSE offices (plan). */
-const RPF = { x0: 148, x1: 176, y0: 288, y1: 316, h: 4.2 };
+const POST = POST_PF1;
+const RPF = RPF_PF1;
 const BUS = { x0: -45, x1: 15, y0: 472, y1: 492, apron: 458 };
 
 /** Arc helper: top edge height over x for a segmental arch between x0 and x1. */
@@ -442,11 +442,12 @@ export function buildStationIdentity({ groups, materials, labels }) {
     }
   }
 
-  // ---------------- India Post Transit Mail Office (near the PF-1 end, beside the SSE offices) ----------------
-  const ph = 3.4;
+  // ---------------- India Post Transit Mail Office on Platform 1 (Devlali end), facing the tracks ----------------
+  const pb = PH; // stands on the platform deck
   const wallMat = materials.standard(0xefe6cf, { roughness: 0.9 });
-  addBox(POST.x0, POST.y0, POST.x1, POST.y1, 0, ph, wallMat, root);
-  addBox(POST.x0 - 0.1, POST.y0 - 0.1 / ZS, POST.x1 + 0.1, POST.y1 + 0.1 / ZS, ph, ph + 0.5, materials.standard(0xe5dcc4, { roughness: 0.9 }), root);
+  addBox(POST.x0, POST.y0, POST.x1, POST.y1, pb, pb + POST.h, wallMat, root);
+  addBox(POST.x0 - 0.1, POST.y0 - 0.1 / ZS, POST.x1 + 0.1, POST.y1 + 0.1 / ZS, pb + POST.h, pb + POST.h + 0.5, materials.standard(0xe5dcc4, { roughness: 0.9 }), root);
+  addBox(POST.x0 - 0.06, POST.y0 - 0.06 / ZS, POST.x1 + 0.06, POST.y1 + 0.06 / ZS, pb, pb + 0.6, materials.standard(0x7b2e24, { roughness: 0.9 }), root, false);
   const postTex = tex(1024, 280, (g, w, h) => {
     g.fillStyle = '#d32f2f';
     g.fillRect(0, 0, w, h);
@@ -480,29 +481,34 @@ export function buildStationIdentity({ groups, materials, labels }) {
     g.font = `bold 30px ${LAT}`;
     g.fillText('422101', 774, 212);
   });
-  const [PX, PZ] = toXZ(POST.x0, (POST.y0 + POST.y1) / 2);
-  board(mat(postTex), 4.6, 1.26, PX - 0.06, 2.75, PZ, -Math.PI / 2, false);
-  addBox(POST.x0 - 0.05, (POST.y0 + POST.y1) / 2 + 2 / ZS, POST.x0 + 0.02, (POST.y0 + POST.y1) / 2 + 3.1 / ZS, 0, 2.1, materials.standard(0x7b3f2a, { roughness: 0.7 }), root, false);
-  // Red letter box on the wall
+  const postFace = POST.y0 * ZS - 0.03;
+  const pcx = (POST.x0 + POST.x1) / 2;
+  board(mat(postTex), 4.6, 1.26, pcx + 1.6, pb + 2.75, postFace - 0.04, Math.PI, false);
+  // Door, grilled window and the red letter box on the platform face
+  addBox(POST.x0 + 1.6, POST.y0 - 0.05 / ZS, POST.x0 + 2.8, POST.y0, pb, pb + 2.1, materials.standard(0x7b3f2a, { roughness: 0.7 }), root, false);
+  addBox(POST.x1 - 3.4, POST.y0 - 0.05 / ZS, POST.x1 - 1.4, POST.y0, pb + 0.9, pb + 1.9, materials.standard(0x3a4450, { roughness: 0.4, metalness: 0.3 }), root, false);
+  const lbX = POST.x0 + 3.6;
   const box = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.22, 0.75, 14), materials.standard(0xc62828, { roughness: 0.5 }));
-  box.position.set(PX - 0.25, 1.35, PZ - 1.4);
+  box.position.set(lbX, pb + 1.35, postFace - 0.25);
   box.castShadow = true;
   root.add(box);
   const cap = new THREE.Mesh(new THREE.SphereGeometry(0.22, 14, 6, 0, Math.PI * 2, 0, Math.PI / 2), materials.standard(0xc62828, { roughness: 0.5 }));
-  cap.position.set(PX - 0.25, 1.73, PZ - 1.4);
+  cap.position.set(lbX, pb + 1.73, postFace - 0.25);
   root.add(cap);
-  labels.add('India Post · Transit Mail Office', (POST.x0 + POST.x1) / 2, (POST.y0 + POST.y1) / 2, ph + 2, 'lb', 'PF1');
+  labels.add('India Post · Transit Mail Office', pcx, (POST.y0 + POST.y1) / 2, pb + POST.h + 2, 'lb', 'PF1');
 
-  // ---------------- RPF post (Railway Protection Force), facing Platform 1 ----------------
+  // ---------------- RPF post (Railway Protection Force) on Platform 1, facing the tracks ----------------
+  const rb = PH;
   const rpfWall = materials.standard(0xf1ede4, { roughness: 0.9 });
-  addBox(RPF.x0, RPF.y0, RPF.x1, RPF.y1, 0, RPF.h, rpfWall, root);
-  addBox(RPF.x0 - 0.1, RPF.y0 - 0.1 / ZS, RPF.x1 + 0.1, RPF.y1 + 0.1 / ZS, RPF.h, RPF.h + 0.6, materials.standard(0xe6e0d4, { roughness: 0.9 }), root);
-  addBox(RPF.x0 - 0.08, RPF.y0 - 0.08 / ZS, RPF.x1 + 0.08, RPF.y0 + 0.25 / ZS, 0, 0.6, materials.standard(0x7b2e24, { roughness: 0.9 }), root, false);
+  addBox(RPF.x0, RPF.y0, RPF.x1, RPF.y1, rb, rb + RPF.h, rpfWall, root);
+  addBox(RPF.x0 - 0.1, RPF.y0 - 0.1 / ZS, RPF.x1 + 0.1, RPF.y1 + 0.1 / ZS, rb + RPF.h, rb + RPF.h + 0.6, materials.standard(0xe6e0d4, { roughness: 0.9 }), root);
+  addBox(RPF.x0 - 0.08, RPF.y0 - 0.08 / ZS, RPF.x1 + 0.08, RPF.y1 + 0.08 / ZS, rb, rb + 0.6, materials.standard(0x7b2e24, { roughness: 0.9 }), root, false);
   const rpfFace = RPF.y0 * ZS - 0.03;
   // Door and grilled windows on the platform face
-  addBox(RPF.x0 + 12.5, RPF.y0 - 0.05 / ZS, RPF.x0 + 14.5, RPF.y0, 0, 2.2, materials.standard(0x3f2a20, { roughness: 0.7 }), root, false);
-  for (const x of [RPF.x0 + 3, RPF.x0 + 7, RPF.x1 - 7, RPF.x1 - 3]) {
-    addBox(x - 0.9, RPF.y0 - 0.05 / ZS, x + 0.9, RPF.y0, 1.0, 2.3, materials.standard(0x3a4450, { roughness: 0.4, metalness: 0.3 }), root, false);
+  const rcx = (RPF.x0 + RPF.x1) / 2;
+  addBox(rcx - 0.6, RPF.y0 - 0.05 / ZS, rcx + 0.6, RPF.y0, rb, rb + 2.2, materials.standard(0x3f2a20, { roughness: 0.7 }), root, false);
+  for (const x of [RPF.x0 + 2.2, RPF.x0 + 4.8, RPF.x1 - 4.8, RPF.x1 - 2.2]) {
+    addBox(x - 0.8, RPF.y0 - 0.05 / ZS, x + 0.8, RPF.y0, rb + 1.0, rb + 2.2, materials.standard(0x3a4450, { roughness: 0.4, metalness: 0.3 }), root, false);
   }
   const rpfTex = tex(1024, 220, (g, w, h) => {
     g.fillStyle = '#ffffff';
@@ -528,8 +534,8 @@ export function buildStationIdentity({ groups, materials, labels }) {
     g.font = `bold 30px ${LAT}`;
     g.fillText('Helpline 182', 196, 190);
   });
-  board(mat(rpfTex), 9, 1.95, (RPF.x0 + RPF.x1) / 2, 3.1, rpfFace - 0.04, Math.PI, false);
-  labels.add('RPF Post', (RPF.x0 + RPF.x1) / 2, (RPF.y0 + RPF.y1) / 2, RPF.h + 2.2, 'lb', 'PF1');
+  board(mat(rpfTex), 8, 1.7, rcx, rb + 3.0, rpfFace - 0.04, Math.PI, false);
+  labels.add('RPF Post', rcx, (RPF.y0 + RPF.y1) / 2, rb + RPF.h + 2.2, 'lb', 'PF1');
 
   // ---------------- Washroom block on Platform 1 (Gents / Ladies / accessible) ----------------
   // Tiled walls with a maroon dado, flat roof with parapet and a black overhead water tank, louvred
@@ -787,8 +793,8 @@ export function buildStationIdentity({ groups, materials, labels }) {
   const zones = [
     { id: 'XTRA:BUS', kind: 'area', name: 'Nashik Road Bus Stand', x0: bx0, x1: bx1, z0: (BUS.y0 - 4.5) * ZS, z1: zB - 0.4, h: 0.18, axis: 'x', entry: [(bx0 + bx1) / 2, zF + 1], yaw: Math.PI },
     { id: 'XTRA:WC', kind: 'building', name: 'Washrooms · Platform 1', top: PH + WASHROOM_PF1.h, x0: WASHROOM_PF1.x0, x1: WASHROOM_PF1.x1, z0: WASHROOM_PF1.y0 * ZS, z1: WASHROOM_PF1.y1 * ZS, h: PH + 0.05, axis: 'x', entry: [(WASHROOM_PF1.x0 + WASHROOM_PF1.x1) / 2, ((WASHROOM_PF1.y0 + WASHROOM_PF1.y1) / 2) * ZS], yaw: -Math.PI / 2 },
-    { id: 'XTRA:RPF', kind: 'building', name: 'RPF Post', top: RPF.h, x0: RPF.x0, x1: RPF.x1, z0: RPF.y0 * ZS, z1: RPF.y1 * ZS, h: 0.05, axis: 'x', entry: [(RPF.x0 + RPF.x1) / 2, ((RPF.y0 + RPF.y1) / 2) * ZS], yaw: -Math.PI / 2 },
-    { id: 'XTRA:POST', kind: 'building', name: 'India Post · Transit Mail Office', x0: POST.x0, x1: POST.x1, z0: POST.y0 * ZS, z1: POST.y1 * ZS, h: 0.05, axis: 'z', entry: [(POST.x0 + POST.x1) / 2, ((POST.y0 + POST.y1) / 2) * ZS], yaw: Math.PI / 2 },
+    { id: 'XTRA:RPF', kind: 'building', name: 'RPF Post', top: PH + RPF.h, x0: RPF.x0, x1: RPF.x1, z0: RPF.y0 * ZS, z1: RPF.y1 * ZS, h: PH + 0.05, axis: 'x', entry: [(RPF.x0 + RPF.x1) / 2, ((RPF.y0 + RPF.y1) / 2) * ZS], yaw: -Math.PI / 2 },
+    { id: 'XTRA:POST', kind: 'building', name: 'India Post · Transit Mail Office', top: PH + POST.h, x0: POST.x0, x1: POST.x1, z0: POST.y0 * ZS, z1: POST.y1 * ZS, h: PH + 0.05, axis: 'x', entry: [(POST.x0 + POST.x1) / 2, ((POST.y0 + POST.y1) / 2) * ZS], yaw: -Math.PI / 2 },
   ];
   return { zones };
 }
