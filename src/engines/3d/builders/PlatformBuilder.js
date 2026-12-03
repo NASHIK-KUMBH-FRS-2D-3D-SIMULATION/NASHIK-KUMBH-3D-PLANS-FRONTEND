@@ -1,8 +1,9 @@
 import * as THREE from 'three';
-import { SHELTER_ROOF_DEPTH_M, shelterSegments } from '../../../data/structures.js';
+import { shelterSegments } from '../../../data/structures.js';
 import { PLATS } from '../../../data/site.js';
 import { FONT_SANS } from '../../../resources/fonts.js';
 import { addBox, addSlope, PH, shelterProfile, toXZ, ZS } from './helpers3d.js';
+import { buildRoofCover, spineLevels } from './roofKit.js';
 
 /**
  * Platforms and platform shelters (footprints unchanged; geometry and finishes only).
@@ -15,7 +16,7 @@ import { addBox, addSlope, PH, shelterProfile, toXZ, ZS } from './helpers3d.js';
  * - tactile guiding strip (offset and tile size: ENGINEERING REFERENCE REQUIRED – NOT VERIFIED)
  * - columns painted in a contrasting colour from floor to 900 mm (IRWM 410(2)(a)) — VERIFIED
  *
- * Shelter: pitched corrugated roof on a central column line with blue steel framing (see
+ * Shelter: M-shaped (butterfly) corrugated roof on a central column line with blue steel framing (see
  * StationDetailBuilder), eave gutters and a sawtooth valance; as at Nashik Road (photographed):
  * blue profiled sheets, maroon barge boards up each gable end and a maroon ridge, and the yellow
  * trilingual name board (नाशिक रोड / नासिक रोड / NASHIK ROAD) hung in the gable at the platform ends. Member sizes, bay spacing
@@ -178,66 +179,23 @@ export function buildPlatforms({ groups, materials }) {
     const len = seg.x1 - seg.x0;
     const pr = shelterProfile(seg);
     const cx = (seg.x0 + seg.x1) / 2;
-    // Two roof planes, ribs running down the slope
-    for (const [za, zb] of [
-      [pr.z0, pr.zr],
-      [pr.z1, pr.zr],
-    ]) {
-      const L = Math.hypot(zb - za, pr.rise);
-      const geo = new THREE.BoxGeometry(len, SHELTER_ROOF_DEPTH_M * 0.2, L + 0.15);
-      const uv = geo.attributes.uv;
-      for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * (len / 0.9), uv.getY(i));
-      const m = new THREE.Mesh(geo, sheetMat);
-      m.position.set(cx, (pr.underside(za) + pr.ridge) / 2 + 0.04, (za + zb) / 2);
-      m.rotation.x = Math.atan2(pr.rise, Math.abs(zb - za)) * (zb > za ? -1 : 1);
-      m.castShadow = true;
-      m.receiveShadow = true;
-      groups.struct.add(m);
-      // Eave gutter and sawtooth valance
-      addBox(seg.x0, za / ZS - 0.12 / ZS, seg.x1, za / ZS + 0.12 / ZS, pr.underside(za) - 0.1, pr.underside(za) + 0.06, gutterMat, groups.struct, false);
+    // M-shaped (butterfly) roof: sheets, peak caps, valley and eave gutters, closed gable ends
+    buildRoofCover({ x0: seg.x0, x1: seg.x1, pr, group: groups.struct, mats: { sheet: sheetMat, gable: gableMat, trim: bargeMat, gutter: gutterMat } });
+    // Sawtooth valance along both eaves
+    for (const za of [pr.z0, pr.z1]) {
       const vt = materials.trackTexture(materials.tex.valance().clone());
       vt.needsUpdate = true;
       vt.repeat.set(len / 0.35, 1);
       const vm = materials.trackMaterial(valanceMat.clone());
       vm.map = vt;
       const val = new THREE.Mesh(new THREE.PlaneGeometry(len, 0.42), vm);
-      val.position.set(cx, pr.underside(za) - 0.24, za + (za < pr.zr ? -0.13 : 0.13));
+      val.position.set(cx, pr.eave - 0.24, za + (za < pr.zc ? -0.13 : 0.13));
       groups.struct.add(val);
-    }
-    // Ridge cap
-    addBox(seg.x0, pr.zr / ZS - 0.25 / ZS, seg.x1, pr.zr / ZS + 0.25 / ZS, pr.ridge + 0.02, pr.ridge + 0.14, ridgeMat, groups.struct, false);
-    // Gable ends closed as on the station (photographed): a triangle of blue profiled sheet with
-    // vertical ribs from the eaves up to the ridge, a maroon tie along its foot and maroon barge
-    // boards up both slopes
-    const tri = new THREE.Shape([
-      new THREE.Vector2(pr.z0 + 0.05, pr.underside(pr.z0) - 0.02),
-      new THREE.Vector2(pr.zr, pr.ridge - 0.04),
-      new THREE.Vector2(pr.z1 - 0.05, pr.underside(pr.z1) - 0.02),
-    ]);
-    for (const [x, dir] of [
-      [seg.x0, -1],
-      [seg.x1, 1],
-    ]) {
-      const gable = new THREE.Mesh(new THREE.ShapeGeometry(tri).rotateY(-Math.PI / 2), gableMat);
-      gable.position.x = x + dir * 0.02;
-      gable.receiveShadow = true;
-      groups.struct.add(gable);
-      addBox(x + dir * 0.03 - 0.05, pr.z0 / ZS, x + dir * 0.03 + 0.05, pr.z1 / ZS, pr.underside(pr.z0) - 0.28, pr.underside(pr.z0) - 0.02, bargeMat, groups.struct, false);
-    }
-    // Maroon barge boards up both slopes at each gable end
-    for (const x of [seg.x0 - 0.04, seg.x1 + 0.04]) {
-      for (const za of [pr.z0, pr.z1]) {
-        const L = Math.hypot(pr.zr - za, pr.rise) + 0.2;
-        const b = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.32, L), bargeMat);
-        b.position.set(x, (pr.underside(za) + pr.ridge) / 2 + 0.02, (za + pr.zr) / 2);
-        b.rotation.x = Math.atan2(pr.rise, Math.abs(pr.zr - za)) * (pr.zr > za ? -1 : 1);
-        groups.struct.add(b);
-      }
     }
     if (!ends[seg.band] || seg.x0 < ends[seg.band].w.x) ends[seg.band] = { ...ends[seg.band], w: { x: seg.x0, pr } };
     if (!ends[seg.band]?.e || seg.x1 > ends[seg.band].e.x) ends[seg.band] = { ...ends[seg.band], e: { x: seg.x1, pr } };
-    // Columns stop under the spine girder that carries the truss ties
-    for (let x = seg.x0 + 4; x <= seg.x1 - 3; x += 15) colPts.push([x, seg.yc, pr.underside(pr.z0) - 1.1]);
+    // Columns stop under the spine girder that carries the valley
+    for (let x = seg.x0 + 4; x <= seg.x1 - 3; x += 15) colPts.push([x, seg.yc, spineLevels(pr).bottom]);
   }
 
   valanceMat.dispose(); // template only; each valance uses a tracked clone
@@ -248,11 +206,12 @@ export function buildPlatforms({ groups, materials }) {
       [w, -1],
       [e, 1],
     ]) {
-      const y = end.pr.ridge - 0.95;
+      // Hung centrally under the valley tie of the gable
+      const y = end.pr.valley - 1.3;
       const back = new THREE.Mesh(backGeo, bargeMat);
-      back.position.set(end.x + dir * 0.1, y, end.pr.zr);
+      back.position.set(end.x + dir * 0.1, y, end.pr.zc);
       const face = new THREE.Mesh(nameGeo, nameMat);
-      face.position.set(end.x + dir * 0.14, y, end.pr.zr);
+      face.position.set(end.x + dir * 0.14, y, end.pr.zc);
       face.rotation.y = dir * (Math.PI / 2);
       groups.struct.add(back, face);
     }
