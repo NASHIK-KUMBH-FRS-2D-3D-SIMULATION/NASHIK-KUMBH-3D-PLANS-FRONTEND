@@ -1,6 +1,6 @@
 import * as THREE from 'three';
+import { GATES } from '../../../data/gates.js';
 import { MAIN_HALL, POST_PF1, RPF_PF1, shelterSegments, WASHROOM_PF1 } from '../../../data/structures.js';
-import { PLATS } from '../../../data/site.js';
 import { addBox, PH, ROOF, shelterProfile, toXZ, ZS } from './helpers3d.js';
 
 /**
@@ -8,7 +8,7 @@ import { addBox, PH, ROOF, shelterProfile, toXZ, ZS } from './helpers3d.js';
  * - main entrance on the Main Station Building: stone-clad frontispiece with grilled window row and
  *   CR emblem, vaulted navy canopy lettered "मध्य रेल · CENTRAL RAILWAY / नासिक रोड NASIK ROAD",
  *   rooftop board "नाशिक रोड नासिक रोड NASIK ROAD", Indian Railways roundel and Central Railway board
- * - yellow principal name boards at both ends of every platform (with the altitude line)
+ * - platform-end canopies: blue corrugated pitched roof on one column, yellow name board on the fascia
  * - diamond "मध्य रेल / CENTRAL RAILWAY" roundel boards on shelter columns, on a granite plinth
  * - yellow name boards hung from the shelter eaves on the track side
  * - RPF post and India Post Transit Mail Office on Platform 1 (Devlali end); the SSE / signal /
@@ -315,45 +315,169 @@ export function buildStationIdentity({ groups, materials, labels }) {
   }
   labels.add('Main Entrance', (fx0 + fx1) / 2, ENTRY.face + 22, 9, 'lb', ['STN', 'ENT1']);
 
-  // ---------------- Platform-end principal name boards ----------------
+  // ---------------- Platform-end name board canopies (as photographed at Nashik Road) ----------------
+  // A small pitched canopy of blue corrugated sheet on one central column, its deep gable fascia
+  // facing along the platform, the yellow station name board fixed at the centre of each fascia
+  // and two small red notice boards hung either side. Dimensions are visual (not surveyed); the
+  // eave is kept ≥ 4.61 m above rail like the platform shelters (IRSOD Ch II note 2 to item 1).
   const endTex = tex(720, 360, (g, w, h) => {
     g.fillStyle = '#f5c400';
     g.fillRect(0, 0, w, h);
-    g.strokeStyle = '#111111';
-    g.lineWidth = 8;
-    g.strokeRect(6, 6, w - 12, h - 12);
-    g.fillStyle = '#111111';
+    g.strokeStyle = '#5b2a10';
+    g.lineWidth = 16;
+    g.strokeRect(8, 8, w - 16, h - 16);
+    g.fillStyle = '#5b2a10';
     g.textAlign = 'center';
     g.textBaseline = 'middle';
-    g.font = `bold 128px ${DEV}`;
-    g.fillText('नाशिक रोड', w / 2, 110);
-    g.font = `bold 66px ${DEV}`;
-    g.fillText('नासिक रोड', w * 0.28, 232);
-    g.font = `800 64px ${LAT}`;
-    g.fillText('NASIK ROAD', w * 0.7, 232);
-    g.fillStyle = '#d32f2f';
-    g.font = `bold 30px ${DEV}`;
-    g.textAlign = 'left';
-    g.fillText('समुद्र सतह से उंचाई', 60, 312);
-    g.font = `bold 30px ${LAT}`;
-    g.fillText('560.61 M', 340, 312);
+    g.font = `bold 92px ${DEV}`;
+    g.fillText('नाशिक रोड', w / 2, 84);
+    g.fillText('नाशिक रोड', w / 2, 184);
+    g.font = `800 84px ${LAT}`;
+    g.fillText('NASHIK ROAD', w / 2, 284);
   });
   const endMat = mat(endTex, { roughness: 0.6 });
-  const ramp = PH * 6;
-  const backY = { PF4: (p) => p.y0 + 3, PF23: (p) => (p.y0 + p.y1) / 2, PF1: (p) => p.y1 - 3 };
-  for (const p of PLATS.filter((q) => !q.ext)) {
-    const y = backY[p.z](p);
-    for (const x of [p.x0 + ramp + 7, p.x1 - ramp - 7]) {
-      const [X, Z] = toXZ(x, y);
-      // Lower edge 2 m above platform (older IRWM Ch IV para 424(c)); board 3.6 × 1.8 m (visual)
-      board(endMat, 3.6, 1.8, X, PH + 2.9, Z, 0);
-      for (const dx of [-1.5, 1.5]) {
-        const post = new THREE.Mesh(new THREE.BoxGeometry(0.1, 3.8, 0.1), steel);
-        post.position.set(X + dx, PH + 1.9, Z - 0.06);
-        post.castShadow = true;
-        root.add(post);
+  const sheetTex = tex(128, 32, (g, w, h) => {
+    const gr = g.createLinearGradient(0, 0, w, 0);
+    for (let k = 0; k <= 4; k++) {
+      gr.addColorStop(k / 4, '#2f7fc1');
+      if (k < 4) gr.addColorStop(k / 4 + 0.1, '#5aa0da');
+      if (k < 4) gr.addColorStop(k / 4 + 0.18, '#1f669f');
+    }
+    g.fillStyle = gr;
+    g.fillRect(0, 0, w, h);
+  });
+  sheetTex.wrapS = sheetTex.wrapT = THREE.RepeatWrapping;
+  const sheetMat = materials.standard(0xffffff, { map: sheetTex, roughness: 0.5, metalness: 0.35, side: THREE.DoubleSide });
+  const redTex = tex(200, 120, (g, w, h) => {
+    g.fillStyle = '#c62828';
+    g.fillRect(0, 0, w, h);
+    g.strokeStyle = '#f5f5f5';
+    g.lineWidth = 4;
+    g.strokeRect(5, 5, w - 10, h - 10);
+    // Small notice lettering, not legible at this scale (text not photographed clearly)
+    g.fillStyle = 'rgba(255,255,255,0.75)';
+    for (const [y, l] of [[38, 120], [62, 150], [86, 100]]) g.fillRect((w - l) / 2, y, l, 7);
+  });
+  const redMat = mat(redTex, { roughness: 0.6 });
+  const colWhite = materials.standard(0xe8e8e4, { roughness: 0.7 });
+  const frameMat = materials.standard(0x2a3442, { metalness: 0.5, roughness: 0.5 });
+
+  /** Polygon geometry from 3D points (fan), UVs in metres of sheet along `ua`/`va` axes. */
+  const sheet = (pts, ua, va) => {
+    const pos = [];
+    const uv = [];
+    for (const q of pts) {
+      pos.push(...q);
+      uv.push(q[ua] * 1.6, q[va] * 0.5);
+    }
+    const idx = [];
+    for (let i = 1; i < pts.length - 1; i++) idx.push(0, i, i + 1);
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+    geo.setIndex(idx);
+    geo.computeVertexNormals();
+    return new THREE.Mesh(geo, sheetMat);
+  };
+
+  /** One canopy at plan (x, y); `width` across the platform in m. */
+  const endCanopy = (x, y, width) => {
+    const [X, Z] = toXZ(x, y);
+    const g = new THREE.Group();
+    g.position.set(X, 0, Z);
+    const W = width / 2;
+    const L = 1.9; // half depth along the platform
+    const eave = PH + 3.8;
+    const ridge = PH + 4.75;
+    const F = 1.35; // fascia depth
+    // Roof slopes (ridge along the platform)
+    for (const s of [-1, 1]) {
+      const m = sheet([[-L, eave, s * W], [-L, ridge, 0], [L, ridge, 0], [L, eave, s * W]], 2, 0);
+      m.castShadow = true;
+      g.add(m);
+    }
+    // Deep gable fascias at both ends (chevron: two quads each)
+    for (const e of [-L, L]) {
+      for (const s of [-1, 1]) {
+        const m = sheet([[e, eave, s * W], [e, ridge, 0], [e, ridge - F, 0], [e, eave - F, s * W]], 2, 1);
+        m.castShadow = true;
+        g.add(m);
+      }
+      // Ridge cap and flashing along the fascia edges
+      for (const s of [-1, 1]) {
+        const len = Math.hypot(W, ridge - eave);
+        const cap = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.08, len), frameMat);
+        cap.position.set(e, (eave + ridge) / 2 + 0.03, (s * W) / 2);
+        cap.rotation.x = s * Math.atan2(ridge - eave, W);
+        g.add(cap);
       }
     }
+    // Central column with base and head plate, beam across under the fascias, struts
+    const colTop = ridge - F - 0.1;
+    const col = new THREE.Mesh(new THREE.BoxGeometry(0.4, colTop - PH, 0.4), colWhite);
+    col.position.set(0, (colTop + PH) / 2, 0);
+    col.castShadow = true;
+    g.add(col);
+    const base = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.3, 0.7), colWhite);
+    base.position.set(0, PH + 0.15, 0);
+    g.add(base);
+    for (const e of [-L + 0.15, L - 0.15]) {
+      const beam = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.22, width - 0.4), frameMat);
+      beam.position.set(e, eave - F + 0.12, 0);
+      g.add(beam);
+    }
+    const head = new THREE.Mesh(new THREE.BoxGeometry(2 * L, 0.24, 0.3), frameMat);
+    head.position.set(0, colTop, 0);
+    g.add(head);
+    for (const s of [-1, 1]) {
+      const dz = W * 0.7;
+      const dy = eave - F - (colTop - 1.4);
+      const strut = new THREE.Mesh(new THREE.BoxGeometry(0.12, Math.hypot(dz, dy), 0.12), frameMat);
+      strut.position.set(0, colTop - 1.4 + dy / 2, (s * dz) / 2);
+      strut.rotation.x = s * Math.atan2(dz, dy);
+      g.add(strut);
+    }
+    // Name board on each fascia, facing along the platform; red notice boards on hangers
+    const bw = Math.min(2.7, width * 0.36);
+    const bh = bw * 0.5;
+    for (const e of [-1, 1]) {
+      const face = new THREE.Mesh(new THREE.PlaneGeometry(bw, bh), endMat);
+      face.position.set(e * (L + 0.05), ridge - F / 2 - 0.1, 0);
+      face.rotation.y = (e * Math.PI) / 2;
+      g.add(face);
+      for (const s of [-1, 1]) {
+        const zc = s * W * 0.62;
+        const yLow = eave - F + ((ridge - eave) * (W - Math.abs(zc))) / W; // fascia bottom here
+        const red = new THREE.Mesh(new THREE.PlaneGeometry(0.85, 0.5), redMat);
+        red.position.set(e * (L + 0.07), yLow + F * 0.42, zc);
+        red.rotation.y = (e * Math.PI) / 2;
+        g.add(red);
+        for (const dz of [-0.3, 0.3]) {
+          const wire = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.008, 0.36, 4), steel);
+          wire.position.set(e * (L + 0.07), yLow + F * 0.42 + 0.42, zc + dz * 0.8);
+          wire.rotation.x = dz > 0 ? 0.35 : -0.35;
+          g.add(wire);
+        }
+      }
+    }
+    root.add(g);
+  };
+  // Near both ends of each platform, clear of the FOB stairs / lifts / escalators, the shelters
+  // and the PF-1 buildings (plan x m, plan y, width m)
+  for (const [x, y, w] of [
+    [-84, 87, 8],
+    [465, 87, 8],
+    [-228, 170, 8],
+    [366, 170, 8],
+    [-317, 253, 8],
+    [197, 246, 6],
+  ]) {
+    endCanopy(x, y, w);
+  }
+
+  // Named entry / exit points at the FOB ends (the Station Road entries are labelled with the site)
+  for (const g of GATES.filter((q) => q.zone.startsWith('FOB'))) {
+    labels.add(g.name, g.x, g.y, 4.2, g.use === 'out' ? 'lx' : 'le', g.zone, groups.walk);
   }
 
   // ---------------- Diamond roundel boards on shelter columns ----------------

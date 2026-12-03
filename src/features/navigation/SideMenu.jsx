@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { GATES } from '../../data/gates.js';
 import { PLAN } from '../../domain/plan.js';
 import { signOut } from '../../app/auth.js';
 import { navigate, ROUTES } from '../../app/router.js';
@@ -96,8 +97,6 @@ export function SideMenu({ onJumpToPoint }) {
   const setSelectedPointId = useAppStore((s) => s.setSelectedPointId);
   const setTourActive = useAppStore((s) => s.setTourActive);
   const openDetails = useAppStore((s) => s.openDetails);
-  const setScenario = useAppStore((s) => s.setScenario);
-  const scenarioRunning = useAppStore((s) => s.scenario.running);
 
   const panelRef = useRef(null);
   const close = () => setMenuOpen(false);
@@ -170,19 +169,6 @@ export function SideMenu({ onJumpToPoint }) {
             <button
               type="button"
               className="sm-item"
-              title="Simulate light, moderate or heavy crowds: people in and out, trains, platform waiting, crush risk"
-              onClick={() => {
-                setScenario({ open: true });
-                close();
-              }}
-            >
-              <Icon name="crowd" />
-              <span>Crowd simulation</span>
-              {scenarioRunning ? <em className="sm-live">running</em> : <Icon name="chevR" size="sm" />}
-            </button>
-            <button
-              type="button"
-              className="sm-item"
               title="Sign out and return to the login screen"
               onClick={() => {
                 close();
@@ -198,6 +184,26 @@ export function SideMenu({ onJumpToPoint }) {
           <section className="sm-sec" aria-label="Regions">
             <h3>Regions</h3>
             <RegionTree currentRegion={currentRegion} onPick={goRegion} />
+          </section>
+
+          <section className="sm-sec" aria-label="Entries and exits">
+            <h3>
+              Entries &amp; exits <small>{GATES.length}</small>
+            </h3>
+            <ul className="gate-list">
+              {GATES.map((g) => (
+                <li key={g.id}>
+                  <button type="button" title={`${g.side} · go to ${g.zone}`} onClick={() => {
+                      setTourActive(false);
+                      setCurrentRegion(g.zone);
+                      close();
+                    }}>
+                    <span>{g.name}</span>
+                    <em className={`use use-${g.use}`}>{g.use === 'both' ? 'In · Out' : g.use === 'in' ? 'In' : 'Out'}</em>
+                  </button>
+                </li>
+              ))}
+            </ul>
           </section>
         </div>
 

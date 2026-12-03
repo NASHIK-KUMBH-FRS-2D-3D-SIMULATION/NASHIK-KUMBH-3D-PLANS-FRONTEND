@@ -6,9 +6,9 @@ import { Icon } from './icons.jsx';
 describe('ported icon set', () => {
   const names = Object.keys(ICON_PATHS);
 
-  it('contains all 33 line icons from the survey HTML plus the 5 app-shell and 4 crowd-simulation icons', () => {
-    expect(names).toHaveLength(42);
-    for (const added of ['menu', 'sun', 'moon', 'building', 'logout', 'crowd', 'train', 'alert', 'gate']) expect(names).toContain(added);
+  it('contains all 33 line icons from the survey HTML plus the 5 app-shell and 5 crowd-simulation icons', () => {
+    expect(names).toHaveLength(43);
+    for (const added of ['menu', 'sun', 'moon', 'building', 'logout', 'crowd', 'train', 'alert', 'gate', 'bell']) expect(names).toContain(added);
   });
 
   it('renders every icon as an accessible SVG element', () => {

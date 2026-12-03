@@ -5,7 +5,8 @@ import { MapFooter } from '../features/navigation/MapFooter.jsx';
 import { ProfileMenu } from '../features/navigation/ProfileMenu.jsx';
 import { SideMenu } from '../features/navigation/SideMenu.jsx';
 import { Plan2D } from '../features/plan2d/Plan2D.jsx';
-import { ScenarioPanel, ScenarioPill } from '../features/scenario/ScenarioPanel.jsx';
+import { SimDrawer } from '../features/scenario/SimDrawer.jsx';
+import { AlertsBell, SimMenu, SimStats } from '../features/scenario/SimHeader.jsx';
 import { useAppStore } from '../store/useAppStore.js';
 import { Brand } from '../ui/Brand.jsx';
 import { Icon } from '../ui/icons.jsx';
@@ -93,6 +94,10 @@ export function App() {
       <span className="brand-sep" aria-hidden="true" />
       <h1>Nasik Road Railway Station</h1>
       <span className="hsp" />
+      <SimStats />
+      <span className="hsp" />
+      <SimMenu />
+      <AlertsBell />
       <SegmentSwitch
         className="seg-follow"
         ariaLabel="Follow fly-through"
@@ -140,8 +145,7 @@ export function App() {
           </Suspense>
         )}
         <RegionBar />
-        <ScenarioPill />
-        <ScenarioPanel />
+        <SimDrawer />
       </Layout>
 
       <SideMenu onJumpToPoint={(pointId) => setJumpRequest({ pointId, seq: Date.now() })} />

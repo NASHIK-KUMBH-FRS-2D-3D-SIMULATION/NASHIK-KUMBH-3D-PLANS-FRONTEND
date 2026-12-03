@@ -58,3 +58,33 @@ describe('crowd scenario (simulated)', () => {
     expect([levelOf(10), levelOf(70), levelOf(90), levelOf(120)]).toEqual(['normal', 'busy', 'crowded', 'critical']);
   });
 });
+
+describe('entries, exits, focus and alerts', () => {
+  it('splits gate counts by entry / exit and keeps totals consistent', async () => {
+    const { GATES } = await import('../data/gates.js');
+    const inSum = GATES.reduce((a, g) => a + g.inShare, 0);
+    const outSum = GATES.reduce((a, g) => a + g.outShare, 0);
+    expect(inSum).toBeCloseTo(1, 5);
+    expect(outSum).toBeCloseTo(1, 5);
+    const v = snapshot(run(createScenario(PRESETS.moderate), 1800));
+    const gatesIn = v.entries.reduce((a, e) => a + e.count, 0);
+    expect(Math.abs(gatesIn + v.offTrains - v.entered)).toBeLessThanOrEqual(GATES.length);
+    const gatesOut = v.exits.reduce((a, e) => a + e.count, 0);
+    expect(Math.abs(gatesOut + v.onTrains - v.exited)).toBeLessThanOrEqual(GATES.length);
+  });
+
+  it('a focused heavy crowd loads the chosen platform, not the others', () => {
+    const v = snapshot(run(createScenario({ ...PRESETS.heavy, focus: ['PF1'] }), 1800));
+    const pct = Object.fromEntries(v.areas.map((a) => [a.id, a.pct]));
+    expect(pct.PF1).toBeGreaterThan(pct.PF4 * 2);
+    expect(pct.PF1).toBeGreaterThan(pct.PF23 * 2);
+  });
+
+  it('raises crush / stampede alerts in a heavy crowd and none in a light one', () => {
+    const heavy = snapshot(run(createScenario(PRESETS.heavy), 1800));
+    expect(heavy.alerts.some((a) => a.level === 'critical')).toBe(true);
+    expect(heavy.alerts[0].clock).toMatch(/^\d\d:\d\d$/);
+    const light = snapshot(run(createScenario(PRESETS.light), 1800));
+    expect(light.alerts.filter((a) => a.level === 'critical' || a.level === 'crowded')).toHaveLength(0);
+  });
+});

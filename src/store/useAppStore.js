@@ -109,7 +109,7 @@ export const useAppStore = create((set) => ({
   togglePostProcessing: () => set((s) => ({ postProcessing: !s.postProcessing })),
   toggleRapierEnabled: () => set((s) => ({ rapierEnabled: !s.rapierEnabled })),
   /** Crowd scenario (SIMULATED): panel open, running state, user's numbers, latest snapshot. */
-  scenario: { open: false, running: false, paused: false, preset: 'moderate', custom: {} },
+  scenario: { running: false, paused: false, preset: 'moderate', focus: [], custom: {}, drawer: null, seenAlerts: 0 },
   /** @type {any} */
   scenarioSnap: null,
   setScenario: (patch) => set((s) => ({ scenario: { ...s.scenario, ...patch } })),

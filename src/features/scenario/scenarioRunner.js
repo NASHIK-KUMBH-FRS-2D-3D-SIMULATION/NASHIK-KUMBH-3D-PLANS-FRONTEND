@@ -2,7 +2,9 @@ import {
   addSurgeTrain,
   areaCounts,
   createScenario,
+  FOCUS_AREAS,
   PRESETS,
+  setHoldEntry,
   SIM_SPEED,
   snapshot,
   step,
@@ -43,12 +45,17 @@ function loop(now) {
 }
 
 export const scenarioRunner = {
-  /** Start (or restart) a situation: a preset name plus any numbers the user typed. */
-  start(preset, overrides = {}) {
+  /**
+   * Start (or restart) a situation: crowd level, the areas it applies to (none = whole station)
+   * and any numbers the user typed. The view goes to the chosen area.
+   */
+  start(preset, focus = []) {
     const st = useAppStore.getState();
-    const custom = { ...st.scenario.custom, ...overrides };
-    sim = createScenario({ ...PRESETS[preset], ...custom });
-    st.setScenario({ running: true, paused: false, preset });
+    sim = createScenario({ ...PRESETS[preset], ...st.scenario.custom, focus });
+    st.setScenario({ running: true, paused: false, preset, focus, seenAlerts: 0 });
+    if (st.mode !== '3d') st.setMode('3d');
+    st.setSelectedPointId(null);
+    st.setCurrentRegion(focus.length === 1 ? (FOCUS_AREAS.find((a) => a.id === focus[0])?.zone ?? null) : null);
     // The crowd is the point of the scenario: make sure people are shown
     if (!st.layers.walk) st.toggleLayer('walk');
     push();
@@ -81,7 +88,7 @@ export const scenarioRunner = {
   },
   setHoldEntry(on) {
     if (sim) {
-      sim.holdEntry = on;
+      setHoldEntry(sim, on);
       push();
     }
   },

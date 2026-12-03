@@ -379,3 +379,24 @@
 ## FOB access points clearly shown (no continuous cage)
 - **Openings:** the FOB lattice parapets now open at every access point (stairs and folded-ramp stairs, escalators, lift doors, end stairs and the PF-4 back-road slope), with a heavier post on each edge of the opening. Previously the railing ran unbroken across them and the deck read as a closed cage. Roof posts are never placed inside an opening; there is one at each edge.
 - **Markings:** at each access there is a yellow tactile warning band on the deck edge, and an overhead blue direction sign facing along the deck, e.g. "प्लेटफार्म 1 / ↓ Platform 1 · Stairs", "↓ Platforms 2 / 3 · Escalator", "Platform 4 · Lift", "निकास / ↓ Exit · Stairs" (IRWM Jan 2026 para 410(1)(d)). Signs hang 2.3 m above the deck at their lower edge, above the 2 m head-clearance rule.
+
+## 2026-12-03 — Night camera beams, platform-end canopies, entries/exits, crowd simulation
+
+- **Dark theme camera light**: each camera throws a soft warm beam onto exactly its coverage area,
+  lit once per pixel (stencil) so overlaps no longer wash out, with a warm rim where the view ends.
+- **Platform-end name boards** rebuilt from the site photo: blue corrugated pitched canopy on one
+  column, deep gable fascia with the yellow "नाशिक रोड / नाशिक रोड / NASHIK ROAD" board at the
+  centre and two red notice boards hung either side (notice text not legible in the photo, so not
+  written). Six canopies placed clear of FOB stairs, lifts, escalators and the PF-1 buildings.
+- **Entries & exits** (`src/data/gates.js`): 10 named points taken from the plan (first and second
+  entry, PF-1 exit, holding-area entry, FOB end stairs / skywalk / slope). Listed in the side menu
+  under the regions; FOB-end ones labelled in 3D.
+- **Crowd simulation** (SIMULATED, `src/domain/crowdScenario.js`): header "Simulation" menu
+  (hover or click) — pick area(s) (whole station or any of halls / FOBs / platforms, multi-select)
+  and Light / Moderate / Heavy, optional numbers. Header counters Entered · Exited · Inside % ·
+  Trains open a right drawer with entry and exit counts per gate, people per area, the train list,
+  and an alerts timeline (bell with unread count): area crowded / crush risk, station 60/80/95/100 %
+  full with trains still due, stampede risk before an overfilling train. Trains call at PF-1…4 on
+  the 3D model in step with the model; waiting passengers stand on the platforms as they fill.
+  Capacity density, FOB flow, level thresholds and gate shares are assumptions marked
+  ENGINEERING REFERENCE REQUIRED – NOT VERIFIED.
