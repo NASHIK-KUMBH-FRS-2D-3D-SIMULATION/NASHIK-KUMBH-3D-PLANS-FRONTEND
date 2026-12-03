@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { computeCameraCoveragePolygon, getObstructionBoxes } from '../../../domain/coverageEngine.js';
 import { PLAN } from '../../../domain/plan.js';
+import { BLDS } from '../../../data/site.js';
 import { FRONTAGE_CANOPY, shelterSegments } from '../../../data/structures.js';
 import { addBox, baseAt, DT, isDeckAt, shelterProfile, toXZ, ZS } from './helpers3d.js';
 
@@ -212,6 +213,18 @@ export function buildCameras({ groups, materials }) {
       // Lift-entry dome: white wall plate on the lift shaft so the camera reads clearly
       addBox(p.x - 0.08, p.y - 1.4, p.x + 0.08, p.y + 1.4, h - 0.2, h + 0.55, housMat, groups.cam, false);
       addBox(p.x - 0.1, p.y - 1.5, p.x + 0.1, p.y + 1.5, h + 0.55, h + 0.62, accD, groups.cam, false);
+    }
+
+    // Ceiling-mounted cameras (FOB deck, indoor halls, frontage canopy): a drop rod up to the
+    // member or ceiling above, so no camera hangs in the air
+    const bld = indoor ? BLDS.find((b) => p.x >= b.x0 && p.x <= b.x1 && p.y >= b.y0 && p.y <= b.y1) : null;
+    const ceiling = deck && !lw ? DT + 3.3 : indoor ? (roofAt(p.x, p.y) ?? bld?.h ?? null) : null;
+    if (ceiling != null && ceiling > h + 0.05) {
+      dummy.position.set(X, (h + ceiling) / 2, Z);
+      dummy.rotation.set(0, 0, 0);
+      dummy.scale.set(0.4, ceiling - h, 0.4);
+      dummy.updateMatrix();
+      poleMatrices.push(dummy.matrix.clone());
     }
 
     if (roof != null) {

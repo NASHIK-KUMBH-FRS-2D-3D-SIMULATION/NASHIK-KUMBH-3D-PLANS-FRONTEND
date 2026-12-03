@@ -6,6 +6,7 @@ import { buildBim } from './builders/BimBuilder.js';
 import { buildBuildings } from './builders/BuildingBuilder.js';
 import { buildCameras } from './builders/CameraBuilder.js';
 import { buildStationDetail } from './builders/StationDetailBuilder.js';
+import { buildStationIdentity } from './builders/StationIdentityBuilder.js';
 import { buildFobs } from './builders/FobBuilder.js';
 import { LabelBuilder } from './builders/LabelBuilder.js';
 import { buildNetwork } from './builders/NetworkBuilder.js';
@@ -18,6 +19,7 @@ import { AnimationManager } from './core/AnimationManager.js';
 import { CameraManager } from './core/CameraManager.js';
 import { bearingDeg, needleDeg } from './core/heading.js';
 import { FollowMode } from './modes/FollowMode.js';
+import { StreetViewMode } from './modes/StreetViewMode.js';
 import { RendererManager } from './core/RendererManager.js';
 import { SceneManager } from './core/SceneManager.js';
 import { MemoryManager } from './optimization/MemoryManager.js';
@@ -72,6 +74,7 @@ export class Engine {
     this.bim = buildBim(deps);
     this.trains = buildTrains(deps);
     this.detail = buildStationDetail(deps);
+    this.identity = buildStationIdentity(deps);
 
     // Walking passengers on every platform, FOB, forecourt and holding area (instanced, posed per frame)
     this.crowd = buildCrowd({ ...deps, fobJourneys: this.fobs.journeys });
@@ -79,7 +82,29 @@ export class Engine {
     this.pins = new PinBuilder(this.scene, (z) => {
       if (!this.follow.active) this.events.onRegion?.(z);
     });
-    this.follow = new FollowMode(this.camera, this.cameraMgr, (st) => this.events.onFollow?.(st));
+    this.follow = new FollowMode(
+      this.camera,
+      this.cameraMgr,
+      (st) => {
+        // Inside walk: draw buildings from inside too; restore when it ends
+        this.buildings.setInside(st.active ? st.kind === 'inside' : !!this.street?.active);
+        // Switching Inside ↔ Outside stops then restarts; the brief stop is not reported
+        if (!st.active && this.switchingFollow) return;
+        this.events.onFollow?.(st);
+      },
+      this.fobs.links
+    );
+    // Street View (pegman): eye-level walk-through of platforms, FOB decks, buildings and areas
+    this.street = new StreetViewMode({
+      scene: this.scene,
+      camera: this.camera,
+      cameraMgr: this.cameraMgr,
+      dom: this.renderer.domElement,
+      links: this.fobs.links,
+      extraZones: this.identity.zones,
+      buildings: this.buildings,
+      onChange: (st) => this.events.onStreet?.(st),
+    });
 
     /** @type {string | null} */
     this.region = null;
@@ -157,10 +182,13 @@ export class Engine {
     const following = this.follow.active;
     if (following) {
       this.follow.update(dt);
+    } else if (this.street.active) {
+      this.street.applyHeld(this.held, Math.min(dt, 0.1));
     } else {
       this.applyHeld();
       this.cameraMgr.update(dt);
     }
+    this.street.update(Math.min(dt, 0.1), this.follow.active);
     this.bim.update(dt);
     this.fobs.update(elapsed);
     this.trains.update(elapsed);
@@ -181,8 +209,11 @@ export class Engine {
     }
     this.curZone = cur;
 
-    this.labels.updateVisibility(camPos, cur, this.layers.labels !== false);
+    // In Street View only nearby names show (no far-away labels through walls)
+    const eyeLevel = this.street.active || this.follow.kind === 'inside';
+    this.labels.updateVisibility(camPos, cur, this.layers.labels !== false, eyeLevel ? 45 : Infinity);
     this.pins.update(cur, !!cur || dist < 360, this.follow.active);
+    if (this.street.active) this.pins.pins.forEach((p) => (p.visible = false));
     this.cams.updateLOD(camPos);
     this.detail.update(camPos);
 
@@ -205,6 +236,7 @@ export class Engine {
   /** @param {string | null} zoneId */
   focusRegion(zoneId, instant = false) {
     if (this.follow.active) this.follow.stop();
+    this.street.exit();
     this.region = zoneId;
     this.cameraMgr.flyToRegion(zoneId, instant);
     this.refreshNetwork();
@@ -304,12 +336,22 @@ export class Engine {
     if (h.has('zout')) this.cameraMgr.controls.dolly(-this.cameraMgr.controls.distance * 0.03, false);
   }
 
-  /** Start the six-part fly-through (Manmad end → Devlali end, then through the regions). */
-  startFollow() {
-    if (this.follow.active) return;
+  /**
+   * Start Follow: 'outside' is the six-part aerial fly-through (Manmad end → Devlali end, then the
+   * regions); 'inside' walks at eye height from the main entrance through the station end to end.
+   * @param {'inside' | 'outside'} [kind]
+   */
+  startFollow(kind = 'outside') {
+    if (this.follow.active && this.follow.kind === kind) return;
+    if (this.follow.active) {
+      this.switchingFollow = true;
+      this.follow.stop();
+      this.switchingFollow = false;
+    }
+    this.street.exit();
     this.region = null;
     this.held.clear();
-    this.follow.start();
+    this.follow.start(kind);
   }
 
   /** @param {boolean} [flyOverview] */
@@ -334,8 +376,12 @@ export class Engine {
     this.cameraMgr.standard();
   }
 
-  /** Reset to the current region (or whole station). */
+  /** Reset to the current region (or whole station); also leaves Street View. */
   resetView() {
+    if (this.street.active) {
+      this.street.exit();
+      return;
+    }
     this.cameraMgr.flyToRegion(this.region);
   }
 
@@ -362,6 +408,26 @@ export class Engine {
     this.refreshNetwork();
   }
 
+  /** Street View: show / hide the blue walkable areas while the pegman is dragged. */
+  streetHighlight(on) {
+    this.street.setHighlight(on);
+  }
+
+  /** Street View: walkable place under a screen point (moves the ground ring), or null. */
+  streetHover(clientX, clientY) {
+    return this.street.hover(clientX, clientY)?.name ?? null;
+  }
+
+  /** Street View: drop the pegman at a screen point; true when it entered Street View. */
+  streetDrop(clientX, clientY) {
+    if (this.follow.active) this.follow.stop();
+    return this.street.dropAt(clientX, clientY);
+  }
+
+  streetExit() {
+    this.street.exit();
+  }
+
   dolly(factor) {
     this.cameraMgr.dollyFactor(factor);
   }
@@ -377,6 +443,7 @@ export class Engine {
     this.resizeObserver.disconnect();
     this.renderer.domElement.removeEventListener('pointerdown', this.onPointerDown);
     this.renderer.domElement.removeEventListener('pointerup', this.onPointerUp);
+    this.street.dispose();
     this.memory.disposeTree(this.scene);
     this.materials.dispose();
     this.sky.dispose();

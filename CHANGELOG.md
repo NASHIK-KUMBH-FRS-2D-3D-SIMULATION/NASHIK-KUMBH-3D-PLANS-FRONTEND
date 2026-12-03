@@ -244,3 +244,46 @@
   - messenger supports, and an earth wire along the mast tops
 - **Buildings** (solid blocks, footprints unchanged): plinth band, 0.9 m parapet with coping, chhajja over each window row, and downpipes at the corners and about every 15 m.
 - **Performance:** new `mergeStatic()` in `helpers3d.js` folds the static FOB structure into one mesh per material, taking FOB meshes from 1,688 to 57. Frame time is about 31 ms near ground and 36 ms in the overview (was 44 / 55 ms before the merge).
+
+## Street View (pegman) — walk inside platforms, FOBs, buildings and areas
+- **Pegman dock** (bottom-right of the 3D view):
+  - Drag the figure. All walkable floors light up blue, drawn through roofs and walls: 4 platforms, 5 FOB decks, all 20 buildings, forecourts, holding areas and walkways.
+  - The figure shows the place under it, or "Not walkable". Drop it to stand there at eye level (1.7 m).
+  - Click the figure (without dragging) to show the blue areas and a short tip.
+- **"Go inside" icons:** a pegman icon on each place (37), shown when near or while dragging. Click one to enter Street View at that place's entry point.
+- **In Street View:**
+  - Drag to look around (grab style); mouse wheel zooms the field of view.
+  - Click the floor to walk there, or click the white floor arrows to step 8 m (two arrows along platforms, decks and walkways; four in open areas and buildings). Movement stays inside walkable areas and continues across adjoining ones.
+  - Stair and escalator chips ("↑ FOB-3 · Stairs", "↓ Platform 2 / 3 · Escalator") jump between deck and platform. Only chips that start on your current level are shown.
+  - Keyboard and pad: ↑ ↓ walk, ← → / Q E turn, R F tilt, + − zoom. Esc, Exit or the pad's reset button returns to the 3D map, above where you stood.
+  - Top card shows the place and level; a hint line lists the controls.
+  - Inside buildings, walls and roof are drawn from inside, with an interior floor slab.
+  - Labels are limited to 45 m, so no far-away names show through walls; direction arrows and region pins are hidden.
+- **Engine:**
+  - new `modes/StreetViewMode.js`: walk zones from existing plan data only
+  - FOB builder exports stair / escalator `links`; buildings gain `setInside()`
+  - Engine API: `streetHighlight`, `streetHover`, `streetDrop`, `streetExit`, plus `onStreet` events
+  - Follow, region focus and reset leave Street View
+  - The unused `PanoramaMode.js` is removed.
+- **UI:** new `features/viewer3d/StreetView3D.jsx` and `.sv-*` styles (light and dark, mobile, print).
+- **Tests:** `StreetViewMode.test.js` checks the walkable zones cover every platform, FOB and building at the right levels, with entry points inside their floors.
+
+## Nashik Road station identity (from the user's site photographs)
+- New `builders/StationIdentityBuilder.js`. All texts are as photographed; positions of the new items are visual placements.
+- **Main entrance** (Main Station Building, forecourt face):
+  - stone-clad frontispiece with a grilled window row, CR emblem and two fins
+  - rooftop white board "नाशिक रोड नासिक रोड NASIK ROAD" in blue
+  - Indian Railways roundel and blue "मध्य रेल्वे / मध्य रेल / CENTRAL RAILWAY" board
+  - segmental vaulted canopy with a navy fascia lettered "मध्य रेल · CENTRAL RAILWAY / नासिक रोड NASIK ROAD" in yellow, on maroon / black patterned columns, with a dark entrance opening
+- **Platform-end principal boards:** yellow "नाशिक रोड / नासिक रोड NASIK ROAD / समुद्र सतह से उंचाई 560.61 M" on two posts, at both ends of PF-1, PF-2/3 and PF-4 (lower edge 2 m, older IRWM Ch IV 424(c)).
+- **Diamond roundel boards** ("नाशिक रोड · मध्य रेल · नासिक रोड · CENTRAL RAILWAY · NASIK ROAD") on every fourth shelter column, on a plinth with a granite top. These replace the earlier black-pole boards.
+- **Yellow "नाशिक रोड / नासिक रोड / NASHIK ROAD" boards** hung from the track-side shelter eaves about every 90 m.
+- The existing platform station boards now carry the Marathi / Hindi / English lettering from the photographs.
+- **India Post Transit Mail Office** near the PF-1 end beside the SSE / Tele office, facing the exit walkway:
+  - red "भारतीय डाक / India Post" board with the "नासिक रोड आर.एस. / परिवहन डाक कार्यालय / Nasik Road R.S. / Transit Mail Office / 422101" panel
+  - red letter box and door
+- **MSRTC Nashik Road bus stand** across Station Road, opposite the main entrance:
+  - yellow arcade with arches, raised platform with steps, seats and dustbins
+  - boards "महाराष्ट्र राज्य मार्ग परिवहन महामंडळ / नाशिक रोड बसस्थानक" and "नाशिकरोड बस स्थानक"
+  - two MSRTC buses at the bays
+- **Street View:** the bus stand and post office are walkable. Building "go inside" icons sit on rooftops, and icons show between 18 m and 150 m away (or while the pegman is dragged).

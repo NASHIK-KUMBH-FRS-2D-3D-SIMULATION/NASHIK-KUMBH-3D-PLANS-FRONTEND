@@ -9,7 +9,7 @@ import { useAppStore } from '../store/useAppStore.js';
 import { Brand } from '../ui/Brand.jsx';
 import { Icon } from '../ui/icons.jsx';
 import { SceneSkeleton } from '../ui/SceneSkeleton.jsx';
-import { TextSwitch } from '../ui/Switch.jsx';
+import { SegmentSwitch, TextSwitch } from '../ui/Switch.jsx';
 import { Layout } from './Layout.jsx';
 
 const Viewer3D = lazy(() =>
@@ -28,7 +28,8 @@ export function App() {
   const setTheme = useAppStore((s) => s.setTheme);
   const menuOpen = useAppStore((s) => s.menuOpen);
   const followActive = useAppStore((s) => s.followActive);
-  const setFollowActive = useAppStore((s) => s.setFollowActive);
+  const followKind = useAppStore((s) => s.followKind);
+  const setFollow = useAppStore((s) => s.setFollow);
   const setMenuOpen = useAppStore((s) => s.setMenuOpen);
   const currentRegion = useAppStore((s) => s.currentRegion);
   const setCurrentRegion = useAppStore((s) => s.setCurrentRegion);
@@ -91,16 +92,17 @@ export function App() {
       <span className="brand-sep" aria-hidden="true" />
       <h1>Nasik Road Railway Station</h1>
       <span className="hsp" />
-      <TextSwitch
-        className="tsw-follow"
+      <SegmentSwitch
+        className="seg-follow"
         ariaLabel="Follow fly-through"
-        title="Fly-through of the whole station, Manmad end to Devlali end, then through the regions"
-        offLabel="Follow"
-        onLabel="Follow"
-        offIcon="follow"
-        onIcon="follow"
-        checked={followActive}
-        onChange={setFollowActive}
+        icon="follow"
+        value={followActive ? followKind : 'off'}
+        onChange={setFollow}
+        options={[
+          { value: 'off', label: 'Off', title: 'Follow off' },
+          { value: 'inside', label: 'Inside', title: 'Walk inside at eye level: main entrance → platforms → FOBs, end to end' },
+          { value: 'outside', label: 'Outside', title: 'Aerial fly-through: whole station Manmad end → Devlali end, then the regions' },
+        ]}
       />
       <TextSwitch
         ariaLabel="3D view"

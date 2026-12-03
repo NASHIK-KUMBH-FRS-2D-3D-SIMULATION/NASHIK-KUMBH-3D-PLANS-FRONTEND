@@ -77,7 +77,7 @@ export class LabelBuilder {
    * @param {string | null} curZone
    * @param {boolean} [enabled] Labels layer on / off
    */
-  updateVisibility(camPos, curZone, enabled = true) {
+  updateVisibility(camPos, curZone, enabled = true, maxCap = Infinity) {
     for (const l of this.labels) {
       const { cls, max, z } = l.userData;
       if (!enabled) {
@@ -85,10 +85,14 @@ export class LabelBuilder {
         continue;
       }
       if (cls === 'ld') {
-        l.visible = !curZone;
+        l.visible = !curZone && maxCap === Infinity; // direction arrows: whole-station map view only
         continue;
       }
       const d = camPos.distanceTo(l.position);
+      if (d > maxCap) {
+        l.visible = false;
+        continue;
+      }
       if (PLACE_NAMES.has(cls)) {
         l.visible = d < max;
       } else {

@@ -40,6 +40,8 @@ export function buildFobs({ groups, materials, labels }) {
   const lifts = [];
   /** @type {Array<{ pts: [number, number, number][], col: number, n: number, back: number }>} */
   const journeys = [];
+  /** @type {Array<{ fob: string, kind: string, foot: [number, number, number], top: [number, number, number] }>} */
+  const links = [];
 
   /**
    * Staircase from the deck edge `xs` running `Lx` metres along track down to `fh`, across plan
@@ -133,6 +135,8 @@ export function buildFobs({ groups, materials, labels }) {
   const fobSheetMat = materials.standard(0x4f8fd0, { map: materials.tex.corrugated(), metalness: 0.4, roughness: 0.5 });
   /** Roof rise from eaves to ridge (m): ENGINEERING REFERENCE REQUIRED – NOT VERIFIED. */
   const FOB_ROOF_RISE = 0.9;
+  /** Height of the services purlin (bottom-chord level) above the deck (m). */
+  const FOB_PURLIN_H = 3.3;
   /** Web stiffener positions on the girder faces, and truss members (instanced after the loop). */
   const stiffeners = [];
   const truss = [];
@@ -228,6 +232,8 @@ export function buildFobs({ groups, materials, labels }) {
       g.add(val);
     }
     addBox(f.x - 0.25, f.top, f.x + 0.25, f.bot, ridgeH + 0.03, ridgeH + 0.15, frameMat, g, false);
+    // Services purlin along the bridge centreline at bottom-chord level: deck cameras hang from it
+    addBox(f.x - 0.08, f.top, f.x + 0.08, f.bot, DT + FOB_PURLIN_H, DT + FOB_PURLIN_H + 0.12, frameMat, g, false);
 
     // Lattice parapet as on Indian Railways FOBs: kick plate, top and mid rails, posts and diagonals
     for (const x of [x0 + 0.15, x1 - 0.15]) {
@@ -316,6 +322,7 @@ export function buildFobs({ groups, materials, labels }) {
         escalators.push({ im, xa: x1, xb: x1 + 28, ha: DT, hb: PH, z: zc, w: width, n: nSteps, dir: escalators.length % 2 ? 1 : -1 });
         labels.add('Escalator', x1 + 14, (c.y0 + c.y1) / 2, (DT + PH) / 2 + 2.4, 'lk', f.id, g);
         ends.push({
+          kind: 'Escalator',
           yc: (c.y0 + c.y1) / 2,
           up: [
             [x1 + 28, (c.y0 + c.y1) / 2, PH],
@@ -339,6 +346,8 @@ export function buildFobs({ groups, materials, labels }) {
 
     labels.add(f.id.replace('FOB', 'FOB-'), f.x, f.top, DT + 5.2, 'lf', f.id, g);
 
+    // Stair / escalator links between the deck and the level below, for Street View navigation
+    for (const e of ends) links.push({ fob: f.id, kind: e.kind ?? 'Stairs', foot: e.up[0], top: e.up[e.up.length - 1] });
     ends.sort((a, b) => a.yc - b.yc);
     for (let i = 1; i < ends.length; i++) {
       const A = ends[i - 1];
@@ -404,5 +413,5 @@ export function buildFobs({ groups, materials, labels }) {
   // Fold the static FOB structure into one mesh per material (lift cars keep moving)
   mergeStatic(groups.fob, (o) => !!o.userData.lift);
 
-  return { lifts, journeys, update };
+  return { lifts, journeys, links, update };
 }

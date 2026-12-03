@@ -136,7 +136,6 @@ export function buildStationDetail({ groups, materials }) {
   const segs = shelterSegments();
   const benches = [];
   const stalls = [];
-  const poles = [];
   const battens = [];
   const boards = [];
   const tops = [];
@@ -164,19 +163,18 @@ export function buildStationDetail({ groups, materials }) {
         beam(seg.x0, pr.underside(z) - 0.04, z, seg.x1, pr.underside(z) - 0.04, z, 0.1);
       }
     }
-    // Between the columns: mostly benches, with a stall and a station nameboard pole in some bays
+    // Between the columns: mostly benches, with a stall in some bays
     let slot = 0;
     for (let x = seg.x0 + 11.5; x <= seg.x1 - 6; x += 15, slot++) {
       if (nearCamera(x, seg.yc, 4)) continue;
       const z = zc + (r() < 0.5 ? -1.6 : 1.6);
       if (slot % 5 === 2) stalls.push([x, z, z > zc ? 0 : Math.PI]); // counter faces the walking lane
-      else if (slot % 5 === 4) poles.push([x, zc]);
       else benches.push([x, z]);
     }
     for (let x = seg.x0 + 7.75; x <= seg.x1 - 3; x += 7.5) {
       for (const k of [-0.5, 0.5]) {
         const z = pr.zr + (pr.z1 - pr.zr) * k * 2 * 0.55;
-        battens.push([x, pr.underside(z) - 0.22, z]);
+        battens.push([x, pr.underside(z) - 0.19, z]); // fixed to the rafter underside
       }
     }
     for (let x = seg.x0 + 30; x < seg.x1 - 20; x += 120) boards.push({ x, z: zc, band: seg.band, pr });
@@ -245,44 +243,6 @@ export function buildStationDetail({ groups, materials }) {
   });
   stallIM.castShadow = true;
   groups.struct.add(stallIM);
-
-  // ---- Station nameboards on black poles (SIMULATED locations). Text from the project's station
-  // board ("नाशिक रोड" / "NASHIK ROAD"); diamond board with a blue band, lower edge > 2 m ----
-  const nameTex = materials.canvasTexture(256, 256, (g, w, h) => {
-    g.clearRect(0, 0, w, h);
-    g.save();
-    g.translate(w / 2, h / 2);
-    g.rotate(Math.PI / 4);
-    g.fillStyle = '#c62828';
-    g.fillRect(-86, -86, 172, 172);
-    g.fillStyle = '#ffffff';
-    g.fillRect(-76, -76, 152, 152);
-    g.restore();
-    g.fillStyle = '#1f4e9a';
-    g.fillRect(28, 104, 200, 48);
-    g.fillStyle = '#ffffff';
-    g.textAlign = 'center';
-    g.textBaseline = 'middle';
-    g.font = 'bold 30px sans-serif';
-    g.fillText('नाशिक रोड', w / 2, 129);
-    g.fillStyle = '#1f2937';
-    g.font = 'bold 14px sans-serif';
-    g.fillText('NASHIK ROAD', w / 2, 168);
-  });
-  const nameMat = materials.standard(0xffffff, { map: nameTex, transparent: true, alphaTest: 0.4, roughness: 0.6 });
-  const poleMat = materials.standard(0x15171a, { metalness: 0.4, roughness: 0.5 });
-  for (const [x, z] of poles) {
-    const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.07, 3.4, 8), poleMat);
-    pole.position.set(x, PH + 1.7, z);
-    pole.castShadow = true;
-    groups.struct.add(pole);
-    for (const side of [1, -1]) {
-      const b = new THREE.Mesh(new THREE.PlaneGeometry(1.3, 1.3), nameMat);
-      b.position.set(x + side * 0.08, PH + 2.75, z);
-      b.rotation.y = (side * Math.PI) / 2;
-      groups.struct.add(b);
-    }
-  }
 
   // ---- LED battens under the shelter rafters (lux levels per RB letter 2008/Elect(G)/172/1/Pt.I —
   // NOT VERIFIED; fitting type and spacing are assumptions) ----

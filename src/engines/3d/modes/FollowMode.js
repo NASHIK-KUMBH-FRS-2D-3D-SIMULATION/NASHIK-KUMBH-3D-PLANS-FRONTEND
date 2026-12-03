@@ -3,6 +3,62 @@ import { EYE, DT, PH, ZS } from '../builders/helpers3d.js';
 
 export const FOLLOW_SPEEDS = [0.25, 0.5, 1, 1.5, 2];
 
+/**
+ * Inside walk-through at eye height: main entrance → booking hall → Platform 1 → FOB-3 stairs →
+ * Platform 2 / 3 → FOB-5 stairs → Platform 4 → Devlali end. Uses the real stair links of the FOBs;
+ * walking lines keep clear of benches, columns and stair bands.
+ * @param {Array<{ fob: string, kind: string, foot: number[], top: number[] }>} links
+ */
+function buildInsideSegments(links) {
+  const V = (x, y, h) => new THREE.Vector3(x, h + EYE, y * ZS);
+  const stair = (fob, y) => links.find((l) => l.fob === fob && l.kind === 'Stairs' && Math.abs(l.foot[1] - y) < 6);
+  const a = stair('FOB3', 251);
+  const b = stair('FOB3', 179);
+  const c = stair('FOB5', 160.5);
+  const d = stair('FOB5', 92);
+  if (!a || !b || !c || !d) return [];
+  const P = (l, end) => V(l[end][0], l[end][1], l[end][2]);
+  const walk = { curve: 'centripetal', lookAhead: 9 };
+  return [
+    {
+      n: 'Main entrance → booking hall → Platform 1',
+      p: [V(-13, 392, 0.1), V(-13, 362, 0.1), V(-13, 338, 0.1), V(-13, 318, 0.05), V(-13, 292, 0.05), V(-13, 278, 0.07), V(-14, 266, PH), V(-22, 254, PH), V(-36, 251, PH)],
+      sp: 2.6,
+      ...walk,
+    },
+    {
+      n: 'Platform 1 towards FOB-3',
+      p: [V(-36, 251, PH), V(-62, 251, PH), P(a, 'foot')],
+      sp: 3,
+      ...walk,
+    },
+    {
+      n: 'Up FOB-3, across the bridge, down to Platform 2 / 3',
+      p: [P(a, 'foot'), P(a, 'top'), V(-114, 240, DT), V(-114, 190, DT), P(b, 'top'), P(b, 'foot')],
+      sp: 2.4,
+      ...walk,
+    },
+    {
+      n: 'Platform 2 / 3 towards the Devlali end',
+      p: [P(b, 'foot'), V(-60, 179, PH), V(40, 179, PH), V(138, 179, PH), V(150, 163, PH), P(c, 'foot')],
+      sp: 3.2,
+      ...walk,
+    },
+    {
+      n: 'Up FOB-5, across the bridge, down to Platform 4',
+      p: [P(c, 'foot'), P(c, 'top'), V(183, 150, DT), V(183, 100, DT), P(d, 'top'), P(d, 'foot'), V(152, 86, PH)],
+      sp: 2.4,
+      ...walk,
+    },
+    {
+      n: 'Platform 4 to the Devlali end',
+      p: [V(152, 86, PH), V(260, 86, PH), V(460, 86, PH)],
+      sp: 3.4,
+      ...walk,
+    },
+  ];
+}
+
 function buildFollowSegments() {
   const V = (x, y, h) => new THREE.Vector3(x, h, y * ZS);
   return [
@@ -65,7 +121,8 @@ export class FollowMode {
    * @param {import('../core/CameraManager.js').CameraManager} cameraManager
    * @param {(state: { active: boolean, partName: string, partIndex: number, totalParts: number, speed: number, paused: boolean, regionId: string | null }) => void} onUpdate
    */
-  constructor(camera, cameraManager, onUpdate) {
+  constructor(camera, cameraManager, onUpdate, links = []) {
+    this.links = links;
     this.camera = camera;
     this.cameraManager = cameraManager;
     this.onUpdate = onUpdate;
@@ -78,20 +135,30 @@ export class FollowMode {
     return !!this.state;
   }
 
-  start() {
+  /** 'inside' (eye-level walk) or 'outside' (aerial fly-through), or null when stopped. */
+  get kind() {
+    return this.state?.kind ?? null;
+  }
+
+  /** @param {'inside' | 'outside'} [kind] */
+  start(kind = 'outside') {
     if (this.state) return;
-    const segments = buildFollowSegments().map((s) => {
-      const cp = new THREE.CatmullRomCurve3(s.p);
-      const ct = new THREE.CatmullRomCurve3(s.t);
+    const route = kind === 'inside' ? buildInsideSegments(this.links) : buildFollowSegments();
+    if (!route.length) return;
+    const segments = route.map((s) => {
+      const cp = new THREE.CatmullRomCurve3(s.p, false, s.curve ?? 'catmullrom', 0.5);
+      const ct = s.t ? new THREE.CatmullRomCurve3(s.t) : null;
       const len = cp.getLength();
       return { ...s, cp, ct, len, dur: (len / s.sp) * 1000 };
     });
-    const r = this.resume;
+    // Resume only a run of the same kind
+    const r = this.resume?.kind === kind ? this.resume : null;
     const look = new THREE.Vector3();
     this.camera.getWorldDirection(look);
     const startSeg = segments[r ? r.i : 0];
     const hop = this.camera.position.distanceTo(startSeg.cp.getPointAt(ease(r ? r.u : 0, 0.12)));
     this.state = {
+      kind,
       segments,
       i: r ? r.i : 0,
       u: r ? r.u : 0,
@@ -111,8 +178,8 @@ export class FollowMode {
 
   stop(flyOverview = false) {
     if (!this.state) return;
-    const { i, u, speed } = this.state;
-    this.resume = flyOverview ? null : { i, u, speed };
+    const { i, u, speed, kind } = this.state;
+    this.resume = flyOverview ? null : { kind, i, u, speed };
     this.state = null;
     const d = new THREE.Vector3();
     this.camera.getWorldDirection(d);
@@ -175,7 +242,7 @@ export class FollowMode {
     const u = st.u;
     const e = ease(u, Math.min(0.12, 40 / s.len));
     const pos = s.cp.getPointAt(e);
-    const look = s.ct.getPointAt(e);
+    const look = s.ct ? s.ct.getPointAt(e) : this.ahead(s, e, pos);
     if (st.blend < 1) {
       st.blend = Math.min(1, st.blend + sdt / st.blendDur);
       const k = st.blend * st.blend * (3 - 2 * st.blend);
@@ -214,6 +281,16 @@ export class FollowMode {
     }
   }
 
+  /** Walking gaze: a point `lookAhead` metres further along the route, half-levelled to eye height. */
+  ahead(s, e, pos) {
+    const du = s.lookAhead / s.len;
+    const u2 = Math.min(1, e + du);
+    const p = s.cp.getPointAt(u2);
+    if (e + du > 1) p.addScaledVector(s.cp.getTangentAt(1), (e + du - 1) * s.len);
+    p.y = pos.y + (p.y - pos.y) * 0.5;
+    return p;
+  }
+
   emit() {
     if (!this.state) {
       this.onUpdate({
@@ -224,6 +301,7 @@ export class FollowMode {
         speed: 1,
         paused: false,
         regionId: null,
+        kind: null,
       });
       return;
     }
@@ -236,6 +314,7 @@ export class FollowMode {
       speed: this.state.speed,
       paused: this.state.paused,
       regionId: this.state.curRegion,
+      kind: this.state.kind,
     });
   }
 }

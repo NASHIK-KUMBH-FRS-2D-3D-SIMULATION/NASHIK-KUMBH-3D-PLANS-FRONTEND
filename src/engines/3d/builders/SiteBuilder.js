@@ -100,10 +100,13 @@ export function buildSite({ groups, materials, labels }) {
     g.strokeRect(4, 4, w - 8, h - 8);
     g.fillStyle = '#111827';
     g.textAlign = 'center';
-    g.font = `bold 58px ${FONT_SANS}`;
-    g.fillText('NASHIK ROAD', w / 2, 72);
-    g.font = `bold 26px ${FONT_SANS}`;
-    g.fillText('नाशिक रोड  ·  NK', w / 2, 110);
+    // Lettering as on the station's boards (photographed): Marathi, Hindi, English
+    g.font = 'bold 56px "Noto Sans Devanagari", "Mangal", sans-serif';
+    g.fillText('नाशिक रोड', w / 2, 62);
+    g.font = 'bold 30px "Noto Sans Devanagari", "Mangal", sans-serif';
+    g.fillText('नासिक रोड', w * 0.3, 108);
+    g.font = `800 30px ${FONT_SANS}`;
+    g.fillText('NASHIK ROAD', w * 0.7, 108);
   });
   const boardMat = materials.trackMaterial(
     new THREE.MeshStandardMaterial({ map: boardTex, side: THREE.DoubleSide })

@@ -26,12 +26,18 @@ export function buildBuildings({ groups, materials, labels }) {
   const plinthMat = materials.standard(0xa8a29e, { roughness: 0.95 });
   const trimMat = materials.standard(0xe7e2d8, { roughness: 0.85 });
   const pipeMat = materials.standard(0x57534e, { roughness: 0.6, metalness: 0.2 });
+  // Interior floor finish (seen in Street View inside the building)
+  const floorTex = materials.trackTexture(materials.tex.concrete().clone());
+  floorTex.needsUpdate = true;
+  floorTex.repeat.set(8, 8);
+  const floorMat = materials.standard(0xf1ece2, { map: floorTex, roughness: 0.7 });
   /** Box in world metres from plan extents (x m, y plan units) and heights. */
   const box = (x0, y0, x1, y1, h0, h1) =>
     new THREE.BoxGeometry(x1 - x0, h1 - h0, (y1 - y0) * ZS).translate((x0 + x1) / 2, (h0 + h1) / 2, ((y0 + y1) / 2) * ZS);
   const buildingDetails = (x0, y0, x1, y1, h) => {
     const u = 1 / ZS; // metres → plan units across track
     const plinth = [box(x0 - 0.08, y0 - 0.08 * u, x1 + 0.08, y1 + 0.08 * u, 0, 0.6)];
+    const floor = [box(x0 + 0.05, y0 + 0.05 * u, x1 - 0.05, y1 - 0.05 * u, 0.01, 0.04)];
     const trim = [];
     // Parapet 0.9 m high, 0.2 m thick, with a projecting coping
     trim.push(box(x0, y0, x1, y0 + 0.2 * u, h, h + 0.9), box(x0, y1 - 0.2 * u, x1, y1, h, h + 0.9));
@@ -54,6 +60,7 @@ export function buildBuildings({ groups, materials, labels }) {
     }
     return [
       [plinth, plinthMat],
+      [floor, floorMat],
       [trim, trimMat],
       [pipes, pipeMat],
     ].map(([geos, mat]) => {
@@ -196,5 +203,21 @@ export function buildBuildings({ groups, materials, labels }) {
     }
   };
 
-  return { setCutaway };
+  /**
+   * Viewing from inside (Street View, Inside walk): draw walls and roof from the inside too, and
+   * let daylight reach the interior (buildings stop casting shadows meanwhile).
+   */
+  const setInside = (on) => {
+    for (const item of buildingMeshes) {
+      if (item.shadow === undefined) item.shadow = item.mesh.castShadow;
+      item.mesh.castShadow = on ? false : item.shadow;
+      const mats = Array.isArray(item.mesh.material) ? item.mesh.material : [item.mesh.material];
+      for (const mat of mats) {
+        mat.side = on ? THREE.DoubleSide : THREE.FrontSide;
+        mat.needsUpdate = true;
+      }
+    }
+  };
+
+  return { setCutaway, setInside };
 }

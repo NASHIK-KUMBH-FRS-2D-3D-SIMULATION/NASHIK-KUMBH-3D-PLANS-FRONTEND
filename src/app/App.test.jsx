@@ -16,6 +16,7 @@ describe('App shell', () => {
       tourActive: false,
       menuOpen: false,
       followActive: false,
+      followKind: 'outside',
     });
     delete document.documentElement.dataset.theme;
   });
@@ -45,10 +46,15 @@ describe('App shell', () => {
     expect(screen.getByLabelText('Station CCTV plan')).toBeInTheDocument();
   });
 
-  it('Follow switch starts the 3D fly-through; only the switch stops it', () => {
+  it('Follow switch (Off / Inside / Outside) starts the 3D fly-through; only the switch stops it', () => {
     render(<App />);
-    const follow = screen.getByRole('switch', { name: 'Follow fly-through' });
-    fireEvent.click(follow);
+    const follow = within(screen.getByRole('radiogroup', { name: 'Follow fly-through' }));
+    expect(follow.getByRole('radio', { name: 'Off' })).toHaveAttribute('aria-checked', 'true');
+    fireEvent.click(follow.getByRole('radio', { name: 'Inside' }));
+    expect(useAppStore.getState().followActive).toBe(true);
+    expect(useAppStore.getState().followKind).toBe('inside');
+    fireEvent.click(follow.getByRole('radio', { name: 'Outside' }));
+    expect(useAppStore.getState().followKind).toBe('outside');
     expect(useAppStore.getState().followActive).toBe(true);
     expect(useAppStore.getState().mode).toBe('3d');
     act(() => useAppStore.getState().setFollowState({ partName: 'Whole station', partIndex: 1, totalParts: 6, speed: 1, paused: false, regionId: 'PCL' }));
@@ -58,7 +64,7 @@ describe('App shell', () => {
     expect(useAppStore.getState().followCommand.action).toBe('faster');
     fireEvent.keyDown(document, { key: 'Escape' });
     expect(useAppStore.getState().followActive).toBe(true);
-    fireEvent.click(follow);
+    fireEvent.click(follow.getByRole('radio', { name: 'Off' }));
     expect(useAppStore.getState().followActive).toBe(false);
   });
 

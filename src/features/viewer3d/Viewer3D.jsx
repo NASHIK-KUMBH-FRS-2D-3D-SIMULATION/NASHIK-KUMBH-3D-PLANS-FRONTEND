@@ -5,6 +5,7 @@ import { useAppStore } from '../../store/useAppStore.js';
 import { SceneSkeleton } from '../../ui/SceneSkeleton.jsx';
 import { CameraCard } from '../plan2d/CameraCard.jsx';
 import { NavControls3D } from './NavControls3D.jsx';
+import { StreetView3D } from './StreetView3D.jsx';
 
 /** Compass points in the survey plan convention: north = Manmad end, east = PF-4 side. */
 const POINTS = [
@@ -43,6 +44,7 @@ export function Viewer3D() {
   const [needleDeg, setNeedleDeg] = useState(-90);
   /** 'loading' → skeleton, 'fading' → skeleton fades out over the first frames, 'ready' → gone */
   const [phase, setPhase] = useState('loading');
+  const [street, setStreet] = useState({ active: false, place: '', level: '' });
 
   const theme = useAppStore((s) => s.theme);
   const currentRegion = useAppStore((s) => s.currentRegion);
@@ -50,6 +52,7 @@ export function Viewer3D() {
   const layers = useAppStore((s) => s.layers);
   const cameraDirOverrides = useAppStore((s) => s.cameraDirOverrides);
   const followActive = useAppStore((s) => s.followActive);
+  const followKind = useAppStore((s) => s.followKind);
   const followCommand = useAppStore((s) => s.followCommand);
 
   useEffect(() => {
@@ -73,6 +76,7 @@ export function Viewer3D() {
           setBearing(b);
           setNeedleDeg(n);
         },
+        onStreet: (st) => setStreet(st),
       });
       engineRef.current = engine;
       if (import.meta.env.DEV) window.__nkEngine = engine;
@@ -86,7 +90,7 @@ export function Viewer3D() {
       engine.setBuildingCutaway(false, false);
       if (st.currentRegion) engine.focusRegion(st.currentRegion, true);
       if (st.selectedPointId) engine.select(st.selectedPointId);
-      if (st.followActive) engine.startFollow();
+      if (st.followActive) engine.startFollow(st.followKind);
     };
 
     // Canvas-drawn 3D text (name boards) needs the brand font loaded before it is painted
@@ -122,9 +126,9 @@ export function Viewer3D() {
   useEffect(() => {
     const e = engineRef.current;
     if (!e) return;
-    if (followActive) e.startFollow();
+    if (followActive) e.startFollow(followKind);
     else if (e.follow.active) e.stopFollow();
-  }, [followActive]);
+  }, [followActive, followKind]);
 
   useEffect(() => {
     const e = engineRef.current;
@@ -142,6 +146,7 @@ export function Viewer3D() {
 
       {phase !== 'ready' ? <SceneSkeleton fading={phase === 'fading'} /> : null}
       <NavControls3D engineRef={engineRef} needleDeg={needleDeg} />
+      {phase === 'ready' ? <StreetView3D engineRef={engineRef} street={street} /> : null}
 
       <CameraCard />
     </>

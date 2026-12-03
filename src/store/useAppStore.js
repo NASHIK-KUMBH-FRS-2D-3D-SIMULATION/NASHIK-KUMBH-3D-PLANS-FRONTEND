@@ -47,6 +47,8 @@ export const useAppStore = create((set) => ({
   flowVisible: false,
   panoActive: false,
   followActive: false,
+  /** Follow route: 'outside' aerial fly-through or 'inside' eye-level walk from the main entrance. */
+  followKind: 'outside',
   /** Live fly-through status reported by the 3D engine. */
   followState: { partName: '', partIndex: 0, totalParts: 6, speed: 1, paused: false, regionId: null },
   postProcessing: false,
@@ -95,6 +97,9 @@ export const useAppStore = create((set) => ({
   /** Turning Follow on switches to 3D, where the fly-through runs. */
   setFollowActive: (followActive) =>
     set((s) => ({ followActive, mode: followActive ? '3d' : s.mode, currentRegion: followActive ? null : s.currentRegion })),
+  /** One control for Follow: 'off', 'inside' or 'outside'. */
+  setFollow: (choice) =>
+    set(choice === 'off' ? { followActive: false } : { followActive: true, followKind: choice, mode: '3d', currentRegion: null }),
   setFollowState: (followState) => set({ followState }),
   /** Fly-through command from the footer controls, consumed by the 3D viewer. */
   followCommand: { action: '', seq: 0 },
