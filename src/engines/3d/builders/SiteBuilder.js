@@ -252,8 +252,8 @@ export function buildSite({ groups, materials, labels }) {
   for (const [rIdx, [y, a, b, k]] of [
     [262, 410, 620, 'w'],
     [290, 500, 850, 'w'],
-    [380, 575, 780, 'w'],
-    [412, 645, 845, 'w'],
+    [380, 590, 805, 'w'],
+    [412, 570, 795, 'w'],
     [86, 730, 920, 'w'],
   ].entries()) {
     for (let x = a; x < b; x += 15.5) {

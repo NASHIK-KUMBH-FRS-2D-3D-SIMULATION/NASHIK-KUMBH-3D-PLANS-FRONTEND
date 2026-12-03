@@ -1,12 +1,13 @@
 import * as THREE from 'three';
 import { EYE, DT, PH, ZS } from '../builders/helpers3d.js';
+import { avoidObstacles } from './walkAvoid.js';
 
 export const FOLLOW_SPEEDS = [0.25, 0.5, 1, 1.5, 2];
 
 /**
  * Inside walk-through at eye height: main entrance → booking hall → Platform 1 → FOB-3 stairs →
  * Platform 2 / 3 → FOB-5 stairs → Platform 4 → Devlali end. Uses the real stair links of the FOBs;
- * walking lines keep clear of benches, columns and stair bands.
+ * the line is then steered round whatever stands in the scene (see walkAvoid.js).
  * @param {Array<{ fob: string, kind: string, foot: number[], top: number[] }>} links
  */
 function buildInsideSegments(links) {
@@ -116,6 +117,9 @@ function buildFollowSegments() {
   ];
 }
 
+/** Height of the arc for a glide of `hop` metres onto the route (short steps stay level). */
+const liftFor = (hop) => (hop > 12 ? THREE.MathUtils.clamp(hop * 0.25, 6, 40) : 0);
+
 /**
  * Arc-length progress with gentle acceleration and braking over the first and last `r` of a part.
  * @param {number} u 0..1 @param {number} r ramp fraction
@@ -136,8 +140,10 @@ export class FollowMode {
    * @param {import('../core/CameraManager.js').CameraManager} cameraManager
    * @param {(state: { active: boolean, partName: string, partIndex: number, totalParts: number, speed: number, paused: boolean, regionId: string | null }) => void} onUpdate
    */
-  constructor(camera, cameraManager, onUpdate, links = []) {
+  constructor(camera, cameraManager, onUpdate, links = [], obstacleRoots = () => []) {
     this.links = links;
+    /** Scene groups whose objects the Inside walk keeps clear of. */
+    this.obstacleRoots = obstacleRoots;
     this.camera = camera;
     this.cameraManager = cameraManager;
     this.onUpdate = onUpdate;
@@ -158,8 +164,14 @@ export class FollowMode {
   /** @param {'inside' | 'outside'} [kind] */
   start(kind = 'outside') {
     if (this.state) return;
-    const route = kind === 'inside' ? buildInsideSegments(this.links) : buildFollowSegments();
+    let route = kind === 'inside' ? buildInsideSegments(this.links) : buildFollowSegments();
     if (!route.length) return;
+    if (kind === 'inside') {
+      // Walk round whatever stands in the way, like a person: never through walls, poles or kiosks
+      const V = (x, y, h) => new THREE.Vector3(x, h + EYE, y * ZS);
+      const anchors = this.links.flatMap((l) => [V(l.foot[0], l.foot[1], l.foot[2]), V(l.top[0], l.top[1], l.top[2])]);
+      route = avoidObstacles(route, this.obstacleRoots(), [0.07, PH, DT], EYE, anchors);
+    }
     const segments = route.map((s) => {
       const cp = new THREE.CatmullRomCurve3(s.p, false, s.curve ?? 'catmullrom', 0.5);
       const ct = s.t ? new THREE.CatmullRomCurve3(s.t) : null;
@@ -184,6 +196,7 @@ export class FollowMode {
       // Glide from wherever the camera is now onto the route
       blend: 0,
       blendDur: THREE.MathUtils.clamp(hop / 220, 1.6, 5),
+      blendLift: liftFor(hop),
       fromPos: this.camera.position.clone(),
       fromLook: this.camera.position.clone().addScaledVector(look, 60),
     };
@@ -263,6 +276,8 @@ export class FollowMode {
       const k = st.blend * st.blend * (3 - 2 * st.blend);
       pos.lerpVectors(st.fromPos, pos, k);
       look.lerpVectors(st.fromLook, look, k);
+      // Longer hops arc up and over instead of cutting through buildings at eye level
+      pos.y += Math.sin(Math.PI * k) * (st.blendLift ?? 0);
     }
     // Light damping on position, a little more on the view direction
     const kp = 1 - Math.exp(-sdt * 10);
@@ -291,6 +306,7 @@ export class FollowMode {
         st.fromLook = st.look.clone();
         st.blend = 0;
         st.blendDur = THREE.MathUtils.clamp(hop / 120, 1.4, 4.5);
+        st.blendLift = liftFor(hop);
         this.emit();
       }
     }

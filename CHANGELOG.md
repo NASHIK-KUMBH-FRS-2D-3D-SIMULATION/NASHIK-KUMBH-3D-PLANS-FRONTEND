@@ -544,3 +544,29 @@
 - Yard 1 has access at both ends (survey "both-end access", OSM): its yard line also turns out
   to the long siding at the Devlali end; the goods-shed line ends at a buffer stop. Wagons at the
   goods shed are covered wagons.
+
+## 2026-12-03 — Inside walk avoids obstructions
+
+- Follow › Inside walks round whatever actually stands in the way, like a person
+  (`modes/walkAvoid.js`): when the walk starts, the footprints of scene objects at body height
+  on each walking level (ground, platform deck, FOB deck) — buildings and kiosks, shelter
+  columns, camera and lamp poles, benches, stair bases, parapets — are rasterised on a 25 cm
+  grid; the route (sampled every 0.5 m) steps out of any obstruction and is smoothed while
+  keeping ≥ 0.9 m clearance. Stair runs and stair feet / heads stay fixed. Invisible click
+  targets, see-through overlays, people and very large merged objects are ignored. Built in
+  ≈150 ms; an audit of the whole route found no solid object within 0.4 m of the walker
+  (one step past a stair handrail at 0.3 m).
+- Gliding onto the walk (start / resume) and between parts arcs up and over when the hop is
+  longer than 12 m, instead of cutting through buildings at eye level.
+
+## 2026-12-03 — Yard tracks placed at their OpenStreetMap positions
+
+- Every yard turnout and track end now comes from the OSM rail ways (x along the line),
+  listed explicitly in `YARD_TRACKS` / `YARD_LINKS` (`data/site.js`) and drawn from there in 2D
+  and 3D: Yard 1 siding off the PF-1 line at 211–251 (on to the end shunt); yard line 300–1027,
+  rejoining at 1027–1090 (access at both ends); goods-shed line off at 310–400, dead end 864;
+  goods lines B (off at 405, 559–812) and A (off at 440, 576–827); Yard 4 dead end 720, joining
+  the PF-4 loop at 931–973; and the crossover between the main lines past Platform 2 / 3
+  (518 → 605), which was missing. Buffer stops at every dead end.
+- Goods sheds / platform refitted to the corrected goods lines; wagons re-placed.
+- Parcel siding turnout now ends before the Manmad-end level crossing road (x −549).

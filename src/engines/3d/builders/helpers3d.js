@@ -34,14 +34,15 @@ export const baseAt = (x, y) => (onPlat(x, y) ? PH : 0);
 /**
  * Pitched (gable) platform-shelter roof over a shelter segment: ridge along the roof centreline,
  * eaves at ROOF on both long edges. ROOF stays the eave underside used by the coverage engine.
- * Rise ≈ 1 in 10 of the half-width (0.4–1.2 m): ENGINEERING REFERENCE REQUIRED – NOT VERIFIED.
+ * Rise ≈ 0.15 of the half-width (0.5–1.7 m), the pitch seen on the station's shelters
+ * (photographed): ENGINEERING REFERENCE REQUIRED – NOT VERIFIED.
  * @param {{ y0: number, y1: number }} seg plan y extents
  */
 export function shelterProfile(seg) {
   const z0 = seg.y0 * ZS;
   const z1 = seg.y1 * ZS;
   const zr = (z0 + z1) / 2;
-  const rise = THREE.MathUtils.clamp(0.1 * (zr - z0), 0.4, 1.2);
+  const rise = THREE.MathUtils.clamp(0.15 * (zr - z0), 0.5, 1.7);
   /** Underside height of the roof sheets at world z. */
   const underside = (z) => ROOF + rise * (1 - Math.min(1, Math.abs(z - zr) / (zr - z0)));
   return { z0, z1, zr, rise, ridge: ROOF + rise, underside };

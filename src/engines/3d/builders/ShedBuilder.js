@@ -27,6 +27,10 @@ export function buildGoodsSheds({ groups, materials }) {
   const sheetTex = materials.trackTexture(materials.tex.corrugated().clone());
   sheetTex.needsUpdate = true;
   const sheetMat = materials.trackMaterial(new THREE.MeshStandardMaterial({ color: 0x3f93d6, map: sheetTex, metalness: 0.4, roughness: 0.5 }));
+  const gableTex = materials.trackTexture(materials.tex.corrugated().clone());
+  gableTex.needsUpdate = true;
+  gableTex.repeat.set(1.25, 1);
+  const gableMat = materials.trackMaterial(new THREE.MeshStandardMaterial({ color: 0x3f93d6, map: gableTex, metalness: 0.4, roughness: 0.5, side: THREE.DoubleSide }));
 
   // Goods platforms: maroon face, light deck, yellow edge
   for (const p of GOODS_PLATFORMS) {
@@ -97,6 +101,17 @@ export function buildGoodsSheds({ groups, materials }) {
       }
     }
     addBox(s.x0, zr / ZS - 0.25 / ZS, s.x1, zr / ZS + 0.25 / ZS, ridge + 0.03, ridge + 0.16, trimMat, groups.struct, false);
+    // Closed gable ends: blue profiled-sheet triangle with a maroon tie along its foot
+    const tri = new THREE.Shape([new THREE.Vector2(z0 + 0.05, EAVE - 0.02), new THREE.Vector2(zr, ridge - 0.04), new THREE.Vector2(z1 - 0.05, EAVE - 0.02)]);
+    for (const [x, dir] of [
+      [s.x0, -1],
+      [s.x1, 1],
+    ]) {
+      const gable = new THREE.Mesh(new THREE.ShapeGeometry(tri).rotateY(-Math.PI / 2), gableMat);
+      gable.position.x = x + dir * 0.02;
+      groups.struct.add(gable);
+      addBox(x + dir * 0.03 - 0.05, z0 / ZS, x + dir * 0.03 + 0.05, z1 / ZS, EAVE - 0.3, EAVE - 0.02, trimMat, groups.struct, false);
+    }
 
     // Gable boards facing out along the line at both ends
     for (const [x, dir] of [

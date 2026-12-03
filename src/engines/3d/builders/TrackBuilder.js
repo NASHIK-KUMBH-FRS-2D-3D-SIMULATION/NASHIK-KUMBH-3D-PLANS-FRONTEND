@@ -3,7 +3,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { LCS, MAIN_LINES_Y } from '../../../data/frame.js';
 import { CONTACT_WIRE_HEIGHT_M } from '../../../data/structures.js';
 import { decks } from '../../../data/fobs.js';
-import { GOODS_START, PARCEL_SIDING, YARD_LINKS, YD1_END, YD1_START, YTRK } from '../../../data/site.js';
+import { PARCEL_SIDING, YARD_LINKS, YARD_TRACKS } from '../../../data/site.js';
 import { addBox, RL, toXZ } from './helpers3d.js';
 
 /** Vertical layout of the permanent way (m above ground); rail top is the model's rail level. */
@@ -119,17 +119,13 @@ export function buildTracks({ groups, materials }) {
   };
 
   for (const y of MAIN_LINES_Y) track([[-640, y], [1300, y]]);
-  for (const y of YTRK.YD1) track([[YD1_START[y], y], [YD1_END[y], y]]);
-  addBox(YD1_END[290], 286, YD1_END[290] + 3, 294, 0, 1.2, red, groups.rail);
+  // Yard tracks and their turnouts (OSM positions), buffer stops at the dead ends
+  for (const t of YARD_TRACKS) {
+    track([[t.x0, t.y], [t.x1, t.y]]);
+    if (t.stop0) addBox(t.x0 - 3, t.y - 4, t.x0, t.y + 4, 0, 1.2, red, groups.rail);
+    if (t.stop1) addBox(t.x1, t.y - 4, t.x1 + 3, t.y + 4, 0, 1.2, red, groups.rail);
+  }
   for (const l of YARD_LINKS) track(l.pts);
-  track([[880, 248], [1268, 248]]);
-  addBox(1268, 244, 1271, 252, 0, 1.2, red, groups.rail);
-
-  // Goods-shed lines: one continuous run through Yards 2 and 3
-  for (const y of YTRK.YD2) track([[GOODS_START[y], y], [870, y]]);
-  for (const y of YTRK.YD4) track([[720, y], [940, y]]);
-  addBox(717, 82, 720, 90, 0, 1.2, red, groups.rail);
-  for (const y of YTRK.YD2) addBox(870, y - 4, 873, y + 4, 0, 1.2, red, groups.rail);
   // Parcel siding with its buffer stop at the parcel office end
   track(PARCEL_SIDING);
   addBox(-337, 268, -334, 276, 0, 1.2, red, groups.rail);

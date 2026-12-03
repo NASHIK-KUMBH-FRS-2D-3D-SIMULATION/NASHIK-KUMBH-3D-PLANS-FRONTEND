@@ -98,7 +98,8 @@ export class Engine {
         if (!st.active && this.switchingFollow) return;
         this.events.onFollow?.(st);
       },
-      this.fobs.links
+      this.fobs.links,
+      () => ['struct', 'fob', 'cam', 'mep', 'bim', 'jb'].map((k) => this.sceneMgr.groups[k]).filter(Boolean)
     );
     // Street View (pegman): eye-level walk-through of platforms, FOB decks, buildings and areas
     this.street = new StreetViewMode({

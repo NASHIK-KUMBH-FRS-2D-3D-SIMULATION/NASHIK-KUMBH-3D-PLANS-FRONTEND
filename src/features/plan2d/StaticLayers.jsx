@@ -2,7 +2,7 @@ import { memo, useMemo } from 'react';
 import { cy, LCS } from '../../data/frame.js';
 import { FOBS, rampGeo, RLEN } from '../../data/fobs.js';
 import { CR } from '../../data/ofc.js';
-import { AREAS, BLDS, GATES, GOODS_PLATFORMS, GOODS_SHEDS, GOODS_START, PARCEL_SIDING, PLATS, ROADS, WALKS, YARD_LINKS, YD1_END, YD1_START, YTRK } from '../../data/site.js';
+import { AREAS, BLDS, GATES, GOODS_PLATFORMS, GOODS_SHEDS, PARCEL_SIDING, PLATS, ROADS, WALKS, YARD_LINKS, YARD_TRACKS } from '../../data/site.js';
 import { ZM } from '../../data/zones.js';
 
 const NSS = { vectorEffect: 'non-scaling-stroke' };
@@ -197,11 +197,14 @@ export const TracksLayer = memo(function TracksLayer({ cur }) {
       <Track pts={[[-640, 128], [1300, 128]]} lab="PF-3 line" cur={cur} />
       <Track pts={[[-640, 212], [1300, 212]]} lab="PF-2 line" cur={cur} />
       <Track pts={[[-640, 224], [1300, 224]]} lab="PF-1 line" cur={cur} />
-      {YTRK.YD1.map((y) => (
-        <Track key={`yd1-${y}`} pts={[[YD1_START[y], y], [Math.min(880, YD1_END[y]), y]]} z="YD1" cur={cur} />
+      {/* Yard tracks (OSM positions) with buffer stops at their dead ends */}
+      {YARD_TRACKS.map((t, i) => (
+        <g key={`yt-${i}`}>
+          <Track pts={[[t.x0, t.y], [t.x1, t.y]]} z={t.z} cur={cur} />
+          {t.stop0 ? <rect x={t.x0 - 4} y={t.y - 4} width={4} height={8} fill="#dc2626" /> : null}
+          {t.stop1 ? <rect x={t.x1} y={t.y - 4} width={4} height={8} fill="#dc2626" /> : null}
+        </g>
       ))}
-      <Track pts={[[880, 262], [1020, 262]]} z="GDS" cur={cur} />
-      <rect x={YD1_END[290]} y={286} width={4} height={8} fill="#dc2626" />
       {/* Goods platforms and roofed goods sheds in the yards */}
       {GOODS_PLATFORMS.map((p, i) => (
         <rect key={`gp-${i}`} x={p.x0} y={p.y0} width={p.x1 - p.x0} height={p.y1 - p.y0} fill="var(--plat, #d6d3cb)" stroke="#7b2e24" strokeWidth={0.6} className={fadeClass(p.z, cur)} />
@@ -220,25 +223,11 @@ export const TracksLayer = memo(function TracksLayer({ cur }) {
       {YARD_LINKS.map((l, i) => (
         <Track key={`yl-${i}`} pts={l.pts} z={l.z} cur={cur} />
       ))}
-      <Track pts={[[880, 248], [1268, 248]]} z="GDS" cur={cur} />
-      <rect x={1268} y={244} width={4} height={8} fill="#dc2626" />
       {cur === 'GDS' ? (
         <text x={1262} y={242} fontSize={4.5} textAnchor="end" className="lab2 rl fade on">
           END SHUNT
         </text>
       ) : null}
-      {/* Goods-shed lines: one continuous run through Yards 2 and 3 */}
-      {YTRK.YD2.map((y) => (
-        <g key={`gs-${y}`}>
-          <Track pts={[[GOODS_START[y], y], [670, y]]} z="YD2" cur={cur} />
-          <Track pts={[[670, y], [870, y]]} z="YD3" cur={cur} />
-          <rect x={870} y={y - 4} width={4} height={8} fill="#dc2626" />
-        </g>
-      ))}
-      {YTRK.YD4.map((y) => (
-        <Track key={`yd4-${y}`} pts={[[720, y], [940, y]]} z="YD4" cur={cur} />
-      ))}
-      <rect x={716} y={82} width={4} height={8} fill="#dc2626" />
       <Track pts={PARCEL_SIDING} z="PCL" cur={cur} />
       <rect x={-337} y={268} width={4} height={8} fill="#dc2626" />
       {cur === 'PCL' ? (

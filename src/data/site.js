@@ -91,14 +91,17 @@ export const WALKS = Object.freeze([
 ]);
 
 /**
- * Yard and siding tracks, checked against OpenStreetMap (rail ways around Nashik Road station,
- * 2026-12-03) and Esri World Imagery. Positions along the line (x) follow OSM; the spacing across
- * the line (y) is schematic, as in the rest of the plan.
- *  - Yard 1 (station side, x ≈ 300–880): 3 tracks — the long siding that runs on to the end
- *    shunt (y 248), the yard line beside it (262) and the line by the goods shed (290).
- *  - Yards 2 / 3: the 2 goods-shed lines (long sheds with wagons), one run x 470–870, branching
- *    off the goods-shed line at x ≈ 400.
- *  - Yard 4 (PF-4 side): 1 stabling line, x ≈ 720–960, joined to the PF-4 line at its Devlali end.
+ * Yard and siding tracks taken from OpenStreetMap (rail ways round Nashik Road, 2026-12-03),
+ * cross-checked with Esri World Imagery. Every turnout and track end below is the OSM position
+ * along the line (x, m from the station building); the spacing across the line (y) is schematic,
+ * as in the rest of the plan.
+ *  - Yard 1 (station side): the long siding leaves the PF-1 line at x 211–251 and runs on to the
+ *    end shunt; the yard line leaves it at 251–300, runs to 1027 and rejoins it at 1090 (access
+ *    at both ends); the goods-shed line leaves the yard line at 310–400 and ends at 864.
+ *  - Goods lines (Yards 2 / 3): line B leaves the goods-shed line at x 405 (straight from 559,
+ *    ends 812), line A at x 440 (straight from 576, ends 827).
+ *  - Yard 4 (PF-4 side): one stabling line, dead end at x 720, joining the PF-4 loop at 931–973.
+ *  - A crossover between the two main lines just past Platform 2 / 3 (x 518 → 605).
  */
 export const YTRK = Object.freeze({
   YD1: [248, 262, 290],
@@ -133,22 +136,31 @@ export function turnoutCurve(from, to) {
   return out;
 }
 
-/** Turnouts from the running lines into the yards (each leaves and joins tangentially). */
-export const YARD_LINKS = Object.freeze([
-  { z: 'YD1', pts: turnoutCurve([290, 224], [340, 248]) },
-  { z: 'YD1', pts: turnoutCurve([360, 248], [400, 262]) },
-  { z: 'YD1', pts: turnoutCurve([420, 262], [460, 290]) },
-  { z: 'YD2', pts: turnoutCurve([480, 290], [560, 380]) },
-  { z: 'YD2', pts: turnoutCurve([580, 380], [630, 412]) },
-  { z: 'YD4', pts: turnoutCurve([940, 86], [1000, 116]) },
-  // Yard 1 has access at both ends: its yard line also joins the long siding at the Devlali end
-  { z: 'GDS', pts: turnoutCurve([1020, 262], [1070, 248]) },
+/** Straight yard tracks: zone, y, x from → to, and which ends have a buffer stop. */
+export const YARD_TRACKS = Object.freeze([
+  { z: 'YD1', y: 248, x0: 251, x1: 880 },
+  { z: 'GDS', y: 248, x0: 880, x1: 1268, stop1: true }, // on to the end shunt (survey)
+  { z: 'YD1', y: 262, x0: 300, x1: 880 },
+  { z: 'GDS', y: 262, x0: 880, x1: 1027 },
+  { z: 'YD1', y: 290, x0: 400, x1: 864, stop1: true },
+  { z: 'YD2', y: 412, x0: 559, x1: 670 },
+  { z: 'YD3', y: 412, x0: 670, x1: 812, stop1: true },
+  { z: 'YD2', y: 380, x0: 576, x1: 670 },
+  { z: 'YD3', y: 380, x0: 670, x1: 827, stop1: true },
+  { z: 'YD4', y: 86, x0: 720, x1: 931, stop0: true },
 ]);
 
-/** Where each yard track starts (the end of its turnout) and ends, x. */
-export const YD1_START = Object.freeze({ 248: 340, 262: 400, 290: 460 });
-/** Yard 1 track ends: 248 runs on to the end shunt, 262 turns out to it, 290 ends at a buffer stop. */
-export const YD1_END = Object.freeze({ 248: 880, 262: 1020, 290: 860 });
+/** Turnouts (smooth, tangent at both ends) joining the yard tracks and the running lines. */
+export const YARD_LINKS = Object.freeze([
+  { z: 'YD1', pts: turnoutCurve([211, 224], [251, 248]) },
+  { z: 'YD1', pts: turnoutCurve([255, 248], [300, 262]) },
+  { z: 'YD1', pts: turnoutCurve([310, 262], [400, 290]) },
+  { z: 'YD2', pts: turnoutCurve([405, 290], [559, 412]) },
+  { z: 'YD2', pts: turnoutCurve([440, 290], [576, 380]) },
+  { z: 'YD4', pts: turnoutCurve([931, 86], [973, 116]) },
+  { z: 'GDS', pts: turnoutCurve([1027, 262], [1090, 248]) },
+  { z: 'YD1', pts: turnoutCurve([518, 128], [605, 212]) }, // crossover between the main lines
+]);
 
 /**
  * Goods sheds in the yards (visual; positions placed clear of the surveyed camera poles): a
@@ -157,12 +169,12 @@ export const YD1_END = Object.freeze({ 248: 880, 262: 1020, 290: 860 });
  */
 export const GOODS_PLATFORMS = Object.freeze([
   { z: 'YD1', x0: 480, x1: 760, y0: 296, y1: 316 },
-  { z: 'YD2', x0: 520, x1: 850, y0: 388, y1: 404 },
+  { z: 'YD2', x0: 585, x1: 805, y0: 388, y1: 404 },
 ]);
 export const GOODS_SHEDS = Object.freeze([
   { z: 'YD1', x0: 500, x1: 690, y0: 282, y1: 320, yc: 306 },
-  { z: 'YD2', x0: 530, x1: 640, y0: 372, y1: 420, yc: 396 },
-  { z: 'YD3', x0: 700, x1: 850, y0: 372, y1: 420, yc: 396 },
+  { z: 'YD2', x0: 590, x1: 645, y0: 372, y1: 420, yc: 396 },
+  { z: 'YD3', x0: 700, x1: 805, y0: 372, y1: 420, yc: 396 },
 ]);
 export const GOODS_START = Object.freeze({ 380: 560, 412: 630 });
 
@@ -173,7 +185,7 @@ export const GOODS_START = Object.freeze({ 380: 560, 412: 630 });
  * the PF-1 line beyond the platform end (turnout facing Manmad), as OSM shows the parcel line
  * running on the platform side and joining the PF-1 line past the platform.
  */
-export const PARCEL_SIDING = Object.freeze([[-336, 272], ...turnoutCurve([-440, 272], [-560, 224])]);
+export const PARCEL_SIDING = Object.freeze([[-336, 272], ...turnoutCurve([-440, 272], [-532, 224])]); // clear of the LC road at x −549
 /** Buffer stop at the parcel office end of the parcel siding (plan x). */
 export const PARCEL_BUFFER_X = -336;
 

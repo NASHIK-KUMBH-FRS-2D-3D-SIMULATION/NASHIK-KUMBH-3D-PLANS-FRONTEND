@@ -145,6 +145,11 @@ export function buildPlatforms({ groups, materials }) {
   sheetMat.map.repeat.set(1, 1);
   const ridgeMat = materials.standard(0x7a2420, { metalness: 0.3, roughness: 0.55 });
   const bargeMat = ridgeMat;
+  // Gable cladding: the same blue profiled sheet, ribs vertical (shape UVs are in metres)
+  const gableMat = materials.trackMaterial(
+    new THREE.MeshStandardMaterial({ color: 0x3f93d6, map: tiled(materials.tex.corrugated(), 1, 1, 1), metalness: 0.4, roughness: 0.5, side: THREE.DoubleSide })
+  );
+  gableMat.map.repeat.set(1.25, 1);
   // Gable-end name board, lettered as on the station's shelters
   const nameTex = materials.canvasTexture(512, 230, (g, w, h) => {
     g.fillStyle = '#f5cf1f';
@@ -201,6 +206,24 @@ export function buildPlatforms({ groups, materials }) {
     }
     // Ridge cap
     addBox(seg.x0, pr.zr / ZS - 0.25 / ZS, seg.x1, pr.zr / ZS + 0.25 / ZS, pr.ridge + 0.02, pr.ridge + 0.14, ridgeMat, groups.struct, false);
+    // Gable ends closed as on the station (photographed): a triangle of blue profiled sheet with
+    // vertical ribs from the eaves up to the ridge, a maroon tie along its foot and maroon barge
+    // boards up both slopes
+    const tri = new THREE.Shape([
+      new THREE.Vector2(pr.z0 + 0.05, pr.underside(pr.z0) - 0.02),
+      new THREE.Vector2(pr.zr, pr.ridge - 0.04),
+      new THREE.Vector2(pr.z1 - 0.05, pr.underside(pr.z1) - 0.02),
+    ]);
+    for (const [x, dir] of [
+      [seg.x0, -1],
+      [seg.x1, 1],
+    ]) {
+      const gable = new THREE.Mesh(new THREE.ShapeGeometry(tri).rotateY(-Math.PI / 2), gableMat);
+      gable.position.x = x + dir * 0.02;
+      gable.receiveShadow = true;
+      groups.struct.add(gable);
+      addBox(x + dir * 0.03 - 0.05, pr.z0 / ZS, x + dir * 0.03 + 0.05, pr.z1 / ZS, pr.underside(pr.z0) - 0.28, pr.underside(pr.z0) - 0.02, bargeMat, groups.struct, false);
+    }
     // Maroon barge boards up both slopes at each gable end
     for (const x of [seg.x0 - 0.04, seg.x1 + 0.04]) {
       for (const za of [pr.z0, pr.z1]) {
