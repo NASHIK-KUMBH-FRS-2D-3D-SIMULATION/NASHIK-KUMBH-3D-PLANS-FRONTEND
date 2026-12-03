@@ -210,9 +210,8 @@ export function buildCameras({ groups, materials }) {
     return x >= c.x0 && x <= c.x1 && y >= c.y0 && y <= c.y1 ? c.z0 : null;
   };
 
-  /** Camera head positions (night glow) and floor points (light pools). */
+  /** Camera head positions (night lens glow). */
   const nightPts = [];
-  const poolPts = [];
 
   for (const p of PLAN.points) {
     const [X, Z] = toXZ(p.x, p.y);
@@ -364,7 +363,6 @@ export function buildCameras({ groups, materials }) {
       picks.push(poleHit);
     }
     nightPts.push(X, h + 0.05, Z);
-    poolPts.push([X, (indoor && bld ? 0.05 : base) + 0.18, Z]); // just above paving / walkway surfaces
   }
 
   // Instanced octagonal GI poles, base plates & caps
@@ -430,7 +428,7 @@ export function buildCameras({ groups, materials }) {
     }
   };
 
-  // ---- Night view (dark theme): every camera shows its lit lens and a soft pool of light ----
+  // ---- Night view (dark theme): every camera shows its lit lens and lights its coverage ----
   const glowTex = materials.canvasTexture(64, 64, (g, w, h) => {
     const r = g.createRadialGradient(w / 2, h / 2, 0, w / 2, h / 2, w / 2);
     r.addColorStop(0, 'rgba(255,255,255,1)');
@@ -447,20 +445,70 @@ export function buildCameras({ groups, materials }) {
       new THREE.PointsMaterial({ map: glowTex, size: 4, sizeAttenuation: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, color: 0xfff1d6 })
     )
   );
-  const pools = new THREE.InstancedMesh(
-    new THREE.CircleGeometry(6, 28).rotateX(-Math.PI / 2),
-    materials.trackMaterial(new THREE.MeshBasicMaterial({ map: glowTex, transparent: true, opacity: 0.7, depthWrite: false, blending: THREE.AdditiveBlending, color: 0xffd9a0 })),
-    Math.max(1, poolPts.length)
+  // Flashlight beams: from every camera, a soft warm beam down to its exact coverage area, and that
+  // area lit on the ground (vertex colours fade from the lens to the edge; additive light)
+  const beamPos = [];
+  const beamCol = [];
+  const floorPos = [];
+  const rimPos = [];
+  const v = new THREE.Vector3();
+  for (const m of groups.fov.children) {
+    const c = m.userData.coverage;
+    const at = c && ptPos.get(c.pointId);
+    if (!at) continue;
+    const pos = m.geometry.attributes.position;
+    const pts = [];
+    for (let i = 0; i < pos.count; i++) {
+      v.fromBufferAttribute(pos, i);
+      pts.push([v.x, m.position.y + 0.03, v.z]);
+    }
+    const [cx, cy, cz] = at;
+    for (let i = 0; i < pts.length; i++) {
+      const a = pts[i];
+      const b = pts[(i + 1) % pts.length];
+      if (Math.hypot(a[0] - cx, a[2] - cz) < 0.5 || Math.hypot(b[0] - cx, b[2] - cz) < 0.5) continue; // bullet apex
+      beamPos.push(cx, cy, cz, ...a, ...b);
+      rimPos.push(...a, ...b);
+      beamCol.push(0.3, 0.25, 0.17, 0.02, 0.016, 0.01, 0.02, 0.016, 0.01);
+    }
+    const idx = m.geometry.index;
+    const tri = idx ? idx.array : [...Array(pos.count).keys()];
+    for (const k of tri) floorPos.push(...pts[k]);
+  }
+  const beamGeo = new THREE.BufferGeometry();
+  beamGeo.setAttribute('position', new THREE.Float32BufferAttribute(beamPos, 3));
+  beamGeo.setAttribute('color', new THREE.Float32BufferAttribute(beamCol, 3));
+  const beams = new THREE.Mesh(
+    beamGeo,
+    materials.trackMaterial(new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide }))
   );
-  poolPts.forEach(([x, y, z], i) => {
-    dummy.position.set(x, y, z);
-    dummy.rotation.set(0, 0, 0);
-    dummy.scale.set(1, 1, 1);
-    dummy.updateMatrix();
-    pools.setMatrixAt(i, dummy.matrix);
+  const floorGeo = new THREE.BufferGeometry();
+  floorGeo.setAttribute('position', new THREE.Float32BufferAttribute(floorPos, 3));
+  const lit = new THREE.Mesh(
+    floorGeo,
+    materials.trackMaterial(new THREE.MeshBasicMaterial({ color: 0xffd9a0, transparent: true, opacity: 0.16, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide }))
+  );
+  // Stencil: each pixel is lit once however many beams / areas overlap (no white wash where
+  // cameras overlap); bits 8 and 16, clear of the coverage wash bits 1, 2, 4
+  const once = (mat, bit) => Object.assign(mat, {
+    stencilWrite: true, stencilRef: bit, stencilFuncMask: bit, stencilWriteMask: bit,
+    stencilFunc: THREE.NotEqualStencilFunc, stencilZPass: THREE.ReplaceStencilOp,
   });
+  once(beams.material, 16);
+  once(lit.material, 8);
+  lit.material.opacity = 0.2;
+  beams.renderOrder = lit.renderOrder = 5;
+
   const night = new THREE.Group();
-  night.add(nightDots, pools);
+  // Warm rim along the far edge of each lit area: where each camera's view ends
+  const rimGeo = new THREE.BufferGeometry();
+  rimGeo.setAttribute('position', new THREE.Float32BufferAttribute(rimPos, 3));
+  const rim = new THREE.LineSegments(
+    rimGeo,
+    materials.trackMaterial(new THREE.LineBasicMaterial({ color: 0xffc27a, transparent: true, opacity: 0.4, depthWrite: false, blending: THREE.AdditiveBlending }))
+  );
+  rim.renderOrder = 6;
+  night.add(nightDots, beams, lit, rim);
   night.visible = false;
   groups.cam.add(night);
   /** Dark theme: light up the cameras. */

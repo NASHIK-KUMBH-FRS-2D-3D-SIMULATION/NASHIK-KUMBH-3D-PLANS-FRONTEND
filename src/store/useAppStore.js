@@ -108,6 +108,12 @@ export const useAppStore = create((set) => ({
   sendFollowCommand: (action) => set((s) => ({ followCommand: { action, seq: s.followCommand.seq + 1 } })),
   togglePostProcessing: () => set((s) => ({ postProcessing: !s.postProcessing })),
   toggleRapierEnabled: () => set((s) => ({ rapierEnabled: !s.rapierEnabled })),
+  /** Crowd scenario (SIMULATED): panel open, running state, user's numbers, latest snapshot. */
+  scenario: { open: false, running: false, paused: false, preset: 'moderate', custom: {} },
+  /** @type {any} */
+  scenarioSnap: null,
+  setScenario: (patch) => set((s) => ({ scenario: { ...s.scenario, ...patch } })),
+  setScenarioSnap: (scenarioSnap) => set({ scenarioSnap }),
   /** @param {string} headingText @param {number} compassAngleDeg */
   setCompassHud: (headingText, compassAngleDeg) => set({ headingText, compassAngleDeg }),
 }));

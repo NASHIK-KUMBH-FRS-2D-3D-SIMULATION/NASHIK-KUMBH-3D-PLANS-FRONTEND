@@ -14,11 +14,14 @@ const GAP = 1.1;
 const LOCO_L = 20;
 
 /** Train runs: line (plan y), direction, coaches, platform stop chainage, timing offset (s). */
+/** `pf`: the platform this run serves when the crowd scenario drives the trains. */
 const RUNS = [
-  { y: 224, dir: 1, coaches: 16, stopX: -60, kind: 'mail', phase: 0 },
-  { y: 212, dir: -1, coaches: 14, stopX: 40, kind: 'express', phase: 55 },
-  { y: 128, dir: 1, coaches: 12, stopX: 70, kind: 'emu', phase: 105 },
+  { y: 224, dir: 1, coaches: 16, stopX: -60, kind: 'mail', phase: 0, pf: 'PF1' },
+  { y: 212, dir: -1, coaches: 14, stopX: 40, kind: 'express', phase: 55, pf: 'PF2' },
+  { y: 128, dir: 1, coaches: 12, stopX: 70, kind: 'emu', phase: 105, pf: 'PF3' },
   { y: 116, dir: -1, coaches: 30, stopX: null, kind: 'freight', phase: 30 },
+  // Scenario only: passenger train at Platform 4 (the freight is held while a scenario runs)
+  { y: 116, dir: -1, coaches: 16, stopX: 170, kind: 'mail', phase: 0, pf: 'PF4', scenarioOnly: true },
 ];
 
 const APPROACH_M = 700; // braking distance shown on screen
@@ -155,13 +158,34 @@ export function buildTrains({ groups, materials }) {
     return { run, g, length };
   });
 
+  /** Head position for a stopping train at a stage of its call. */
+  const headAt = (run, length, stage, u) => {
+    const d = run.dir;
+    const headStop = run.stopX + (d * length) / 2;
+    if (stage === 'approach') return headStop - d * APPROACH_M * (1 - u) * (1 - u); // braking
+    if (stage === 'dwell') return headStop;
+    return headStop + d * (APPROACH_M + length) * u * u; // accelerating away
+  };
+
   /**
    * Position every train for the current time.
    * @param {number} elapsed seconds since start
+   * @param {Record<string, { stage: 'approach' | 'dwell' | 'depart', u: number }> | null} [scripted]
+   *   crowd scenario trains per platform (SIMULATED); null for the ambient loop
    */
-  const update = (elapsed) => {
+  const update = (elapsed, scripted = null) => {
     for (const { run, g, length } of trains) {
       const d = run.dir;
+      if (scripted) {
+        const st = run.pf && scripted[run.pf];
+        g.visible = !!st;
+        if (st) g.position.x = headAt(run, length, st.stage, st.u);
+        continue;
+      }
+      if (run.scenarioOnly) {
+        g.visible = false;
+        continue;
+      }
       if (run.stopX == null) {
         // Freight: constant speed through the station, then wraps round
         const travel = SPAN[1] - SPAN[0] + length;
@@ -171,18 +195,12 @@ export function buildTrains({ groups, materials }) {
         continue;
       }
       // Head stops so the rake sits centred on the platform
-      const headStop = run.stopX + (d * length) / 2;
       const t = (elapsed + run.phase) % CYCLE_S;
       let head;
-      if (t < APPROACH_S) {
-        const u = t / APPROACH_S;
-        head = headStop - d * APPROACH_M * (1 - u) * (1 - u); // braking
-      } else if (t < APPROACH_S + DWELL_S) {
-        head = headStop;
-      } else if (t < APPROACH_S + DWELL_S + DEPART_S) {
-        const u = (t - APPROACH_S - DWELL_S) / DEPART_S;
-        head = headStop + d * (APPROACH_M + length) * u * u; // accelerating away
-      } else {
+      if (t < APPROACH_S) head = headAt(run, length, 'approach', t / APPROACH_S);
+      else if (t < APPROACH_S + DWELL_S) head = headAt(run, length, 'dwell', 0);
+      else if (t < APPROACH_S + DWELL_S + DEPART_S) head = headAt(run, length, 'depart', (t - APPROACH_S - DWELL_S) / DEPART_S);
+      else {
         g.visible = false;
         continue;
       }

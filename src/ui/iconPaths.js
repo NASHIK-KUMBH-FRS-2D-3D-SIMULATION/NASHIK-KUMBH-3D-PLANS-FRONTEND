@@ -5,6 +5,10 @@
  */
 export const ICON_PATHS = Object.freeze({
   play: '<path d="M7 4.5v15l12-7.5z"/>',
+  crowd: '<circle cx="9" cy="7" r="3"/><path d="M3 21v-2a5 5 0 0 1 5-5h2a5 5 0 0 1 5 5v2"/><circle cx="17" cy="8" r="2.5"/><path d="M17 13.5a4.5 4.5 0 0 1 4 4.5v1.5"/>',
+  train: '<rect x="5" y="3" width="14" height="13" rx="3"/><path d="M5 10h14M9 20l-2 2M15 20l2 2M8.5 13h.01M15.5 13h.01"/><path d="M8 16l-1 4h10l-1-4"/>',
+  alert: '<path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/><path d="M12 9v4M12 17h.01"/>',
+  gate: '<path d="M4 21V5a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v16M4 21h16M9 21v-6h6v6"/><path d="M8 8h8"/>',
   stop: '<rect x="6" y="6" width="12" height="12" rx="1.5"/>',
   pause: '<rect x="6" y="4.5" width="4" height="15" rx="1"/><rect x="14" y="4.5" width="4" height="15" rx="1"/>',
   chevL: '<path d="m15 18-6-6 6-6"/>',

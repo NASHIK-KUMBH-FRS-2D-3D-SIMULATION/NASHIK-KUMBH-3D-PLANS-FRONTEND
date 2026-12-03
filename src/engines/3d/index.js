@@ -199,7 +199,11 @@ export class Engine {
     this.street.update(Math.min(dt, 0.1), this.follow.active);
     this.bim.update(dt);
     this.fobs.update(elapsed);
-    this.trains.update(elapsed);
+    // Crowd scenario (SIMULATED): trains and crowd follow the model while it runs
+    const live = this.scenarioSource?.() ?? null;
+    this.trains.update(elapsed, live?.trains ?? null);
+    if (live ? this.frame % 10 === 0 : this.crowdLoaded) this.crowd.setLoad(live?.load ?? null);
+    this.crowdLoaded = !!live;
     this.crowd.update(dt, this.camera.position);
     for (const car of this.fobs.lifts) {
       const { lo, hi, ph } = car.userData.lift;
@@ -254,6 +258,14 @@ export class Engine {
   /** @param {'top' | 'angled' | 'eye'} preset */
   setView(preset) {
     this.cameraMgr.flyToRegion(this.region, false, preset === 'angled' ? 'ang' : preset);
+  }
+
+  /**
+   * Crowd scenario feed: called every frame, returns `{ trains, load }` while a scenario runs.
+   * @param {(() => ({ trains: Record<string, any>, load: Record<string, number> } | null)) | null} fn
+   */
+  setScenarioSource(fn) {
+    this.scenarioSource = fn;
   }
 
   /** @param {{ fov?: boolean, ofc?: boolean, jb?: boolean, cat6?: boolean, labels?: boolean, walk?: boolean }} layers */

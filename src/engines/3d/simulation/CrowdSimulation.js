@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { AREAS } from '../../../data/site.js';
-import { shelterSegments } from '../../../data/structures.js';
+import { PF1_BLOCKS, shelterSegments } from '../../../data/structures.js';
 import { PH, ZS } from '../builders/helpers3d.js';
 import { buildStationJourneys, sampleJourney } from './PedestrianSimulation.js';
 import { HAIR, KURTA, SAREE, SHIRT, SHOE, SKIN, TROUSER } from './peoplePalette.js';
@@ -14,10 +14,20 @@ import { HAIR, KURTA, SAREE, SHIRT, SHOE, SKIN, TROUSER } from './peoplePalette.
  * Everyone is drawn with one InstancedMesh per body part (torso, head, thighs, shins, arms…), so
  * the whole crowd costs about a dozen draw calls. Each frame every person's joints are posed
  * from a walk cycle locked to their speed (stride ≈ 1.45 m), so feet do not slide.
+ *
+ * Crowd scenario (setLoad): each area's load shows as how many people are there — walkers thin
+ * out or fill in, and passengers waiting for their train stand on the platforms (they appear as
+ * the platform fills); crowded platforms slow everyone down.
  */
 
 /** Platform walking lanes (plan y ranges) clear of the column / bench line and the yellow edge. */
 const LANES = { PF4: [[84, 98]], ISL: [[146, 162], [178, 194]], PF1: [[242, 254]] };
+/** Scenario area of each shelter band. */
+const BAND_AREA = { PF4: 'PF4', ISL: 'PF23', PF1: 'PF1' };
+/** Passengers who can stand waiting on each platform at full load. */
+const WAITING = { PF1: 320, PF23: 520, PF4: 320 };
+/** Track side of each platform band (plan y of the nearest platform faces). */
+const FACES = { PF4: [104], ISL: [140, 200], PF1: [236] };
 const STRIDE = 1.45;
 
 function rng(seed) {
@@ -93,11 +103,11 @@ export function buildCrowd({ groups, materials, fobJourneys }) {
   const pick = (arr) => arr[Math.floor(r() * arr.length)];
 
   // ---- Routes and how many people walk each ----
-  /** @type {Array<{ rt: ReturnType<typeof route>, n: number, width: number }>} */
+  /** @type {Array<{ rt: ReturnType<typeof route>, n: number, width: number, area: string }>} */
   const routes = [];
   for (const j of buildStationJourneys(fobJourneys)) {
     const onFob = j.col === 0x7c3aed;
-    routes.push({ rt: j, n: Math.max(2, Math.round(j.totalLen / (onFob ? 6 : 8))), width: onFob ? 2.2 : 2.6 });
+    routes.push({ rt: j, n: Math.max(2, Math.round(j.totalLen / (onFob ? 6 : 8))), width: onFob ? 2.2 : 2.6, area: onFob ? 'FOB' : 'HALL' });
   }
   // Two-way lanes under every shelter segment, turning back at the stairs and platform ends
   for (const seg of shelterSegments()) {
@@ -109,7 +119,7 @@ export function buildCrowd({ groups, materials, fobJourneys }) {
         ],
         true
       );
-      routes.push({ rt, n: Math.max(2, Math.round(rt.totalLen / 10)), width: (b - a) * ZS - 0.6 });
+      routes.push({ rt, n: Math.max(2, Math.round(rt.totalLen / 10)), width: (b - a) * ZS - 0.6, area: BAND_AREA[seg.band] });
     }
   }
   // Pilgrims circulating in the holding areas; people crossing the forecourts
@@ -118,20 +128,27 @@ export function buildCrowd({ groups, materials, fobJourneys }) {
     for (let k = 0; k < loops; k++) {
       const pts = Array.from({ length: 5 }, () => [x0 + 6 + r() * (x1 - x0 - 12), y0 + 10 + r() * (y1 - y0 - 20), 0.1]);
       const rt = route([...pts, pts[0]], false);
-      routes.push({ rt, n: Math.max(2, Math.round(rt.totalLen / 10)), width: 3 });
+      routes.push({ rt, n: Math.max(2, Math.round(rt.totalLen / 10)), width: 3, area: 'HALL' });
     }
   }
 
   // ---- People ----
   const people = [];
-  for (const { rt, n, width } of routes) {
+  const dress = () => {
+    const kind = r() < 0.55 ? 'man' : r() < 0.5 ? 'saree' : 'kurta';
+    const top = kind === 'man' ? pick(SHIRT) : kind === 'saree' ? pick(SAREE) : pick(KURTA);
+    const lower = kind === 'man' ? pick(TROUSER) : kind === 'saree' ? top : pick(SAREE);
+    return { kind, top, lower };
+  };
+  for (const { rt, n, width, area } of routes) {
     for (let k = 0; k < n; k++) {
-      const kind = r() < 0.55 ? 'man' : r() < 0.5 ? 'saree' : 'kurta';
-      const top = kind === 'man' ? pick(SHIRT) : kind === 'saree' ? pick(SAREE) : pick(KURTA);
-      const lower = kind === 'man' ? pick(TROUSER) : kind === 'saree' ? top : pick(SAREE);
+      const { kind, top, lower } = dress();
       const speed = (kind === 'man' ? 1.2 : 1.1) + r() * 0.3;
       people.push({
         rt,
+        area,
+        rank: r(),
+        on: true,
         kind,
         top,
         lower,
@@ -146,6 +163,45 @@ export function buildCrowd({ groups, materials, fobJourneys }) {
       });
     }
   }
+  // Passengers waiting for their train: standing under the shelters, facing the track, clear of
+  // the column line, the FOB stairs and the PF-1 buildings. Shown only by the crowd scenario.
+  const segs = shelterSegments();
+  for (const [band, area] of Object.entries(BAND_AREA)) {
+    const mine = segs.filter((g) => g.band === band);
+    const len = mine.reduce((a, g) => a + g.x1 - g.x0, 0);
+    for (let k = 0; k < WAITING[area]; ) {
+      let u = r() * len;
+      const g = mine.find((q) => (u -= q.x1 - q.x0) < 0) ?? mine[0];
+      const x = g.x0 + 1 + r() * (g.x1 - g.x0 - 2);
+      const y = g.y0 + 1 + r() * (g.y1 - g.y0 - 2);
+      if (Math.abs(y - g.yc) < 2.2) continue;
+      if (band === 'PF1' && PF1_BLOCKS.some((b) => x > b.x0 - 2 && x < b.x1 + 2 && y > b.y0 - 2)) continue;
+      k++;
+      const face = FACES[band].reduce((a, b) => (Math.abs(b - y) < Math.abs(a - y) ? b : a));
+      const { kind, top, lower } = dress();
+      people.push({
+        rt: null,
+        still: true,
+        area,
+        rank: r(),
+        on: false,
+        kind,
+        top,
+        lower,
+        skin: pick(SKIN),
+        speed: 0,
+        arc: 0,
+        offset: 0,
+        scale: kind === 'man' ? 0.95 + r() * 0.1 : 0.92 + r() * 0.07,
+        phase: r() * Math.PI * 2,
+        yaw: (face < y ? Math.PI : 0) + (r() - 0.5) * 1.2,
+        pos: new THREE.Vector3(x, PH, y * ZS),
+      });
+    }
+  }
+  /** Scenario load per area (null = ambient crowd), and how fast people can walk there. */
+  let load = null;
+  const pace = { HALL: 1, FOB: 1, PF1: 1, PF23: 1, PF4: 1 };
 
   // ---- One InstancedMesh per part ----
   const G = partGeometries();
@@ -240,7 +296,17 @@ export function buildCrowd({ groups, materials, fobJourneys }) {
     if (!near) {
       for (let i = 0; i < people.length; i++) {
         const p = people[i];
-        p.arc += p.speed * step;
+        if (!p.on) {
+          far.setMatrixAt(i, zero);
+          continue;
+        }
+        if (p.still) {
+          q.setFromAxisAngle(up, p.yaw);
+          far.setMatrixAt(i, root.compose(p.pos, q, sc.setScalar(p.scale)));
+          p.drawn = false; // re-pose the full body when the camera comes back down
+          continue;
+        }
+        p.arc += p.speed * pace[p.area] * step;
         if ((frame + i) % 2) continue;
         const { pos, dir } = sampleJourney(p.rt, p.arc);
         p.yaw = Math.atan2(dir.x, dir.z);
@@ -256,7 +322,20 @@ export function buildCrowd({ groups, materials, fobJourneys }) {
     }
     for (let i = 0; i < people.length; i++) {
       const p = people[i];
-      p.arc += p.speed * step;
+      if (!p.on) {
+        if (p.drawn || all) hide(i, p);
+        continue;
+      }
+      if (p.still) {
+        if (!p.drawn || all) {
+          q.setFromAxisAngle(up, p.yaw);
+          root.compose(tr.copy(p.pos), q, sc.setScalar(p.scale));
+          poseBody(i, p, root, 0, true);
+        }
+        continue;
+      }
+      const v = p.speed * pace[p.area];
+      p.arc += v * step;
       // People far from the camera are posed every 4th frame (they are a few pixels tall)
       const far = p.pos.distanceToSquared(camPos) > 250 * 250;
       if (far && !all && (frame + i) % 4) continue;
@@ -274,42 +353,79 @@ export function buildCrowd({ groups, materials, fobJourneys }) {
       p.pos.copy(pos);
 
       // Gait: one full cycle per stride, so steps match the ground speed
-      p.phase += ((step * k * p.speed) / STRIDE) * Math.PI * 2;
-      const ph = p.phase;
-      const sw = Math.sin(ph);
-      const bob = Math.abs(Math.cos(ph)) * 0.028;
-
+      p.phase += ((step * k * v) / STRIDE) * Math.PI * 2;
       q.setFromAxisAngle(up, p.yaw);
       root.compose(tr.copy(pos), q, sc.setScalar(p.scale));
-      body.copy(root).multiply(tmp.makeTranslation(sw * 0.015, bob, 0)).multiply(tmp.makeRotationY(sw * 0.05));
-
-      M.torso.setMatrixAt(i, body);
-      M.pelvis.setMatrixAt(i, body);
-      M.head.setMatrixAt(i, body);
-      if (p.man >= 0) M.hairShort.setMatrixAt(p.man, body);
-      else M.hairLong.setMatrixAt(p.woman, body);
-      if (p.saree >= 0) M.saree.setMatrixAt(p.saree, body);
-      if (p.kurta >= 0) M.kurta.setMatrixAt(p.kurta, body);
-
-      for (let s = 0; s < 2; s++) {
-        const side = s ? 1 : -1;
-        const legSw = s ? -sw : sw;
-        // Hip swing, knee bends while the leg swings through
-        limb(joint, body, side * 0.085, 0.94, 0, legSw * 0.42);
-        M.thigh.setMatrixAt(i * 2 + s, joint);
-        const knee = 0.08 + Math.max(0, -Math.cos(ph + (s ? Math.PI : 0))) * 0.65;
-        limb(lower, joint, 0, -0.41, 0, knee);
-        M.shin.setMatrixAt(i * 2 + s, lower);
-        // Arms swing opposite to the legs, elbows slightly bent
-        limb(joint, body, side * 0.2, 1.52, 0, -legSw * 0.34, -side * 0.06);
-        M.upperArm.setMatrixAt(i * 2 + s, joint);
-        limb(lower, joint, 0, -0.31, 0, -0.22 - Math.max(0, legSw) * 0.25);
-        M.foreArm.setMatrixAt(i * 2 + s, lower);
-      }
+      poseBody(i, p, root, p.phase, false);
     }
     for (const m of meshes) m.instanceMatrix.needsUpdate = true;
   };
 
+  /** Pose one person's parts from their root matrix (walk phase, or standing still). */
+  function poseBody(i, p, rootM, ph, still) {
+    p.drawn = true;
+    const sw = still ? 0 : Math.sin(ph);
+    const bob = still ? 0 : Math.abs(Math.cos(ph)) * 0.028;
+    body.copy(rootM).multiply(tmp.makeTranslation(sw * 0.015, bob, 0)).multiply(tmp.makeRotationY(sw * 0.05));
+    M.torso.setMatrixAt(i, body);
+    M.pelvis.setMatrixAt(i, body);
+    M.head.setMatrixAt(i, body);
+    if (p.man >= 0) M.hairShort.setMatrixAt(p.man, body);
+    else M.hairLong.setMatrixAt(p.woman, body);
+    if (p.saree >= 0) M.saree.setMatrixAt(p.saree, body);
+    if (p.kurta >= 0) M.kurta.setMatrixAt(p.kurta, body);
+
+    for (let s = 0; s < 2; s++) {
+      const side = s ? 1 : -1;
+      const legSw = s ? -sw : sw;
+      // Hip swing, knee bends while the leg swings through
+      limb(joint, body, side * 0.085, 0.94, 0, legSw * 0.42);
+      M.thigh.setMatrixAt(i * 2 + s, joint);
+      const knee = still ? 0.04 : 0.08 + Math.max(0, -Math.cos(ph + (s ? Math.PI : 0))) * 0.65;
+      limb(lower, joint, 0, -0.41, 0, knee);
+      M.shin.setMatrixAt(i * 2 + s, lower);
+      // Arms swing opposite to the legs, elbows slightly bent
+      limb(joint, body, side * 0.2, 1.52, 0, -legSw * 0.34, -side * (still ? 0.1 : 0.06));
+      M.upperArm.setMatrixAt(i * 2 + s, joint);
+      limb(lower, joint, 0, -0.31, 0, -0.22 - Math.max(0, legSw) * 0.25);
+      M.foreArm.setMatrixAt(i * 2 + s, lower);
+    }
+  }
+
+  /** Remove a person from view (zero-size matrices on every part). */
+  const zero = new THREE.Matrix4().makeScale(0, 0, 0);
+  function hide(i, p) {
+    p.drawn = false;
+    for (const key of ['torso', 'pelvis', 'head']) M[key].setMatrixAt(i, zero);
+    if (p.man >= 0) M.hairShort.setMatrixAt(p.man, zero);
+    else M.hairLong.setMatrixAt(p.woman, zero);
+    if (p.saree >= 0) M.saree.setMatrixAt(p.saree, zero);
+    if (p.kurta >= 0) M.kurta.setMatrixAt(p.kurta, zero);
+    for (const key of ['thigh', 'shin', 'upperArm', 'foreArm']) {
+      M[key].setMatrixAt(i * 2, zero);
+      M[key].setMatrixAt(i * 2 + 1, zero);
+    }
+    far.setMatrixAt(i, zero);
+  }
+
+  /**
+   * Crowd scenario: how full each area is (0 empty … 1 at capacity, more when over). null returns
+   * to the everyday crowd. Walkers: about a quarter at an empty station up to all of them at 60 %;
+   * waiting passengers stand on a platform in proportion to its load; crowded areas walk slower.
+   * @param {Record<string, number> | null} next
+   */
+  const setLoad = (next) => {
+    load = next;
+    for (const key of Object.keys(pace)) {
+      const l = load?.[key] ?? 0;
+      pace[key] = load ? Math.max(0.2, Math.min(1, 1.5 - l)) : 1;
+    }
+    for (const p of people) {
+      const l = load?.[p.area] ?? 0;
+      p.on = !load ? !p.still : p.still ? p.rank < Math.min(1, l) : p.rank < Math.min(1, 0.25 + l * 1.25);
+    }
+  };
+
   update(0, new THREE.Vector3(), true);
-  return { update, count: people.length };
+  return { update, setLoad, count: people.length };
 }

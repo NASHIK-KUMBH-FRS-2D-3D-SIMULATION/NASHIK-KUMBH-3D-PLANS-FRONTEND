@@ -5,6 +5,7 @@ import { MapFooter } from '../features/navigation/MapFooter.jsx';
 import { ProfileMenu } from '../features/navigation/ProfileMenu.jsx';
 import { SideMenu } from '../features/navigation/SideMenu.jsx';
 import { Plan2D } from '../features/plan2d/Plan2D.jsx';
+import { ScenarioPanel, ScenarioPill } from '../features/scenario/ScenarioPanel.jsx';
 import { useAppStore } from '../store/useAppStore.js';
 import { Brand } from '../ui/Brand.jsx';
 import { Icon } from '../ui/icons.jsx';
@@ -139,6 +140,8 @@ export function App() {
           </Suspense>
         )}
         <RegionBar />
+        <ScenarioPill />
+        <ScenarioPanel />
       </Layout>
 
       <SideMenu onJumpToPoint={(pointId) => setJumpRequest({ pointId, seq: Date.now() })} />

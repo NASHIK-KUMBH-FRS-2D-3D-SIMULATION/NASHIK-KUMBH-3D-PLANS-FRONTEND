@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Engine } from '../../engines/3d/index.js';
 import { FONT_SANS } from '../../resources/fonts.js';
+import { scenarioRunner } from '../scenario/scenarioRunner.js';
 import { useAppStore } from '../../store/useAppStore.js';
 import { SceneSkeleton } from '../../ui/SceneSkeleton.jsx';
 import { CameraCard } from '../plan2d/CameraCard.jsx';
@@ -85,6 +86,7 @@ export function Viewer3D() {
       engine.setLayers(st.layers);
       engine.setDragMode(st.dragMode);
       engine.setDirOverrides(st.cameraDirOverrides);
+      engine.setScenarioSource(scenarioRunner.live);
       // Solid, enclosed buildings (roofs on, opaque walls)
       engine.setBim({ cutaway: false, exploded: false, isolate: null, infraOnly: false });
       engine.setBuildingCutaway(false, false);

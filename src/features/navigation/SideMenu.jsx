@@ -96,6 +96,8 @@ export function SideMenu({ onJumpToPoint }) {
   const setSelectedPointId = useAppStore((s) => s.setSelectedPointId);
   const setTourActive = useAppStore((s) => s.setTourActive);
   const openDetails = useAppStore((s) => s.openDetails);
+  const setScenario = useAppStore((s) => s.setScenario);
+  const scenarioRunning = useAppStore((s) => s.scenario.running);
 
   const panelRef = useRef(null);
   const close = () => setMenuOpen(false);
@@ -164,6 +166,19 @@ export function SideMenu({ onJumpToPoint }) {
               <Icon name="list" />
               <span>Details</span>
               <Icon name="chevR" size="sm" />
+            </button>
+            <button
+              type="button"
+              className="sm-item"
+              title="Simulate light, moderate or heavy crowds: people in and out, trains, platform waiting, crush risk"
+              onClick={() => {
+                setScenario({ open: true });
+                close();
+              }}
+            >
+              <Icon name="crowd" />
+              <span>Crowd simulation</span>
+              {scenarioRunning ? <em className="sm-live">running</em> : <Icon name="chevR" size="sm" />}
             </button>
             <button
               type="button"
