@@ -236,7 +236,8 @@ export function buildPlatforms({ groups, materials }) {
     }
     if (!ends[seg.band] || seg.x0 < ends[seg.band].w.x) ends[seg.band] = { ...ends[seg.band], w: { x: seg.x0, pr } };
     if (!ends[seg.band]?.e || seg.x1 > ends[seg.band].e.x) ends[seg.band] = { ...ends[seg.band], e: { x: seg.x1, pr } };
-    for (let x = seg.x0 + 4; x <= seg.x1 - 3; x += 15) colPts.push([x, seg.yc, pr.underside(seg.yc * ZS)]);
+    // Columns stop under the spine girder that carries the truss ties
+    for (let x = seg.x0 + 4; x <= seg.x1 - 3; x += 15) colPts.push([x, seg.yc, pr.underside(pr.z0) - 1.1]);
   }
 
   valanceMat.dispose(); // template only; each valance uses a tracked clone

@@ -1,13 +1,13 @@
 import * as THREE from 'three';
-import { GOODS_PLATFORMS, GOODS_SHEDS } from '../../../data/site.js';
+import { GOODS_PLATFORMS, GOODS_SHEDS, PARCEL_PASSAGE } from '../../../data/site.js';
 import { FONT_SANS } from '../../../resources/fonts.js';
 import { addBox, PH, RL, ZS } from './helpers3d.js';
 
 /**
  * Goods sheds in the yards (visual): a raised goods platform and a roofed shed over it and its
  * line(s), built the same way as the platform shelters — blue profiled-sheet gable roof with a
- * maroon ridge and barge boards, umbrella-type cantilever trusses off a central column line on a
- * lattice spine girder, purlins at the panel points, end-bay bracing, gutters, and a yellow
+ * maroon ridge and barge boards, triangular trusses with a flat tie (Howe web) on a lattice spine
+ * girder along a central column line, purlins at the panel points, end-bay bracing, gutters, and a yellow
  * "माल गोदाम / GOODS SHED" board in each gable. The eaves clear a loaded wagon. Member sizes
  * and spacing: ENGINEERING REFERENCE REQUIRED – NOT VERIFIED.
  */
@@ -68,6 +68,12 @@ export function buildGoodsSheds({ groups, materials }) {
     beams.push(d.matrix.clone());
   };
   const cols = [];
+  const webs = [];
+  /** A web member (vertical / diagonal), drawn in the web colour. */
+  const web = (ax, ay, az, bx, by, bz, t) => {
+    beam(ax, ay, az, bx, by, bz, t);
+    webs.push(beams.pop());
+  };
 
   for (const s of GOODS_SHEDS) {
     const z0 = s.y0 * ZS;
@@ -125,44 +131,40 @@ export function buildGoodsSheds({ groups, materials }) {
       addBox(x + dir * 0.06 - 0.03, (zr - 1.6) / ZS, x + dir * 0.06 + 0.03, (zr + 1.6) / ZS, ridge - 1.6, ridge - 0.3, trimMat, groups.struct, false);
     }
 
-    // Steelwork: cantilever trusses every 6 m off the column line, spine girder, purlins, bracing
+    // Steelwork: triangular trusses with a flat tie every 6 m (Howe web, chords blue, web maroon),
+    // a lattice spine girder under the ties on the column line, purlins, end-bay bracing
     const u = (z) => under(z) - 0.08;
-    const panels = (ze) => {
-      const n = Math.max(3, Math.round(Math.abs(ze - zc) / 1.4));
-      return Array.from({ length: n + 1 }, (_, i) => zc + ((ze - zc) * i) / n);
-    };
-    const sides = [z0, z1].map(panels);
-    const top = u(zc);
+    const tie = u(z0);
+    const half = Math.max(3, Math.round((zr - z0) / 1.3));
+    const zs = Array.from({ length: half * 2 + 1 }, (_, i) => z0 + ((z1 - z0) * i) / (half * 2));
     for (let x = s.x0 + 3; x <= s.x1 - 2; x += 6) {
-      for (const zs of sides) {
-        const ze = zs[zs.length - 1];
-        const depth = (z) => 1.1 * (1 - Math.abs(z - zc) / Math.abs(ze - zc)) + 0.14;
-        for (let i = 1; i < zs.length; i++) {
-          const a = zs[i - 1];
-          const b = zs[i];
-          beam(x, u(a), a, x, u(b), b, 0.11);
-          beam(x, u(a) - depth(a), a, x, u(b) - depth(b), b, 0.09);
-          beam(x, u(b), b, x, u(b) - depth(b), b, 0.05);
-          beam(x, u(a), a, x, u(b) - depth(b), b, 0.05);
-        }
+      for (let i = 1; i < zs.length; i++) {
+        const a = zs[i - 1];
+        const b = zs[i];
+        beam(x, u(a), a, x, u(b), b, 0.13);
+        beam(x, tie, a, x, tie, b, 0.11);
+        if (i <= half) web(x, tie, a, x, u(b), b, 0.06);
+        else web(x, u(a), a, x, tie, b, 0.06);
       }
+      for (let i = 1; i < zs.length - 1; i++) web(x, tie, zs[i], x, u(zs[i]), zs[i], 0.065);
     }
-    beam(s.x0 + 1, top - 0.05, zc, s.x1 - 1, top - 0.05, zc, 0.15);
-    beam(s.x0 + 1, top - 1.1, zc, s.x1 - 1, top - 1.1, zc, 0.15);
-    for (let x = s.x0 + 1, k = 0; x < s.x1 - 2.5; x += 1.5, k++) beam(x, k % 2 ? top - 0.05 : top - 1.1, zc, x + 1.5, k % 2 ? top - 1.1 : top - 0.05, zc, 0.05);
-    for (const zs of sides) for (const z of zs) beam(s.x0 - 0.2, u(z) + 0.04, z, s.x1 + 0.2, u(z) + 0.04, z, 0.07);
+    beam(s.x0 + 1, tie - 0.1, zc, s.x1 - 1, tie - 0.1, zc, 0.15);
+    beam(s.x0 + 1, tie - 1.1, zc, s.x1 - 1, tie - 1.1, zc, 0.15);
+    for (let x = s.x0 + 1, k = 0; x < s.x1 - 2.5; x += 1.5, k++) web(x, k % 2 ? tie - 0.1 : tie - 1.1, zc, x + 1.5, k % 2 ? tie - 1.1 : tie - 0.1, zc, 0.05);
+    for (const z of zs) beam(s.x0 - 0.2, u(z) + 0.04, z, s.x1 + 0.2, u(z) + 0.04, z, 0.07);
     for (const xa of [s.x0 + 3, s.x1 - 2 - 6]) {
-      for (const zs of sides) {
-        const za = zs[0];
-        const zb = zs[zs.length - 1];
+      for (const [za, zb] of [
+        [z0, zr],
+        [zr, z1],
+      ]) {
         beam(xa, u(za) + 0.02, za, xa + 6, u(zb) + 0.02, zb, 0.035);
         beam(xa, u(zb) + 0.02, zb, xa + 6, u(za) + 0.02, za, 0.035);
       }
     }
-    // Columns every 12 m on the platform, knee braces to the spine
+    // Columns every 12 m on the platform up to the spine girder, knee braces to it
     for (let x = s.x0 + 3; x <= s.x1 - 2; x += 12) {
-      cols.push([x, zc, top]);
-      for (const dx of [-1.8, 1.8]) beam(x, top - 2.5, zc, x + dx, top - 1.1, zc, 0.08);
+      cols.push([x, zc, tie - 1.1]);
+      for (const dx of [-1.8, 1.8]) beam(x, tie - 2.5, zc, x + dx, tie - 1.1, zc, 0.08);
     }
   }
 
@@ -170,6 +172,10 @@ export function buildGoodsSheds({ groups, materials }) {
   beams.forEach((m, i) => frames.setMatrixAt(i, m));
   frames.castShadow = true;
   groups.struct.add(frames);
+  const webMesh = new THREE.InstancedMesh(unit, materials.standard(0x8f2a22, { metalness: 0.4, roughness: 0.5 }), Math.max(1, webs.length));
+  webs.forEach((m, i) => webMesh.setMatrixAt(i, m));
+  webMesh.count = webs.length;
+  groups.struct.add(webMesh);
 
   // Columns stand on the goods platform, painted in contrast from floor to 900 mm
   const n = Math.max(1, cols.length);
@@ -188,4 +194,59 @@ export function buildGoodsSheds({ groups, materials }) {
   });
   colIM.castShadow = true;
   groups.struct.add(colIM, bandIM);
+}
+
+/**
+ * Covered passage from the platform frontage, beside the parcel office, to the parcel parking:
+ * paved floor, blue steel columns on both sides, a blue profiled-sheet roof at the platform
+ * canopy's height with a maroon fascia and gutter, and direction signs at both ends.
+ */
+export function buildParcelPassage({ groups, materials }) {
+  const P = PARCEL_PASSAGE;
+  const floorMat = materials.standard(0xd9d6cf, { roughness: 0.9 });
+  const colMat = materials.standard(0x2f5d8a, { metalness: 0.5, roughness: 0.45 });
+  const bandMat = materials.standard(0xf2c230, { roughness: 0.6 });
+  const trimMat = materials.standard(0x7a2420, { metalness: 0.3, roughness: 0.55 });
+  const sheetTex = materials.trackTexture(materials.tex.corrugated().clone());
+  sheetTex.needsUpdate = true;
+  sheetTex.repeat.set(1, ((P.y1 - P.y0) * ZS) / 0.9);
+  const sheetMat = materials.trackMaterial(new THREE.MeshStandardMaterial({ color: 0x3f93d6, map: sheetTex, metalness: 0.4, roughness: 0.5, side: THREE.DoubleSide }));
+  const H = 4.4; // same as the platform frontage canopy
+  addBox(P.x0, P.y0, P.x1, P.y1, 0, 0.12, floorMat, groups.ground, false);
+  // Mono-pitch roof falling towards the parcel office side, fascia and gutter
+  const w = P.x1 - P.x0 + 0.8;
+  const len = (P.y1 - P.y0) * ZS;
+  const roof = new THREE.Mesh(new THREE.BoxGeometry(w, 0.05, len), sheetMat);
+  roof.position.set((P.x0 + P.x1) / 2, H + 0.25, ((P.y0 + P.y1) / 2) * ZS);
+  roof.rotation.z = 0.07;
+  roof.castShadow = true;
+  roof.receiveShadow = true;
+  groups.struct.add(roof);
+  addBox(P.x0 - 0.45, P.y0, P.x0 - 0.35, P.y1, H, H + 0.3, trimMat, groups.struct, false);
+  addBox(P.x1 + 0.35, P.y0, P.x1 + 0.45, P.y1, H + 0.32, H + 0.62, trimMat, groups.struct, false);
+  // Columns both sides every 4 m, banded yellow at the foot; beams across at each pair
+  for (let y = P.y0 + 2; y <= P.y1 - 1; y += 10) {
+    for (const x of [P.x0 + 0.15, P.x1 - 0.15]) {
+      addBox(x - 0.1, y - 0.25, x + 0.1, y + 0.25, 0.12, H + 0.25, colMat, groups.struct);
+      addBox(x - 0.11, y - 0.27, x + 0.11, y + 0.27, 0.12, 1.0, bandMat, groups.struct, false);
+    }
+    addBox(P.x0, y - 0.2, P.x1, y + 0.2, H + 0.05, H + 0.2, colMat, groups.struct, false);
+  }
+  // Direction signs at both ends
+  const sign = materials.canvasTexture(512, 128, (g, wd, ht) => {
+    g.fillStyle = '#1e3a8a';
+    g.fillRect(0, 0, wd, ht);
+    g.fillStyle = '#ffffff';
+    g.textAlign = 'center';
+    g.font = `800 40px ${FONT_SANS}`;
+    g.fillText('PARCEL OFFICE  ⇄  PARKING', wd / 2, 58);
+    g.font = 'bold 34px "Noto Sans Devanagari", sans-serif';
+    g.fillText('पार्सल कार्यालय  ⇄  पार्किंग', wd / 2, 108);
+  });
+  const signMat = materials.trackMaterial(new THREE.MeshStandardMaterial({ map: sign, roughness: 0.6, side: THREE.DoubleSide }));
+  for (const y of [P.y0 + 0.6, P.y1 - 0.6]) {
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(4.2, 1.05), signMat);
+    m.position.set((P.x0 + P.x1) / 2, H - 0.6, y * ZS);
+    groups.struct.add(m);
+  }
 }

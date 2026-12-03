@@ -2,7 +2,7 @@ import { memo, useMemo } from 'react';
 import { cy, LCS } from '../../data/frame.js';
 import { FOBS, rampGeo, RLEN } from '../../data/fobs.js';
 import { CR } from '../../data/ofc.js';
-import { AREAS, BLDS, GATES, GOODS_PLATFORMS, GOODS_SHEDS, PARCEL_SIDING, PLATS, ROADS, WALKS, YARD_LINKS, YARD_TRACKS } from '../../data/site.js';
+import { AREAS, BLDS, GATES, GOODS_PLATFORMS, GOODS_SHEDS, PARCEL_PASSAGE, PARCEL_SIDING, PLATS, ROADS, WALKS, YARD_LINKS, YARD_TRACKS } from '../../data/site.js';
 import { ZM } from '../../data/zones.js';
 
 const NSS = { vectorEffect: 'non-scaling-stroke' };
@@ -226,6 +226,23 @@ export const TracksLayer = memo(function TracksLayer({ cur }) {
       {cur === 'GDS' ? (
         <text x={1262} y={242} fontSize={4.5} textAnchor="end" className="lab2 rl fade on">
           END SHUNT
+        </text>
+      ) : null}
+      {/* Covered passage: parcel office ⇄ parcel parking */}
+      <rect
+        x={PARCEL_PASSAGE.x0}
+        y={PARCEL_PASSAGE.y0}
+        width={PARCEL_PASSAGE.x1 - PARCEL_PASSAGE.x0}
+        height={PARCEL_PASSAGE.y1 - PARCEL_PASSAGE.y0}
+        fill="#3f93d6"
+        fillOpacity={0.25}
+        stroke="#2f5d8a"
+        strokeWidth={0.6}
+        className={fadeClass('PCL', cur)}
+      />
+      {cur === 'PCL' ? (
+        <text x={PARCEL_PASSAGE.x0 - 2} y={(PARCEL_PASSAGE.y0 + PARCEL_PASSAGE.y1) / 2} fontSize={4} textAnchor="end" className="lab2 rl fade on">
+          COVERED PASSAGE → PARCEL PARKING
         </text>
       ) : null}
       <Track pts={PARCEL_SIDING} z="PCL" cur={cur} />

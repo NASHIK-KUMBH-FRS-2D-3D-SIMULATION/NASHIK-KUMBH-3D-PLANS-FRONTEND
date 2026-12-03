@@ -570,3 +570,30 @@
   (518 → 605), which was missing. Buffer stops at every dead end.
 - Goods sheds / platform refitted to the corrected goods lines; wagons re-placed.
 - Parcel siding turnout now ends before the Manmad-end level crossing road (x −549).
+
+## 2026-12-03 — Closed triangular gables, realistic vehicles
+
+- Platform shelters and goods sheds: gable ends closed as on the station (photographed) — a
+  triangle of blue profiled sheet with vertical ribs from the eaves to the ridge, a maroon tie
+  along its foot and maroon barge boards, the name board fixed on it. Shelter pitch raised a
+  little (rise 0.15 × half-width, 0.5–1.7 m) so the triangular bent reads as on site.
+- Parking vehicles rebuilt from real side profiles (extruded with rounded edges) instead of
+  boxes: sedans, hatchbacks and SUVs with bonnet / boot lines, raked glass house, pillars,
+  mirrors, bumpers, head / tail lamps, number plates and tyres with silver rims; Bajaj-type
+  autorickshaws (black body, curved yellow canopy, windscreen, single front wheel); motorcycles
+  and scooters (tyres, rims, tank / apron, seat, handlebar, lamp); Tata Ace-type mini-trucks
+  (forward cab, drop-side deck, tarp load) and covered Eicher-type trucks (tilt cab, curved
+  tarpaulin body, dual rear wheels).
+
+## 2026-12-03 — Triangular roof trusses with a flat tie, covered parcel passage
+
+- Platform shelters and goods sheds: every bent is now a full triangular roof truss — a flat
+  bottom chord (tie) at eave level from eave to eave, top chords rising to the apex, verticals
+  at every panel point and Howe diagonals rising towards the centre; chords blue, web members
+  maroon. The trusses bear on a lattice spine girder under the ties along the column line
+  (columns stop under it, knee braces from each column). Lights and roof-hung CCTV cameras
+  hang from the tie.
+- Covered passage beside the parcel office (`PARCEL_PASSAGE`): from the platform frontage to
+  the parcel parking at the back, at the platform canopy's height — paved floor, blue columns
+  banded yellow, blue profiled-sheet roof with maroon fascia and gutter, and
+  "PARCEL OFFICE ⇄ PARKING / पार्सल कार्यालय ⇄ पार्किंग" signs; shown on the 2D plan.

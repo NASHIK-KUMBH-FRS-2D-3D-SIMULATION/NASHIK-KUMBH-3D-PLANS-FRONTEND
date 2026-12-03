@@ -241,7 +241,11 @@ export function buildCameras({ groups, materials }) {
   const c = FRONTAGE_CANOPY;
   const roofAt = (x, y) => {
     const seg = segs.find((g) => x >= g.x0 && x <= g.x1 && y >= g.y0 && y <= g.y1);
-    if (seg) return shelterProfile(seg).underside(y * ZS);
+    // Under a shelter cameras hang from the flat truss tie at eave level
+    if (seg) {
+      const pr = shelterProfile(seg);
+      return pr.underside(pr.z0) - 0.08;
+    }
     return x >= c.x0 && x <= c.x1 && y >= c.y0 && y <= c.y1 ? c.z0 : null;
   };
 

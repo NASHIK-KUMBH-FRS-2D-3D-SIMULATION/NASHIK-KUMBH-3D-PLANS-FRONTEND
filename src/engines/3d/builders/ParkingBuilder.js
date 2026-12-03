@@ -25,6 +25,9 @@ function rng(seed) {
 
 const TYRE = 0x1c1c1c;
 const GLASS = 0x1e293b;
+const RIM = 0xc0c4ca;
+const LAMP = 0xfff4d6;
+const TAIL = 0xb91c1c;
 const LOAD = [0x2f5d8a, 0x9a6a2c, 0x3b6b3a, 0x7b2f2f, 0xb8a27a];
 
 export function buildParking({ groups, materials }) {
@@ -46,51 +49,147 @@ export function buildParking({ groups, materials }) {
   /** A standing person at plan (px, py) facing yaw. */
   const person = (px, py, yaw) => people.push(personGeometry(r, false).applyMatrix4(at(px, py, yaw)));
   const box = (w, h, d) => new THREE.BoxGeometry(w, h, d);
-  const wheel = new THREE.CylinderGeometry(0.3, 0.3, 0.22, 10).rotateZ(Math.PI / 2);
-  const wheelS = new THREE.CylinderGeometry(0.28, 0.28, 0.08, 10).rotateZ(Math.PI / 2);
+  const wheelS = new THREE.CylinderGeometry(0.28, 0.28, 0.08, 12).rotateZ(Math.PI / 2);
   const pick = (list) => list[Math.floor(r() * list.length)];
 
-  /** Parcel mini-truck (Tata Ace type): cab, open deck with a tarp-covered load. */
-  const miniTruck = (px, py, yaw) => {
-    put(box(1.5, 1.45, 1.25), pick([0xf1f5f9, 0xf5c542, 0xe2e8f0, 0x3f7cc4]), 0, 1.05, 1.25, px, py, yaw);
-    put(box(1.4, 0.55, 0.05), GLASS, 0, 1.45, 1.88, px, py, yaw);
-    put(box(1.55, 0.35, 2.3), 0x475569, 0, 0.75, -0.6, px, py, yaw);
-    if (r() < 0.8) put(box(1.4, 0.8, 2.1), pick(LOAD), 0, 1.3, -0.6, px, py, yaw);
-    for (const [x, z] of [[-0.72, 1.2], [0.72, 1.2], [-0.72, -1.2], [0.72, -1.2]]) put(wheel, TYRE, x, 0.3, z, px, py, yaw);
+  // ---- Vehicle parts from real silhouettes (side profiles extruded across the width) ----
+  /**
+   * Side profile [z along the vehicle (front +), y up] extruded to width w with rounded edges,
+   * returned in vehicle space (x across, y up, z along).
+   */
+  const prof = (pts, w, bevel = 0.06) => {
+    const shape = new THREE.Shape(pts.map(([z, y]) => new THREE.Vector2(z, y)));
+    const depth = Math.max(0.01, w - 2 * bevel);
+    const g = new THREE.ExtrudeGeometry(shape, { depth, bevelEnabled: bevel > 0, bevelThickness: bevel, bevelSize: bevel, bevelSegments: 2, curveSegments: 6 });
+    return g.translate(0, 0, -depth / 2).rotateY(-Math.PI / 2);
   };
-  /** Covered goods truck (Eicher type): cab and a tarpaulin-covered body. */
-  const truck = (px, py, yaw) => {
-    put(box(2.2, 2.1, 1.8), pick([0x2563eb, 0xf59e0b, 0xf8fafc]), 0, 1.55, 2.4, px, py, yaw);
-    put(box(2.0, 0.75, 0.05), GLASS, 0, 2.1, 3.31, px, py, yaw);
-    put(box(2.3, 2.5, 4.6), pick([0x1f5130, 0xd9a520, 0x1e3a8a]), 0, 2.0, -0.95, px, py, yaw);
-    for (const [x, z] of [[-1.0, 2.4], [1.0, 2.4], [-1.0, -1.6], [1.0, -1.6], [-1.0, -2.7], [1.0, -2.7]]) put(wheel, TYRE, x, 0.36, z, px, py, yaw);
+  /** Tyre with a silver rim and hub, axle across x, at (x, y, z). */
+  const tyre = (px, py, yaw, x, y, z, r0, w = 0.2) => {
+    put(new THREE.CylinderGeometry(r0, r0, w, 18).rotateZ(Math.PI / 2), TYRE, x, y, z, px, py, yaw);
+    const sx = Math.sign(x) || 1;
+    put(new THREE.CylinderGeometry(r0 * 0.6, r0 * 0.6, 0.03, 14).rotateZ(Math.PI / 2), RIM, x + sx * (w / 2 + 0.005), y, z, px, py, yaw);
+    put(new THREE.CylinderGeometry(r0 * 0.18, r0 * 0.18, 0.04, 8).rotateZ(Math.PI / 2), 0x4b5563, x + sx * (w / 2 + 0.02), y, z, px, py, yaw);
   };
-  /** Car (hatchback / sedan / SUV). */
+  /** Head and tail lamps, number plates, at the vehicle's ends. */
+  const lamps = (px, py, yaw, zf, zr, yF, yR, half) => {
+    for (const x of [-half, half]) {
+      put(box(0.34, 0.14, 0.05), LAMP, x, yF, zf, px, py, yaw);
+      put(box(0.3, 0.12, 0.05), TAIL, x, yR, zr, px, py, yaw);
+    }
+    put(box(0.5, 0.12, 0.03), 0xf8fafc, 0, yF - 0.22, zf + 0.01, px, py, yaw);
+    put(box(0.5, 0.12, 0.03), 0xf5d142, 0, yR - 0.1, zr - 0.01, px, py, yaw);
+  };
+
+  /** Passenger car: sedan / hatchback / SUV with a glass house, mirrors, lamps and alloy rims. */
   const car = (px, py, yaw) => {
-    const c = pick([0xf8fafc, 0x9ca3af, 0x991b1b, 0x1f2937, 0x2563eb, 0xe5e7eb, 0x7c2d12]);
-    const suv = r() < 0.3;
-    put(box(1.7, suv ? 0.85 : 0.7, suv ? 4.3 : 3.9), c, 0, suv ? 0.75 : 0.65, 0, px, py, yaw);
-    put(box(1.5, 0.55, suv ? 2.7 : 2.0), c, 0, suv ? 1.45 : 1.25, suv ? -0.3 : -0.2, px, py, yaw);
-    put(box(1.52, 0.42, suv ? 2.6 : 1.9), GLASS, 0, suv ? 1.45 : 1.25, suv ? -0.3 : -0.2, px, py, yaw);
-    for (const [x, z] of [[-0.8, 1.3], [0.8, 1.3], [-0.8, -1.3], [0.8, -1.3]]) put(wheel, TYRE, x, 0.3, z, px, py, yaw);
+    const c = pick([0xf8fafc, 0xe5e7eb, 0x9ca3af, 0x991b1b, 0x1f2937, 0x1e40af, 0x7c2d12, 0xb8bcc2]);
+    const kind = r();
+    const suv = kind < 0.3;
+    const hatch = !suv && kind < 0.65;
+    const L = suv ? 4.4 : hatch ? 3.8 : 4.3;
+    const W = suv ? 1.8 : 1.7;
+    const f = L / 2;
+    const b = -L / 2;
+    const belt = suv ? 1.12 : 0.92;
+    const top = suv ? 1.78 : 1.45;
+    // Lower body: bumper, bonnet line, waist and boot / hatch
+    put(prof([[f, 0.3], [f + 0.04, 0.62], [f - 0.12, belt - 0.12], [f - 0.95, belt], [b + (hatch ? 0.25 : 0.7), belt + 0.02], [b + (hatch ? 0.05 : 0.15), belt - 0.06], [b, 0.62], [b + 0.08, 0.3]], W, 0.08), c, 0, 0, 0, px, py, yaw);
+    // Glass house (raked windscreen and rear glass), slightly narrower than the body
+    const gf = f - 1.0;
+    const gb = hatch ? b + 0.32 : suv ? b + 0.35 : b + 0.85;
+    put(prof([[gf, belt - 0.02], [gf - 0.55, top - 0.05], [gb + (hatch || suv ? 0.12 : 0.45), top - 0.03], [gb, belt - 0.02]], W - 0.14, 0.05), GLASS, 0, 0, 0, px, py, yaw);
+    // Roof panel and pillars in body colour
+    put(prof([[gf - 0.62, top - 0.06], [gf - 0.58, top], [gb + (hatch || suv ? 0.18 : 0.5), top], [gb + (hatch || suv ? 0.14 : 0.47), top - 0.06]], W - 0.12, 0.04), c, 0, 0, 0, px, py, yaw);
+    for (const x of [-(W / 2 - 0.08), W / 2 - 0.08]) put(box(0.06, top - belt, 0.08), c, x, (belt + top) / 2 - 0.02, (gf + gb) / 2 - 0.1, px, py, yaw);
+    // Mirrors, bumpers' dark lower lips, lamps and wheels (in arches)
+    for (const x of [-W / 2 - 0.08, W / 2 + 0.08]) put(box(0.14, 0.1, 0.18), c, x, belt + 0.06, gf - 0.1, px, py, yaw);
+    put(box(W - 0.1, 0.12, 0.12), 0x26282c, 0, 0.32, f - 0.02, px, py, yaw);
+    put(box(W - 0.1, 0.12, 0.12), 0x26282c, 0, 0.32, b + 0.06, px, py, yaw);
+    lamps(px, py, yaw, f + 0.02, b - 0.01, 0.68, belt - 0.12, W / 2 - 0.3);
+    const rw = suv ? 0.36 : 0.31;
+    for (const z of [f - 0.8, b + 0.75]) for (const x of [-(W / 2 - 0.08), W / 2 - 0.08]) tyre(px, py, yaw, x, rw, z, rw);
   };
-  /** Autorickshaw: black body, yellow canopy, three wheels (as in Nashik). */
+
+  /** Autorickshaw (Bajaj RE type): black body, yellow canopy, single front wheel, open sides. */
   const auto = (px, py, yaw) => {
-    put(box(1.3, 0.75, 2.4), 0x1f2937, 0, 0.7, 0, px, py, yaw);
-    put(box(1.36, 0.08, 2.0), 0xf4c20d, 0, 1.75, -0.15, px, py, yaw);
-    for (const x of [-0.62, 0.62]) put(box(0.05, 0.75, 0.05), 0x1f2937, x, 1.35, 0.75, px, py, yaw);
-    put(box(1.2, 0.5, 0.05), GLASS, 0, 1.4, 0.82, px, py, yaw);
-    put(box(0.05, 0.7, 1.4), 0xf4c20d, 0.66, 1.35, -0.45, px, py, yaw);
-    put(box(0.05, 0.7, 1.4), 0xf4c20d, -0.66, 1.35, -0.45, px, py, yaw);
-    put(wheelS, TYRE, 0, 0.28, 1.0, px, py, yaw);
-    for (const x of [-0.6, 0.6]) put(wheelS, TYRE, x, 0.28, -0.8, px, py, yaw);
+    const Y = 0xf4c20d;
+    const K = 0x1c1f24;
+    // Front cowl and floor pan, rear body with the engine housing under the seat
+    put(prof([[1.3, 0.3], [1.38, 0.62], [1.32, 1.0], [1.05, 1.08], [0.9, 0.48], [-1.0, 0.48], [-1.05, 0.3]], 0.92, 0.05), K, 0, 0, 0, px, py, yaw);
+    put(prof([[-0.25, 0.48], [-0.25, 0.95], [-1.05, 0.98], [-1.12, 0.6], [-1.08, 0.45]], 1.34, 0.06), K, 0, 0, 0, px, py, yaw);
+    put(box(1.2, 0.12, 0.5), 0x3f3f46, 0, 1.0, -0.55, px, py, yaw); // rear seat
+    // Windscreen and the curved canopy over the cab
+    put(box(1.05, 0.62, 0.04), GLASS, 0, 1.38, 1.08, px, py, yaw);
+    put(prof([[1.12, 1.68], [1.0, 1.84], [-0.4, 1.9], [-1.08, 1.8], [-1.12, 1.66], [-0.4, 1.76], [1.0, 1.72]], 1.36, 0.05), Y, 0, 0, 0, px, py, yaw);
+    for (const x of [-0.64, 0.64]) {
+      put(box(0.04, 0.75, 0.04), K, x, 1.3, 1.05, px, py, yaw);
+      put(box(0.04, 0.85, 0.04), K, x, 1.25, -1.05, px, py, yaw);
+      put(box(0.02, 0.5, 0.75), Y, x * 1.04, 1.38, -0.62, px, py, yaw); // side curtain rolled down at the back
+    }
+    put(box(0.2, 0.14, 0.05), LAMP, 0, 0.95, 1.37, px, py, yaw);
+    put(box(0.6, 0.06, 0.06), 0x9ca3af, 0, 1.12, 0.98, px, py, yaw); // handlebar
+    tyre(px, py, yaw, 0, 0.22, 1.05, 0.22, 0.12);
+    for (const x of [-0.6, 0.6]) tyre(px, py, yaw, x, 0.22, -0.78, 0.22, 0.12);
   };
-  /** Motorcycle / scooter. */
+
+  /** Motorcycle / scooter: wheels with tyres, frame and tank, seat, handlebar, lamp. */
   const bike = (px, py, yaw) => {
-    put(box(0.3, 0.45, 1.3), pick([0x111827, 0x991b1b, 0x1d4ed8, 0x6b7280]), 0, 0.7, 0, px, py, yaw);
-    put(box(0.6, 0.05, 0.05), 0x9ca3af, 0, 1.05, 0.5, px, py, yaw);
-    for (const z of [0.62, -0.62]) put(wheelS, TYRE, 0, 0.28, z, px, py, yaw);
+    const c = pick([0x111827, 0x991b1b, 0x1d4ed8, 0x6b7280, 0xf8fafc]);
+    const scooter = r() < 0.45;
+    for (const z of [0.66, -0.64]) {
+      put(new THREE.TorusGeometry(0.27, 0.055, 8, 18).rotateY(Math.PI / 2), TYRE, 0, 0.32, z, px, py, yaw);
+      put(new THREE.CylinderGeometry(0.17, 0.17, 0.05, 12).rotateZ(Math.PI / 2), RIM, 0, 0.32, z, px, py, yaw);
+    }
+    if (scooter) {
+      put(prof([[0.72, 0.35], [0.72, 1.05], [0.45, 1.1], [0.38, 0.45], [-0.3, 0.45], [-0.75, 0.6], [-0.78, 0.85], [-0.2, 0.86], [-0.15, 0.7]], 0.34, 0.06), c, 0, 0, 0, px, py, yaw);
+    } else {
+      put(prof([[0.35, 0.95], [0.2, 1.05], [-0.15, 1.02], [-0.2, 0.75], [0.3, 0.72]], 0.3, 0.06), c, 0, 0, 0, px, py, yaw); // tank
+      put(bar([0, 0.32, 0.66], [0, 1.05, 0.48], 0.03), 0x9ca3af, 0, 0, 0, px, py, yaw); // fork
+      put(bar([0, 0.4, -0.64], [0, 0.85, -0.1], 0.03), 0x4b5563, 0, 0, 0, px, py, yaw); // swing arm
+      put(box(0.26, 0.3, 0.45), 0x374151, 0, 0.55, 0.05, px, py, yaw); // engine
+      put(box(0.12, 0.08, 0.5), 0x9ca3af, 0.16, 0.42, -0.3, px, py, yaw); // silencer
+    }
+    put(box(0.28, 0.1, 0.62), 0x1f2937, 0, scooter ? 0.92 : 1.02, -0.3, px, py, yaw); // seat
+    put(box(0.68, 0.04, 0.04), 0x9ca3af, 0, scooter ? 1.12 : 1.12, scooter ? 0.6 : 0.45, px, py, yaw); // handlebar
+    put(box(0.14, 0.12, 0.06), LAMP, 0, scooter ? 1.0 : 1.0, scooter ? 0.74 : 0.56, px, py, yaw);
   };
+
+  /** Parcel mini-truck (Tata Ace type): forward cab, drop-side cargo deck, tarp-covered load. */
+  const miniTruck = (px, py, yaw) => {
+    const cab = pick([0xf1f5f9, 0xf5c542, 0xe2e8f0, 0x3f7cc4]);
+    put(prof([[1.95, 0.45], [2.0, 0.95], [1.8, 1.75], [1.15, 1.8], [1.1, 0.45]], 1.5, 0.07), cab, 0, 0, 0, px, py, yaw);
+    put(prof([[1.93, 1.0], [1.76, 1.68], [1.4, 1.7], [1.4, 1.02]], 1.44, 0.03), GLASS, 0, 0, 0, px, py, yaw);
+    put(box(1.55, 0.12, 2.35), 0x374151, 0, 0.62, -0.1, px, py, yaw); // deck
+    for (const x of [-0.75, 0.75]) put(box(0.05, 0.4, 2.35), 0x6b7280, x, 0.88, -0.1, px, py, yaw); // drop sides
+    put(box(1.5, 0.4, 0.05), 0x6b7280, 0, 0.88, -1.25, px, py, yaw);
+    if (r() < 0.8) put(prof([[1.0, 0.7], [1.0, 1.3], [0.7, 1.45], [-1.0, 1.45], [-1.2, 1.3], [-1.2, 0.7]], 1.44, 0.08), pick(LOAD), 0, 0, 0, px, py, yaw);
+    lamps(px, py, yaw, 2.0, -1.27, 0.85, 0.75, 0.55);
+    for (const z of [1.4, -0.85]) for (const x of [-0.7, 0.7]) tyre(px, py, yaw, x, 0.3, z, 0.3, 0.18);
+  };
+
+  /** Covered goods truck (Eicher Pro type): tilt cab, curved tarpaulin body on a flatbed. */
+  const truck = (px, py, yaw) => {
+    const cab = pick([0x2563eb, 0xf59e0b, 0xf8fafc]);
+    put(prof([[3.3, 0.7], [3.35, 1.45], [3.15, 2.55], [2.2, 2.65], [1.6, 2.6], [1.6, 0.7]], 2.2, 0.1), cab, 0, 0, 0, px, py, yaw);
+    put(prof([[3.33, 1.6], [3.16, 2.45], [2.95, 2.47], [2.98, 1.6]], 2.12, 0.04), GLASS, 0, 0, 0, px, py, yaw);
+    put(box(2.25, 0.3, 5.0), 0x1f2937, 0, 0.85, -0.9, px, py, yaw); // chassis and deck
+    put(prof([[1.45, 1.0], [1.45, 2.6], [1.2, 2.95], [-3.1, 2.95], [-3.35, 2.6], [-3.35, 1.0]], 2.3, 0.12), pick([0x1f5130, 0xd9a520, 0x1e3a8a]), 0, 0, 0, px, py, yaw);
+    for (const z of [0.6, -0.6, -1.8]) put(box(2.34, 0.05, 0.06), 0x111827, 0, 1.9, z - 0.9, px, py, yaw); // tarp ropes
+    put(box(2.0, 0.3, 0.1), 0x9ca3af, 0, 0.9, 3.36, px, py, yaw); // bumper
+    lamps(px, py, yaw, 3.38, -3.37, 1.05, 1.1, 0.85);
+    for (const [z, dual] of [[2.6, false], [-1.6, true], [-2.7, true]]) {
+      for (const x of [-0.95, 0.95]) tyre(px, py, yaw, x, 0.45, z, 0.45, dual ? 0.36 : 0.25);
+    }
+  };
+  /** Round bar from a to b in vehicle space. */
+  function bar(a, b, rr) {
+    const A = new THREE.Vector3(...a);
+    const B = new THREE.Vector3(...b);
+    const g = new THREE.CylinderGeometry(rr, rr, A.distanceTo(B), 6);
+    g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), B.clone().sub(A).normalize()));
+    return g.translate((A.x + B.x) / 2, (A.y + B.y) / 2, (A.z + B.z) / 2);
+  }
+
   /** Parcel handcart with a stack of parcels. */
   const cart = (px, py, yaw) => {
     put(box(0.9, 0.08, 1.8), 0x52525b, 0, 0.55, 0, px, py, yaw);

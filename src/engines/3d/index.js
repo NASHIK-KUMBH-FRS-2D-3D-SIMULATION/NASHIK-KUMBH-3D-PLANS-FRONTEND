@@ -15,7 +15,7 @@ import { buildPlatforms } from './builders/PlatformBuilder.js';
 import { buildSite } from './builders/SiteBuilder.js';
 import { buildTracks } from './builders/TrackBuilder.js';
 import { buildParking } from './builders/ParkingBuilder.js';
-import { buildGoodsSheds } from './builders/ShedBuilder.js';
+import { buildGoodsSheds, buildParcelPassage } from './builders/ShedBuilder.js';
 import { buildTrains } from './builders/TrainBuilder.js';
 import { AnimationManager } from './core/AnimationManager.js';
 import { CameraManager } from './core/CameraManager.js';
@@ -71,6 +71,7 @@ export class Engine {
     buildTracks(deps);
     buildParking(deps);
     buildGoodsSheds(deps);
+    buildParcelPassage(deps);
     buildPlatforms(deps);
     this.buildings = buildBuildings(deps);
     this.fobs = buildFobs(deps);

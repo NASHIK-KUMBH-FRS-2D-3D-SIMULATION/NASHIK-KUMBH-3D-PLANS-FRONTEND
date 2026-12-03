@@ -131,68 +131,67 @@ export function buildStationDetail({ groups, materials }) {
     dummy.quaternion.identity();
   };
 
-  // ---- Shelter roof steelwork, as on Indian Railways platform shelters (umbrella type) ----
-  // Cantilever roof trusses every 7.5 m off the column line, each side out to the eave: top chord
-  // under the sheets, bottom chord tapering to the eave tip, verticals and Pratt diagonals. The
-  // trusses between columns (columns every 15 m) sit on a longitudinal lattice spine girder along
-  // the column tops; knee braces from each column to the spine; purlins at every panel point;
-  // X-bracing in the roof plane in the end bays. Member sizes and spacing: ENGINEERING
-  // REFERENCE REQUIRED – NOT VERIFIED (RDSO shelter drawings not obtained).
+  // ---- Shelter roof steelwork: triangular roof trusses with a flat tie ----
+  // Every 7.5 m a full triangular truss spans the shelter: a flat bottom chord (tie) at eave
+  // level from eave to eave, top chords under the sheets rising to the ridge, verticals at every
+  // panel point and Howe diagonals rising towards the centre. Chords blue, web members maroon.
+  // The trusses bear on a lattice spine girder along the column tops (columns every 15 m), with
+  // knee braces from each column; purlins at every top-chord panel point; X-bracing in the roof
+  // plane in the end bays. Member sizes and spacing: ENGINEERING REFERENCE REQUIRED – NOT
+  // VERIFIED (RDSO shelter drawings not obtained).
   const segs = shelterSegments();
   const benches = [];
   const stalls = [];
   const battens = [];
   const boards = [];
+  const webs = [];
+  /** A web member (vertical / diagonal), drawn in the web colour. */
+  const web = (ax, ay, az, bx, by, bz, t) => {
+    beam(ax, ay, az, bx, by, bz, t);
+    webs.push(beams.pop());
+  };
   for (const seg of segs) {
     const pr = shelterProfile(seg);
     const zc = seg.yc * ZS;
     const u = (z) => pr.underside(z) - 0.08;
-    const top = u(zc);
-    const spineTop = top - 0.05;
-    const spineBot = top - 0.95;
-    // Panel points across the roof, from the column line out to each eave
-    const panels = (ze) => {
-      const n = Math.max(3, Math.round(Math.abs(ze - zc) / 1.25));
-      return Array.from({ length: n + 1 }, (_, i) => zc + ((ze - zc) * i) / n);
-    };
-    const sides = [pr.z0, pr.z1].map(panels);
+    const tie = u(pr.z0); // flat bottom chord at eave level
+    const spineTop = tie - 0.1;
+    const spineBot = tie - 1.0;
+    // Panel points across the whole span, an even number so the apex is a node
+    const half = Math.max(3, Math.round((pr.zr - pr.z0) / 1.3));
+    const zs = Array.from({ length: half * 2 + 1 }, (_, i) => pr.z0 + ((pr.z1 - pr.z0) * i) / (half * 2));
     for (let x = seg.x0 + 4; x <= seg.x1 - 3; x += 7.5) {
-      for (const zs of sides) {
-        const ze = zs[zs.length - 1];
-        const depth = (z) => 0.95 * (1 - Math.abs(z - zc) / Math.abs(ze - zc)) + 0.12;
-        for (let i = 1; i < zs.length; i++) {
-          const z0 = zs[i - 1];
-          const z1 = zs[i];
-          beam(x, u(z0), z0, x, u(z1), z1, 0.1); // top chord
-          beam(x, u(z0) - depth(z0), z0, x, u(z1) - depth(z1), z1, 0.08); // bottom chord
-          beam(x, u(z1), z1, x, u(z1) - depth(z1), z1, 0.05); // vertical
-          // Pratt diagonal: from the top at the inner node down to the bottom at the outer node
-          beam(x, u(z0), z0, x, u(z1) - depth(z1), z1, 0.05);
-        }
-        beam(x, u(zc), zc, x, u(zc) - depth(zc), zc, 0.1); // truss post at the column line
+      for (let i = 1; i < zs.length; i++) {
+        const za = zs[i - 1];
+        const zb = zs[i];
+        beam(x, u(za), za, x, u(zb), zb, 0.12); // top chord
+        beam(x, tie, za, x, tie, zb, 0.1); // flat tie
+        // Howe diagonal rising towards the apex
+        if (i <= half) web(x, tie, za, x, u(zb), zb, 0.055);
+        else web(x, u(za), za, x, tie, zb, 0.055);
       }
+      for (let i = 1; i < zs.length - 1; i++) web(x, tie, zs[i], x, u(zs[i]), zs[i], 0.06); // verticals
     }
-    // Longitudinal lattice spine girder along the column tops (carries the intermediate trusses)
+    // Longitudinal lattice spine girder under the ties along the column line
     beam(seg.x0 + 2, spineTop, zc, seg.x1 - 2, spineTop, zc, 0.14);
     beam(seg.x0 + 2, spineBot, zc, seg.x1 - 2, spineBot, zc, 0.14);
     for (let x = seg.x0 + 2, k = 0; x < seg.x1 - 3.5; x += 1.5, k++) {
-      beam(x, k % 2 ? spineTop : spineBot, zc, x + 1.5, k % 2 ? spineBot : spineTop, zc, 0.05);
+      web(x, k % 2 ? spineTop : spineBot, zc, x + 1.5, k % 2 ? spineBot : spineTop, zc, 0.05);
     }
     // Knee braces from each column up to the spine girder, both ways along the platform
     for (let x = seg.x0 + 4; x <= seg.x1 - 3; x += 15) {
       for (const dx of [-1.8, 1.8]) beam(x, spineBot - 1.3, zc, x + dx, spineBot, zc, 0.07);
     }
-    // Purlins at every panel point, under the sheets, end to end
-    for (const zs of sides) {
-      for (const z of zs) beam(seg.x0 - 0.2, u(z) + 0.04, z, seg.x1 + 0.2, u(z) + 0.04, z, 0.07);
-    }
+    // Purlins at every top-chord panel point, under the sheets, end to end
+    for (const z of zs) beam(seg.x0 - 0.2, u(z) + 0.04, z, seg.x1 + 0.2, u(z) + 0.04, z, 0.07);
     // Roof-plane X-bracing in the two end bays
     for (const xa of [seg.x0 + 4, Math.max(seg.x0 + 4, seg.x0 + 4 + 7.5 * Math.floor((seg.x1 - 3 - seg.x0 - 4) / 7.5) - 7.5)]) {
       const xb = xa + 7.5;
       if (xb > seg.x1 - 2) continue;
-      for (const zs of sides) {
-        const za = zs[0];
-        const zb = zs[zs.length - 1];
+      for (const [za, zb] of [
+        [pr.z0, pr.zr],
+        [pr.zr, pr.z1],
+      ]) {
         beam(xa, u(za) + 0.02, za, xb, u(zb) + 0.02, zb, 0.035);
         beam(xa, u(zb) + 0.02, zb, xb, u(za) + 0.02, za, 0.035);
       }
@@ -208,7 +207,7 @@ export function buildStationDetail({ groups, materials }) {
     for (let x = seg.x0 + 7.75; x <= seg.x1 - 3; x += 7.5) {
       for (const k of [-0.5, 0.5]) {
         const z = pr.zr + (pr.z1 - pr.zr) * k * 2 * 0.55;
-        battens.push([x, pr.underside(z) - 0.19, z]); // fixed to the rafter underside
+        battens.push([x, pr.underside(pr.z0) - 0.32, z]); // hung under the truss tie
       }
     }
     for (let x = seg.x0 + 30; x < seg.x1 - 20; x += 120) boards.push({ x, z: zc, band: seg.band, pr });
@@ -218,6 +217,11 @@ export function buildStationDetail({ groups, materials }) {
   beams.forEach((m, i) => frames.setMatrixAt(i, m));
   frames.castShadow = true;
   groups.struct.add(frames);
+  const webMesh = new THREE.InstancedMesh(unit, materials.standard(0x8f2a22, { metalness: 0.4, roughness: 0.5 }), Math.max(1, webs.length));
+  webs.forEach((m, i) => webMesh.setMatrixAt(i, m));
+  webMesh.count = webs.length;
+  webMesh.castShadow = true;
+  groups.struct.add(webMesh);
 
   // ---- Benches (steel frame, maroon slats) ----
   const benchGeo = mergeGeometries(

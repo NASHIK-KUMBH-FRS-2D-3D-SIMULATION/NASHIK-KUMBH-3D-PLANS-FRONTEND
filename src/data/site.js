@@ -189,6 +189,13 @@ export const PARCEL_SIDING = Object.freeze([[-336, 272], ...turnoutCurve([-440, 
 /** Buffer stop at the parcel office end of the parcel siding (plan x). */
 export const PARCEL_BUFFER_X = -336;
 
+/**
+ * Covered passage beside the parcel office (its Manmad-end side): from the platform frontage,
+ * under the same roof line as the platform canopy, through to the parcel parking at the back, so
+ * parcels and people go between Platform 1 and the vehicles under cover (visual placement).
+ */
+export const PARCEL_PASSAGE = Object.freeze({ x0: -337.6, x1: -331, y0: 282, y1: 349 });
+
 export const HAX = Object.freeze({
   HA1: [255, 347],
   HA2: [352, 444],
