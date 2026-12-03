@@ -210,6 +210,7 @@ export class Engine {
     }
     this.crowdLoaded = !!live;
     this.crowd.update(dt, this.camera.position);
+    this.dense.update(elapsed, this.camera.position);
     for (const car of this.fobs.lifts) {
       const { lo, hi, ph } = car.userData.lift;
       const s = (Math.sin(elapsed * 0.35 + ph) + 1) / 2;

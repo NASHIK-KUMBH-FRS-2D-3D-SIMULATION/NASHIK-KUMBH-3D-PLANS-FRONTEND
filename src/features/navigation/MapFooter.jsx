@@ -83,7 +83,17 @@ const LEGEND = [
     ),
   },
   {
+    label: '4K face recognition',
+    mark: (
+      <svg width="14" height="10" viewBox="0 0 14 10">
+        <rect x="1" y="1" width="9" height="8" rx="1.5" fill="var(--frs)" />
+        <circle cx="10" cy="5" r="2.6" fill="#fff" stroke="var(--frs)" strokeWidth="1.2" />
+      </svg>
+    ),
+  },
+  {
     label: 'GI pole',
+    narrow: 'hide-1500',
     mark: (
       <svg width="10" height="10">
         <rect x="2" y="2" width="6" height="6" fill="var(--pole)" />
@@ -92,6 +102,7 @@ const LEGEND = [
   },
   {
     label: 'Junction box',
+    narrow: 'hide-1320',
     mark: (
       <svg width="12" height="12">
         <rect x="1" y="1" width="10" height="10" rx="2" fill="var(--jb)" />
@@ -116,6 +127,7 @@ const LEGEND = [
   },
   {
     label: 'OFC joint',
+    narrow: 'hide-1320',
     mark: (
       <svg width="12" height="12">
         <path d="M6 1 L11 6 L6 11 L1 6 Z" fill="#ea580c" stroke="#fff" strokeWidth="1.2" />
@@ -153,7 +165,7 @@ export function MapFooter() {
       {following ? <FollowStrip /> : null}
       <ul className="ft-legend" aria-label="Legend" hidden={following}>
         {LEGEND.map((l) => (
-          <li key={l.label}>
+          <li key={l.label} className={l.narrow}>
             <span className="ft-mark" aria-hidden="true">
               {l.mark}
             </span>

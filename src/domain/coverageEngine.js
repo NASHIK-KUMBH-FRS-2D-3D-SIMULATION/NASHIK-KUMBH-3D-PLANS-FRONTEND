@@ -133,7 +133,7 @@ export function castSightRay(cx, cy, tx, ty, boxes) {
 export function computeCameraCoveragePolygon(point, cam, boxes, opts = {}) {
   const profile = getCameraOpticalProfile(cam.type, point.zone, opts.focalMmOverride);
   const rangeM = profile.rangeM;
-  const steps = opts.steps ?? (cam.type === 'B' ? 15 : 28);
+  const steps = opts.steps ?? (cam.type === 'B' || cam.type === 'F' ? 15 : 28);
   const isOmni = cam.type === 'D' || cam.type === 'P';
 
   const centerRad = ((opts.dirOverride ?? cam.dir ?? 0) * Math.PI) / 180;
@@ -221,7 +221,7 @@ export function analyzeRegionCoverage(zone, points, boxes, opts = {}) {
           const prof = getCameraOpticalProfile(cam.type, pt.zone);
           if (dist > prof.rangeM * 1.15) continue;
 
-          if (cam.type === 'B') {
+          if (cam.type === 'B' || cam.type === 'F') {
             const dirDeg = opts.dirOverrides?.[cam.id] ?? cam.dir ?? 0;
             const targetAng = Math.atan2(dyM, dx);
             const camAng = (dirDeg * Math.PI) / 180;

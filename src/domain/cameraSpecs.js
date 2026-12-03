@@ -234,11 +234,14 @@ export const CAMERA_SPECS = Object.freeze({
     onvif: f(null, BASIS.MISSING),
     storage: f('External storage min. 240 TB per unit (Sch-A 34, 26 units combined)', BASIS.LOA),
     housing: f(null, BASIS.MISSING),
-    mounting: f('Entry / face-capture mount — no Nashik Road allocation yet', BASIS.LOA),
+    mounting: f('Face-capture mount at entries, exits, FOB gates & decks, parcel office (Nashik Road plan)', BASIS.BASELINE),
   }),
 });
 
-export const CAMERA_TYPE_LABEL = Object.freeze({ B: 'Bullet', D: 'Dome', P: 'PTZ', UHD4K: '4K UHD' });
+export const CAMERA_TYPE_LABEL = Object.freeze({ B: 'Bullet', D: 'Dome', P: 'PTZ', F: '4K face recognition', UHD4K: '4K UHD' });
+
+/** Spec key for a camera type in the plan ('F' = the 4K UHD face-recognition camera, Sch-A 31). */
+const SPEC_KEY = Object.freeze({ B: 'B', D: 'D', P: 'P', F: 'UHD4K', UHD4K: 'UHD4K' });
 
 /**
  * Resolve the effective optics for a spec, applying engineer-entered OEM datasheet overrides.
@@ -247,7 +250,7 @@ export const CAMERA_TYPE_LABEL = Object.freeze({ B: 'Bullet', D: 'Dome', P: 'PTZ
  * @param {Record<string, any>} [specOverrides] keyed by spec key
  */
 export function resolveSpec(specKey, specOverrides = {}) {
-  const base = CAMERA_SPECS[specKey] || CAMERA_SPECS.B;
+  const base = CAMERA_SPECS[SPEC_KEY[specKey] ?? specKey] || CAMERA_SPECS.B;
   const ov = specOverrides[specKey];
   if (!ov) return { ...base, verified: false };
   const optics = {
@@ -295,17 +298,30 @@ export const DESIGN_CRITERION = Object.freeze({
 });
 
 /**
+ * Face-recognition criterion for the 4K cameras: IEC 62676-4 "Identify" (250 px/m), the usual
+ * minimum for face matching. REFERENCE ONLY until the RDSO / Chapter III figure is entered.
+ */
+export const FACE_CRITERION = Object.freeze({
+  id: 'identify',
+  label: 'Identify — 250 px/m (IEC 62676-4 reference, face recognition)',
+  pxPerM: 250,
+  basis: 'REFERENCE ONLY — confirm from tender Chapter III / RDSO spec',
+});
+
+/**
  * Effective optical profile for a camera category: FOV from sensor + focal length,
  * usable range = depth at which the design criterion pixel density is still met.
  * Domes and PTZs keep a 360° planning envelope (pan/aim not yet surveyed).
- * @param {'B'|'D'|'P'|'UHD4K'} type
+ * @param {'B'|'D'|'P'|'F'|'UHD4K'} type
  * @param {string} [_zoneId]
  * @param {number} [focalMmOverride]
  */
 export function getCameraOpticalProfile(type, _zoneId, focalMmOverride) {
   const spec = resolveSpec(type);
   const o = opticsAt(spec, focalMmOverride);
-  const rangeM = Math.round(depthForPixelDensity(o.resWidthPx, o.hfovDeg, DESIGN_CRITERION.pxPerM));
+  // Face-recognition cameras are sized for faces (Identify), the rest for general watching (Observe)
+  const criterion = SPEC_KEY[type] === 'UHD4K' ? FACE_CRITERION : DESIGN_CRITERION;
+  const rangeM = Math.round(depthForPixelDensity(o.resWidthPx, o.hfovDeg, criterion.pxPerM));
   return {
     spec,
     focalMm: o.focalMm,

@@ -25,7 +25,7 @@ export function dirName(dir) {
 
 /**
  * Short summary of cameras mounted at a point (e.g. "2 bullet + 1 PTZ").
- * @param {{ bullets: number[], domes: number, ptz: number }} point
+ * @param {{ bullets: number[], domes: number, ptz: number, frs?: number[] }} point
  * @returns {string}
  */
 export function camSummary(point) {
@@ -33,13 +33,14 @@ export function camSummary(point) {
     point.bullets.length ? `${point.bullets.length} bullet` : '',
     point.domes ? `${point.domes} dome` : '',
     point.ptz ? `${point.ptz} PTZ` : '',
+    point.frs?.length ? `${point.frs.length} 4K face-recognition` : '',
   ]
     .filter(Boolean)
     .join(' + ');
 }
 
 /**
- * Assign deterministic point IDs (`P001`…) and camera IDs (`NK-<ZONE>-<NN><B|D|P>`).
+ * Assign deterministic point IDs (`P001`…) and camera IDs (`NK-<ZONE>-<NN><B|D|P|F>`).
  * @param {ReturnType<import('../data/points.js').buildPoints>} rawPoints
  * @returns {{ points: import('../data/types.js').CameraPoint[], cameras: import('../data/types.js').Camera[] }}
  */
@@ -57,7 +58,7 @@ export function assignCameras(rawPoints) {
     const pointCameras = [];
 
     /**
-     * @param {'B'|'D'|'P'} type
+     * @param {'B'|'D'|'P'|'F'} type
      * @param {number | null} dir
      */
     const addCam = (type, dir) => {
@@ -75,6 +76,7 @@ export function assignCameras(rawPoints) {
     for (const dir of raw.bullets) addCam('B', dir);
     for (let k = 0; k < raw.domes; k++) addCam('D', null);
     for (let k = 0; k < raw.ptz; k++) addCam('P', null);
+    for (const dir of raw.frs ?? []) addCam('F', dir);
 
     return {
       ...raw,

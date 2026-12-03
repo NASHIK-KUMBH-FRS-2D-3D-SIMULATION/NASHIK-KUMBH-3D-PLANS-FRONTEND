@@ -1952,14 +1952,16 @@ table.t tr.grp td {
   box-shadow: 0 1px 2px rgba(15, 23, 42, 0.15);
 }
 
+/* Narrow windows drop the less-used legend items first (cameras, Cat-6E and OFC always stay) */
 @media (max-width: 1500px) {
-  .ft-legend li:nth-child(4) {
+  .ft-legend li.hide-1500 {
     display: none;
   }
 }
 
 @media (max-width: 1320px) {
-  .ft-legend li:nth-child(n + 4):not(:nth-child(6)):not(:nth-child(7)) {
+  .ft-legend li.hide-1500,
+  .ft-legend li.hide-1320 {
     display: none;
   }
 }
@@ -2975,16 +2977,16 @@ table.t-mat .unit {
   display: flex;
   flex-direction: column;
   justify-content: center;
-  align-items: flex-start;
+  align-items: center;
   gap: 2px;
   width: 104px;
-  padding: 0 14px;
+  padding: 0 10px;
   border: 0;
   border-right: 1px solid var(--line);
   background: none;
   color: var(--ink);
   font: inherit;
-  text-align: left;
+  text-align: center;
 }
 .sim-stats > button { cursor: pointer; }
 .sim-stats > button:hover { background: var(--paper); }
@@ -3425,7 +3427,7 @@ html[data-scn='wide'] #card { right: 936px; }
 .dt .link-row:hover td,
 .dt .link-row:focus-visible td { background: var(--paper); outline: none; }
 .dt tfoot td { color: var(--ink2); }
-.dt tr.total td { color: var(--ink); font-weight: 700; border-bottom: 0; }
+.dt tr.total td { color: var(--ink); font-weight: 700; }
 .dt td.occ { width: 110px; }
 .dt td.occ .pc { display: block; color: var(--lv); font-weight: 700; }
 .dt td.occ .fill { margin-top: 5px; }
@@ -3472,11 +3474,7 @@ html[data-scn='wide'] #card { right: 936px; }
 .alerts-t tr.lv-critical .ty { color: var(--lv-critical); }
 .alerts-t td.n { font-size: 12px; }
 .alerts-t td.pc { color: var(--lv); font-weight: 700; }
-.alerts-t .yn { font-weight: 700; font-size: 12px; }
-.alerts-t .yn-yes { color: var(--lv-critical); }
-.alerts-t .yn-no { color: var(--lv-normal); }
-.alerts-t .yn-waiting,
-.alerts-t .yn-none { color: var(--ink2); font-weight: 500; }
+.alerts-t td.pc small { font-weight: 500; white-space: nowrap; }
 .trains-t th,
 .trains-t td { padding: 8px; vertical-align: top; }
 .trains-t td small { display: block; margin-top: 2px; font-size: 11px; color: var(--ink2); }

@@ -20,6 +20,7 @@ export function computeRegionRows(zones, points, cameras, jbs, ofcByZone) {
     const B = zCams.filter((c) => c.type === 'B').length;
     const D = zCams.filter((c) => c.type === 'D').length;
     const P = zCams.filter((c) => c.type === 'P').length;
+    const F = zCams.filter((c) => c.type === 'F').length;
     const zPts = points.filter((p) => p.zone === zone.id);
     const zJbs = jbs.filter((j) => j.zone === zone.id);
 
@@ -28,6 +29,7 @@ export function computeRegionRows(zones, points, cameras, jbs, ofcByZone) {
       B,
       D,
       P,
+      F,
       n: zCams.length,
       poles: zPts.filter((p) => p.pole).length,
       jb: zJbs.length,

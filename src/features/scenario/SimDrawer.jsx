@@ -15,8 +15,8 @@ const TABS = [
 
 const ZONE_OF_AREA = Object.fromEntries(FOCUS_AREAS.map((a) => [a.id, a.zone]));
 const SIDES = ['Station Road side', 'PF-4 side'];
-/** "Over capacity?" cell: a stampede forecast reads "Train due" until its train is in. */
-const YES_NO = { yes: 'Yes', no: 'No', waiting: 'Train due' };
+/** Occupancy in plain words, under the percentage. */
+const STATE = { normal: 'Normal', busy: 'Busy', crowded: 'Near full', critical: 'Over capacity' };
 
 /** Thin bar showing how full something is. */
 const Fill = ({ pct }) => (
@@ -131,12 +131,7 @@ export function SimDrawer() {
                   <th>Alert</th>
                   <th className="n">People</th>
                   <th className="n">Capacity</th>
-                  <th className="n">Full</th>
-                  <th>
-                    Over
-                    <br />
-                    capacity?
-                  </th>
+                  <th className="n">Occupancy</th>
                 </tr>
               </thead>
               <tbody>
@@ -163,9 +158,8 @@ export function SimDrawer() {
                       <td className="n muted">{a.pct != null ? fmt(a.cap) : '—'}</td>
                       <td className="n pc">
                         {a.pct == null ? '—' : `${a.pct}%`}
-                        {a.projected ? <small>→ {a.projected}%</small> : null}
+                        {a.pct == null ? null : <small>{a.projected ? `${a.projected}% after train` : STATE[levelOf(a.pct)]}</small>}
                       </td>
-                      <td className={`yn yn-${a.crossed ?? 'none'}`}>{YES_NO[a.crossed] ?? '—'}</td>
                     </tr>
                   );
                 })}

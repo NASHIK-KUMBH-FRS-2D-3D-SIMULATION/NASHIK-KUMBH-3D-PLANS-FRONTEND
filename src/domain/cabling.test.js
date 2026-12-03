@@ -2,10 +2,10 @@ import { describe, expect, it } from 'vitest';
 import { PLAN } from './plan.js';
 
 describe('cabling domain', () => {
-  it('verifies Cat-6E runs <= 90 m (73 m max horizontal, 81 m with 8 m riser) and 12,410 m total', () => {
-    expect(PLAN.totals.maxCat6HorizontalM).toBe(73);
+  it('verifies Cat-6E runs <= 90 m (76 m max horizontal, 84 m with 8 m riser) and 13,880 m total', () => {
+    expect(PLAN.totals.maxCat6HorizontalM).toBe(76);
     expect(PLAN.totals.maxCat6RunM).toBeLessThanOrEqual(90);
-    expect(PLAN.totals.cat6RegionSumM).toBe(12410);
+    expect(PLAN.totals.cat6RegionSumM).toBe(13880);
   });
 
   it('verifies 19 OFC routes totalling 7,930 m (4,850 m survey + 3,080 m estimated) and 95 poles', () => {

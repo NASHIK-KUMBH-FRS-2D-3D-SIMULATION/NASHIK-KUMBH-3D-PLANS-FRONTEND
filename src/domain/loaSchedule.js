@@ -1,3 +1,5 @@
+import { frServers } from './bom.js';
+
 /**
  * LOA-based technical & contractual reference (Tender No. BSL-N-SNT-20-2026-27, LOA dated 02/11/2026).
  * Strictly separates combined 5-station tender quantities from Nashik Road station-wise allocations.
@@ -45,7 +47,7 @@ export function buildLoaComparison(plan) {
     { schA: '1', item: 'Full HD Bullet IP Cameras', combinedQty: 550, nkAllocatedQty: plan.totals.all.B, unit: 'Nos', basis: 'Survey Plan (01-12-2026)' },
     { schA: '2', item: 'Full HD Dome IP Cameras', combinedQty: 46, nkAllocatedQty: plan.totals.all.D, unit: 'Nos', basis: 'Survey Plan (01-12-2026)' },
     { schA: '3', item: 'Full HD PTZ IP Cameras', combinedQty: 177, nkAllocatedQty: plan.totals.all.P, unit: 'Nos', basis: 'Survey Plan (01-12-2026)' },
-    { schA: '31', item: '4K UHD IP Cameras', combinedQty: 88, nkAllocatedQty: 0, unit: 'Nos', basis: 'Pending station-wise allocation' },
+    { schA: '31', item: '4K UHD IP Cameras (face recognition)', combinedQty: 88, nkAllocatedQty: plan.totals.all.F, unit: 'Nos', basis: 'Proposed: entries, exits, FOB gates & decks, parcel office' },
     { schA: '13', item: '5-metre Octagonal GI Poles', combinedQty: 161, nkAllocatedQty: plan.totals.poles, unit: 'Nos', basis: 'Survey Plan (01-12-2026)' },
     { schA: '18', item: '19-inch 9U wall-mount racks (JB)', combinedQty: 793, nkAllocatedQty: nkJbs, unit: 'Nos', basis: 'Derived 1 JB / 4 cameras' },
     { schA: '19', item: '8-port L2 managed PoE switches (accepted make DIGISOL 1510PL)', combinedQty: 849, nkAllocatedQty: nkJbs, unit: 'Nos', basis: '1 per JB' },
@@ -55,11 +57,11 @@ export function buildLoaComparison(plan) {
     { schA: '29', item: 'PLB HDPE 40/33 duct', combinedQty: 74400, nkAllocatedQty: nkOfc, unit: 'm', basis: 'Matched to NK OFC routes' },
     { schA: '17', item: '19-inch 42U racks', combinedQty: 10, nkAllocatedQty: null, unit: 'Nos', basis: 'Control room allocation pending verification' },
     { schA: '4', item: 'Type-2 VMS Servers / NVR equipment', combinedQty: 26, nkAllocatedQty: null, unit: 'Nos', basis: 'Station-wise NVR allocation pending' },
-    { schA: '5', item: 'Video Management & Recording Licences', combinedQty: 773, nkAllocatedQty: plan.totals.all.n, unit: 'Nos', basis: '1 per planned NK camera (verify)' },
+    { schA: '5', item: 'Video Management & Recording Licences', combinedQty: 773, nkAllocatedQty: plan.totals.all.hd, unit: 'Nos', basis: '1 per planned NK Full HD camera (verify)' },
     { schA: '6', item: 'AI Video Analytics Servers', combinedQty: 25, nkAllocatedQty: null, unit: 'Nos', basis: 'Station-wise allocation pending' },
     { schA: '8', item: 'AI Video Analytics Licences', combinedQty: 773, nkAllocatedQty: null, unit: 'Nos', basis: 'Station-wise allocation pending' },
-    { schA: '32', item: 'Face Recognition Licences', combinedQty: 88, nkAllocatedQty: 0, unit: 'Nos', basis: 'Pending 4K UHD allocation' },
-    { schA: '33', item: 'Face Recognition Server Hardware', combinedQty: 23, nkAllocatedQty: null, unit: 'Nos', basis: 'Station-wise allocation pending' },
+    { schA: '32', item: 'Face Recognition Licences', combinedQty: 88, nkAllocatedQty: plan.totals.all.F, unit: 'Nos', basis: '1 per planned 4K camera' },
+    { schA: '33', item: 'Face Recognition Server Hardware', combinedQty: 23, nkAllocatedQty: frServers(plan.totals.all.F), unit: 'Nos', basis: 'Min. 8 cameras per server (LOA)' },
     { schA: '34', item: '4K-related external storage (min. 240 TB each)', combinedQty: 26, nkAllocatedQty: null, unit: 'Units', basis: 'Station-wise allocation pending' },
     { schA: '7', item: 'AI analytics server installation & commissioning', combinedQty: 25, nkAllocatedQty: null, unit: 'Nos', basis: 'Station-wise allocation pending' },
     { schA: '9', item: '65-inch UHD smart display (Sony)', combinedQty: 73, nkAllocatedQty: null, unit: 'Nos', basis: 'Station-wise allocation pending' },

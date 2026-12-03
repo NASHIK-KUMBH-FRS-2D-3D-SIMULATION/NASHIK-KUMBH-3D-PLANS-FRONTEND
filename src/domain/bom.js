@@ -6,6 +6,9 @@ export const SURVEY_NOTE = Object.freeze({
   text: "All camera counts, poles, junction boxes and cable lengths in this plan come from the preliminary site survey. During execution they may vary depending on actual site conditions (final pole positions, obstructions, cable routes and the railway's approvals). Final quantities will be confirmed by a joint measurement at site.",
 });
 
+/** Face Recognition servers needed: LOA Sch-A 33 serves a minimum of 8 cameras per server. */
+export const frServers = (cams) => Math.ceil(cams / 8);
+
 /** Contents inside every junction box (JB). */
 export const JB_PARTS = Object.freeze([
   Object.freeze({
@@ -31,7 +34,7 @@ export const JB_PARTS = Object.freeze([
 ]);
 
 /**
- * Build the 14 Bill of Materials line items matching LOA Sch-A item numbers.
+ * Build the Bill of Materials line items matching LOA Sch-A item numbers.
  * Uses the sum of region-wise Cat-6E rows so BOM totals equal region-wise totals.
  * @param {ReturnType<import('./plan.js').buildPlan>} plan
  */
@@ -39,24 +42,27 @@ export function buildBomItems(plan) {
   const cat6M = plan.regionRows.reduce((sum, r) => sum + r.cat6, 0);
   const ofcM = plan.totals.ofc.total;
   const jbCount = plan.jbs.length;
-  const { B, D, P } = plan.totals.all;
+  const { B, D, P, F } = plan.totals.all;
   const { poles } = plan.totals;
 
   return [
     { sl: 1, item: 'Full HD bullet type IP colour camera with housing & 128 GB SD card', schA: '1', unit: 'Nos', qty: B },
     { sl: 2, item: 'Full HD dome type IP colour camera with housing & 128 GB SD card', schA: '2', unit: 'Nos', qty: D },
     { sl: 3, item: 'Full HD PTZ type IP colour camera with housing & 128 GB SD card', schA: '3', unit: 'Nos', qty: P },
-    { sl: 4, item: 'Decorative octagonal GI pole 5 m, double bracket & foundation', schA: '13', unit: 'Nos', qty: poles },
-    { sl: 5, item: 'Field junction box (JB): 19" 9U wall-mount rack (one JB for every 4 cameras)', schA: '18', unit: 'Nos', qty: jbCount },
-    { sl: 6, item: '8-port 10/100/1000 L2 smart managed PoE switch with 2 SFP uplinks (one in every JB)', schA: '19', unit: 'Nos', qty: jbCount },
-    { sl: 7, item: '12-port rack-mount LIU (one in every JB)', schA: '21', unit: 'Nos', qty: jbCount },
-    { sl: 8, item: 'Installation & commissioning of 12-port LIU', schA: '23', unit: 'Nos', qty: jbCount },
-    { sl: 9, item: 'Single-mode SC/ST optic fibre pigtails (12 per LIU)', schA: '22', unit: 'Nos', qty: jbCount * 12 },
-    { sl: 10, item: 'Fusion splicing / termination per fibre (12 per JB)', schA: '24', unit: 'Nos', qty: jbCount * 12 },
-    { sl: 11, item: 'STP Cat-6E networking cable (JB → camera)', schA: '25', unit: 'm', qty: cat6M },
-    { sl: 12, item: 'Laying data cable in 25 mm PVC conduit on walls, FOBs, platforms', schA: '26', unit: 'm', qty: cat6M },
-    { sl: 13, item: 'Aerial armoured OFC, 6-fibre single-mode', schA: '27', unit: 'm', qty: ofcM },
-    { sl: 14, item: 'PLB HDPE pipe 40/33 (duct) for OFC', schA: '29', unit: 'm', qty: ofcM },
+    { sl: 4, item: '4K UHD IP colour camera for face recognition at entries, exits, FOBs & passages', schA: '31', unit: 'Nos', qty: F },
+    { sl: 5, item: 'Face Recognition software licence (one per 4K camera, viewing at station, RPF post & server room)', schA: '32', unit: 'Nos', qty: F },
+    { sl: 6, item: 'Face Recognition server hardware (min. 8 cameras per server)', schA: '33', unit: 'Nos', qty: frServers(F) },
+    { sl: 7, item: 'Decorative octagonal GI pole 5 m, double bracket & foundation', schA: '13', unit: 'Nos', qty: poles },
+    { sl: 8, item: 'Field junction box (JB): 19" 9U wall-mount rack (one JB for every 4 cameras)', schA: '18', unit: 'Nos', qty: jbCount },
+    { sl: 9, item: '8-port 10/100/1000 L2 smart managed PoE switch with 2 SFP uplinks (one in every JB)', schA: '19', unit: 'Nos', qty: jbCount },
+    { sl: 10, item: '12-port rack-mount LIU (one in every JB)', schA: '21', unit: 'Nos', qty: jbCount },
+    { sl: 11, item: 'Installation & commissioning of 12-port LIU', schA: '23', unit: 'Nos', qty: jbCount },
+    { sl: 12, item: 'Single-mode SC/ST optic fibre pigtails (12 per LIU)', schA: '22', unit: 'Nos', qty: jbCount * 12 },
+    { sl: 13, item: 'Fusion splicing / termination per fibre (12 per JB)', schA: '24', unit: 'Nos', qty: jbCount * 12 },
+    { sl: 14, item: 'STP Cat-6E networking cable (JB → camera)', schA: '25', unit: 'm', qty: cat6M },
+    { sl: 15, item: 'Laying data cable in 25 mm PVC conduit on walls, FOBs, platforms', schA: '26', unit: 'm', qty: cat6M },
+    { sl: 16, item: 'Aerial armoured OFC, 6-fibre single-mode', schA: '27', unit: 'm', qty: ofcM },
+    { sl: 17, item: 'PLB HDPE pipe 40/33 (duct) for OFC', schA: '29', unit: 'm', qty: ofcM },
   ];
 }
 
@@ -65,11 +71,12 @@ export function buildBomItems(plan) {
  * @param {ReturnType<import('./plan.js').buildPlan>['regionRows']} regionRows
  */
 export function sumRegionRows(regionRows) {
-  const totals = { B: 0, D: 0, P: 0, n: 0, poles: 0, jb: 0, ofc: 0, cat6: 0 };
+  const totals = { B: 0, D: 0, P: 0, F: 0, n: 0, poles: 0, jb: 0, ofc: 0, cat6: 0 };
   for (const r of regionRows) {
     totals.B += r.B;
     totals.D += r.D;
     totals.P += r.P;
+    totals.F += r.F;
     totals.n += r.n;
     totals.poles += r.poles;
     totals.jb += r.jb;
@@ -79,10 +86,11 @@ export function sumRegionRows(regionRows) {
   return totals;
 }
 
-const CAM_TYPE_LABEL = { B: 'Bullet', D: 'Dome', P: 'PTZ' };
+const CAM_TYPE_LABEL = { B: 'Bullet', D: 'Dome', P: 'PTZ', F: '4K face recognition' };
+const SOURCE_LABEL = { S: 'Survey', A: 'Added', F: 'Face recognition (LOA Sch-A 31)' };
 
 /**
- * Build CSV rows (one row per camera, 348 camera rows + 1 header row).
+ * Build CSV rows (one row per camera + 1 header row).
  * @param {ReturnType<import('./plan.js').buildPlan>} plan
  * @returns {string[][]}
  */
@@ -109,14 +117,14 @@ export function buildCameraScheduleRows(plan) {
     rows.push([
       cam.id,
       CAM_TYPE_LABEL[cam.type],
-      cam.type === 'B' ? dirName(cam.dir) : '',
+      cam.type === 'B' || cam.type === 'F' ? dirName(cam.dir) : '',
       pt.id,
       pt.label,
       zone.name,
       String(Math.round(pt.x)),
       pt.mount,
       pt.line,
-      pt.src === 'S' ? 'Survey' : 'Added',
+      SOURCE_LABEL[pt.src] ?? 'Added',
       pt.jbId,
       pt.routeId,
     ]);

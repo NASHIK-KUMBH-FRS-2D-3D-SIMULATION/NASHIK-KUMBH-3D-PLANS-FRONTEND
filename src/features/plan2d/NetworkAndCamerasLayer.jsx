@@ -118,6 +118,8 @@ export const JointsLayer = memo(function JointsLayer({ highlight, scalePxPerUnit
   );
 });
 
+const FOV_FILL = { B: 'var(--bullet)', D: 'var(--dome)', P: 'var(--ptz)', F: 'var(--frs)' };
+
 export function FovLayer({ cur, selectedPointId, dirOverrides, visible }) {
   const boxes = useMemo(() => getObstructionBoxes(), []);
 
@@ -127,7 +129,7 @@ export function FovLayer({ cur, selectedPointId, dirOverrides, visible }) {
       for (const cam of pt.cameras) {
         const res = computeCameraCoveragePolygon(pt, cam, boxes, {
           dirOverride: dirOverrides[cam.id],
-          steps: cam.type === 'B' ? 12 : 24,
+          steps: cam.type === 'B' || cam.type === 'F' ? 12 : 24,
         });
         out.push({
           key: cam.id,
@@ -148,18 +150,13 @@ export function FovLayer({ cur, selectedPointId, dirOverrides, visible }) {
       {polygons.map((poly) => {
         const isSel = poly.pointId === selectedPointId;
         const fc = fadeClass(poly.zone, cur);
-        const fill =
-          poly.type === 'B'
-            ? 'var(--bullet)'
-            : poly.type === 'D'
-              ? 'var(--dome)'
-              : 'var(--ptz)';
+        const fill = FOV_FILL[poly.type];
         return (
           <polygon
             key={poly.key}
             points={poly.pts}
             fill={fill}
-            fillOpacity={isSel ? 0.22 : poly.type === 'P' ? 0.04 : poly.type === 'D' ? 0.08 : 0.07}
+            fillOpacity={isSel ? 0.22 : poly.type === 'P' ? 0.04 : poly.type === 'F' ? 0.14 : poly.type === 'D' ? 0.08 : 0.07}
             stroke={poly.type === 'P' || isSel ? fill : undefined}
             strokeOpacity={isSel ? 0.85 : 0.35}
             strokeDasharray={poly.type === 'P' && !isSel ? '3 3' : undefined}
@@ -307,7 +304,7 @@ export function NetworkAndCamerasLayer({
             <g
               key={p.id}
               data-pt={p.id}
-              className={`cam ${p.src !== 'S' ? 'addn' : ''} ${isSel ? 'sel' : ''} ${fadeClass(p.zone, cur)}`}
+              className={`cam ${p.src === 'A' ? 'addn' : ''} ${isSel ? 'sel' : ''} ${fadeClass(p.zone, cur)}`}
               transform={`translate(${p.x},${p.y})`}
               onPointerEnter={(e) => onHoverPoint(p, e)}
               onPointerLeave={() => onHoverPoint(null, null)}
@@ -318,7 +315,7 @@ export function NetworkAndCamerasLayer({
             >
               <g className="ico" transform={`scale(${k})`}>
                 <circle className="hit" r={6} fill="transparent" />
-                {p.src !== 'S' ? (
+                {p.src === 'A' ? (
                   <circle r={5.2} fill="none" stroke="var(--add)" strokeWidth={1.1} strokeDasharray="1.6 1.2" />
                 ) : null}
                 {p.pole ? <rect x={-1.3} y={-1.3} width={2.6} height={2.6} fill="var(--pole)" /> : null}
@@ -346,6 +343,13 @@ export function NetworkAndCamerasLayer({
                     </g>
                   );
                 })}
+                {p.frs.map((d, fi) => (
+                  <g key={`f-${fi}`} transform={`rotate(${d})`}>
+                    <rect x={0.6} y={-1.9} width={4.4} height={3.8} rx={0.7} fill="var(--frs)" stroke="#fff" strokeWidth={0.45} />
+                    <circle cx={5} cy={0} r={1.15} fill="#fff" />
+                    <circle cx={5} cy={0} r={0.5} fill="var(--frs)" />
+                  </g>
+                ))}
                 {!p.pole && !p.domes && !p.ptz ? <circle r={1} fill="var(--ink)" /> : null}
               </g>
             </g>

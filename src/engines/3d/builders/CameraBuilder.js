@@ -6,7 +6,7 @@ import { FRONTAGE_CANOPY, shelterSegments } from '../../../data/structures.js';
 import { addBox, baseAt, DT, isDeckAt, shelterProfile, toXZ, ZS } from './helpers3d.js';
 
 /**
- * Builds realistic 3D camera hardware (Bullet, Dome, PTZ), instanced octagonal GI poles,
+ * Builds realistic 3D camera hardware (Bullet, Dome, PTZ, 4K face recognition), instanced octagonal GI poles,
  * obstruction-clipped 3D FOV polygons matching 2D, raycast picking targets, and LOD controls.
  */
 export function buildCameras({ groups, materials }) {
@@ -24,6 +24,7 @@ export function buildCameras({ groups, materials }) {
   const accB = materials.standard(0xdc2626, { roughness: 0.4 });
   const accD = materials.standard(0x2563eb, { roughness: 0.4 });
   const accP = materials.standard(0x7c3aed, { roughness: 0.4 });
+  const accF = materials.standard(0xdb2777, { roughness: 0.4 });
 
   // Coverage overlay: drawn over every surface (holding areas, yards, track ballast, decks) so it is
   // never hidden under them, with a darker outline per camera
@@ -47,10 +48,12 @@ export function buildCameras({ groups, materials }) {
   const fovB = fovMat(0xef4444, 0.12, 1);
   const fovD = fovMat(0x3b82f6, 0.12, 2);
   const fovP = fovMat(0x8b5cf6, 0.08, 4);
+  const fovF = fovMat(0xec4899, 0.2, 32);
   const edge = {
     B: new THREE.LineBasicMaterial({ color: 0xdc2626, transparent: true, opacity: 0.3, depthTest: false }),
     D: new THREE.LineBasicMaterial({ color: 0x2563eb, transparent: true, opacity: 0.3, depthTest: false }),
     P: new THREE.LineBasicMaterial({ color: 0x7c3aed, transparent: true, opacity: 0.22, depthTest: false }),
+    F: new THREE.LineBasicMaterial({ color: 0xdb2777, transparent: true, opacity: 0.4, depthTest: false }),
   };
   Object.values(edge).forEach((m) => materials.trackMaterial(m));
   /** Coverage mesh for one camera: filled polygon plus outline, on top of everything. */
@@ -88,6 +91,11 @@ export function buildCameras({ groups, materials }) {
     pBub: new THREE.SphereGeometry(0.14, 20, 12, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2),
     plate: new THREE.BoxGeometry(0.5, 0.08, 0.5),
     cap: new THREE.CylinderGeometry(0.11, 0.11, 0.06, 8),
+    fBox: new THREE.BoxGeometry(0.34, 0.13, 0.16),
+    fFace: new THREE.BoxGeometry(0.012, 0.11, 0.14),
+    fLens: new THREE.CylinderGeometry(0.045, 0.045, 0.02, 16).rotateZ(Math.PI / 2),
+    fStrip: new THREE.BoxGeometry(0.3, 0.014, 0.165),
+    fHood: new THREE.BoxGeometry(0.4, 0.016, 0.2),
   };
 
   const SC = 2.2;
@@ -124,6 +132,33 @@ export function buildCameras({ groups, materials }) {
       [CG.hood, hoodMat, 0.22, 0.09],
       [CG.lens, lensMat, 0.375, 0],
       [CG.ring, accB, 0.06, 0],
+    ]) {
+      const o = new THREE.Mesh(g, m);
+      o.position.set(x, y, 0);
+      o.castShadow = true;
+      t.add(o);
+    }
+    return r;
+  };
+
+  /** 4K face-recognition camera: box housing with a wide glass front, tilted down at faces. */
+  const buildFaceModel = (parent, yaw) => {
+    const r = new THREE.Group();
+    r.rotation.y = yaw;
+    parent.add(r);
+    const a = new THREE.Mesh(CG.arm, brMat);
+    a.position.x = 0.12;
+    r.add(a);
+    const t = new THREE.Group();
+    t.position.x = 0.24;
+    t.rotation.z = -0.32;
+    r.add(t);
+    for (const [g, m, x, y] of [
+      [CG.fBox, housMat, 0.17, 0],
+      [CG.fHood, hoodMat, 0.2, 0.075],
+      [CG.fStrip, accF, 0.15, -0.058],
+      [CG.fFace, smokeMat, 0.345, 0],
+      [CG.fLens, lensMat, 0.352, 0],
     ]) {
       const o = new THREE.Mesh(g, m);
       o.position.set(x, y, 0);
@@ -181,7 +216,7 @@ export function buildCameras({ groups, materials }) {
   const buildFovGeo = (point, cam, dirOverride) => {
     const res = computeCameraCoveragePolygon(point, cam, boxes, {
       dirOverride,
-      steps: cam.type === 'B' ? 12 : 24,
+      steps: cam.type === 'B' || cam.type === 'F' ? 12 : 24,
     });
     const shape = new THREE.Shape();
     res.polygon.forEach(([px, py], idx) => {
@@ -223,8 +258,12 @@ export function buildCameras({ groups, materials }) {
     // Indoor / canopy ceiling cameras: dome fixed to the ceiling (as installed), not floating below it
     const bld = indoor ? BLDS.find((b) => p.x >= b.x0 && p.x <= b.x1 && p.y >= b.y0 && p.y <= b.y1) : null;
     const ceilingIn = indoor ? (roofAt(p.x, p.y) ?? bld?.h ?? null) : null;
-    // Under a shelter or canopy the camera hangs from the roof on a drop rod (never through it)
-    const h = ceilingIn != null && ceilingIn <= 6.5
+    // Under a shelter or canopy the camera hangs from the roof on a drop rod (never through it);
+    // face-recognition cameras sit low (≈3 m) so they see faces, not the tops of heads
+    const face = p.src === 'F';
+    const h = face
+      ? (deck ? DT : base) + 2.9
+      : ceilingIn != null && ceilingIn <= 6.5
       ? ceilingIn - 0.3
       : roof != null
       ? roof - 0.45
@@ -302,6 +341,14 @@ export function buildCameras({ groups, materials }) {
     const bulletCams = p.cameras.filter((c) => c.type === 'B');
     const domeCams = p.cameras.filter((c) => c.type === 'D');
     const ptzCams = p.cameras.filter((c) => c.type === 'P');
+    const faceCams = p.cameras.filter((c) => c.type === 'F');
+
+    for (const cam of faceCams) {
+      buildFaceModel(g, (-(cam.dir ?? 0) * Math.PI) / 180);
+      const fovMesh = fovMeshFor(buildFovGeo(p, cam), fovF, 'F', p.id);
+      fovMesh.position.y = (deck ? DT : base) + 0.07;
+      groups.fov.add(fovMesh);
+    }
 
     for (const cam of bulletCams) {
       const yaw = (-(cam.dir ?? 0) * Math.PI) / 180;
@@ -342,7 +389,7 @@ export function buildCameras({ groups, materials }) {
 
     for (let i = fovStart; i < groups.fov.children.length; i++) groups.fov.children[i].userData.z = p.zone;
 
-    if (p.src !== 'S') {
+    if (p.src === 'A') {
       const r = new THREE.Mesh(addRingGeo, addRingMat);
       r.position.set(X, base + 0.1, Z);
       groups.cam.add(r);
@@ -400,11 +447,13 @@ export function buildCameras({ groups, materials }) {
     B: materials.basic(0xef4444, { transparent: true, opacity: 0.28, depthWrite: false, depthTest: false, side: THREE.DoubleSide }),
     D: materials.basic(0x3b82f6, { transparent: true, opacity: 0.28, depthWrite: false, depthTest: false, side: THREE.DoubleSide }),
     P: materials.basic(0x8b5cf6, { transparent: true, opacity: 0.2, depthWrite: false, depthTest: false, side: THREE.DoubleSide }),
+    F: materials.basic(0xec4899, { transparent: true, opacity: 0.34, depthWrite: false, depthTest: false, side: THREE.DoubleSide }),
   };
   const selLine = {
     B: materials.trackMaterial(new THREE.LineBasicMaterial({ color: 0xb91c1c, depthTest: false })),
     D: materials.trackMaterial(new THREE.LineBasicMaterial({ color: 0x1d4ed8, depthTest: false })),
     P: materials.trackMaterial(new THREE.LineBasicMaterial({ color: 0x6d28d9, depthTest: false })),
+    F: materials.trackMaterial(new THREE.LineBasicMaterial({ color: 0xbe185d, depthTest: false })),
   };
   /** Show the coverage of one camera set (point), or clear it with null. */
   let selectedId = null;
@@ -523,6 +572,7 @@ export function buildCameras({ groups, materials }) {
     // Outlines only inside a focused region; the whole-station view is fills only (no line web)
     edge.B.opacity = edge.D.opacity = zone ? 0.45 : 0;
     edge.P.opacity = zone ? 0.35 : 0;
+    edge.F.opacity = zone ? 0.55 : 0;
     for (const o of groups.fov.children) for (const c of o.children) c.visible = !!zone;
   };
 

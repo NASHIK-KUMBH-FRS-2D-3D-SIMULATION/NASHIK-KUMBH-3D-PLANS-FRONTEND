@@ -10,20 +10,21 @@
 
 /** @typedef {{id: string, zone: ZoneId, text: string, survey: Counts, plan: Counts, reason: string, src: string}} SurveyLine */
 
-/** @typedef {{id: string, type: 'B'|'D'|'P', dir: number|null, pointId: string}} Camera */
+/** @typedef {{id: string, type: 'B'|'D'|'P'|'F', dir: number|null, pointId: string}} Camera */
 
 /**
  * @typedef {Object} CameraPoint
  * @property {string} id        P001 …
  * @property {ZoneId} zone
  * @property {string} line      survey line id (S01 … S57)
- * @property {string} src       'S' (survey) | 'A' (added)
+ * @property {string} src       'S' (survey) | 'A' (added) | 'F' (4K face recognition, LOA Sch-A 31)
  * @property {number} x
  * @property {number} y
  * @property {string} label
  * @property {number[]} bullets directions in degrees: 0 = towards Devlali, 180 = towards Manmad, 90 = station side, 270 = PF-4 side
  * @property {number} domes
  * @property {number} ptz
+ * @property {number[]} frs     4K face-recognition cameras: the direction each one looks (towards the faces)
  * @property {boolean} pole
  * @property {string} mount
  * @property {string} note
@@ -42,7 +43,7 @@
 
 /**
  * @typedef {Object} PlanTotals
- * @property {{B: number, D: number, P: number, n: number}} all
+ * @property {{B: number, D: number, P: number, F: number, hd: number, n: number}} all
  * @property {{S: {B: number, D: number, P: number, n: number}, A: {B: number, D: number, P: number, n: number}}} bySource
  * @property {{B: number, D: number, P: number, n: number}} surveyTotals
  * @property {number} poles

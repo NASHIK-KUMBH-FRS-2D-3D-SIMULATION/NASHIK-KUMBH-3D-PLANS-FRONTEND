@@ -10,16 +10,20 @@ function countTypes(cameras) {
   let B = 0;
   let D = 0;
   let P = 0;
+  let F = 0;
   for (const c of cameras) {
     if (c.type === 'B') B++;
     else if (c.type === 'D') D++;
     else if (c.type === 'P') P++;
+    else if (c.type === 'F') F++;
   }
-  return { B, D, P, n: B + D + P };
+  // hd: the Full HD survey cameras (Sch-A 1–3); F: 4K UHD face-recognition cameras (Sch-A 31)
+  return { B, D, P, F, hd: B + D + P, n: B + D + P + F };
 }
 
 /**
- * Verify every survey line's drawn counts against its plan counts and check the 347–350 budget.
+ * Verify every survey line's drawn counts against its plan counts and check the 347–350 budget
+ * (the budget is for the Full HD survey cameras; the 4K face-recognition cameras are LOA Sch-A 31).
  * @param {readonly import('../data/types.js').CameraPoint[]} points
  * @param {readonly import('../data/types.js').Camera[]} cameras
  * @param {readonly import('../data/types.js').SurveyLine[]} surveyLines
@@ -33,6 +37,7 @@ export function computeBudgetAndSurvey(points, cameras, surveyLines, budget) {
   const bySource = {
     S: countTypes(cameras.filter((c) => pointSrc.get(c.pointId) === 'S')),
     A: countTypes(cameras.filter((c) => pointSrc.get(c.pointId) === 'A')),
+    F: countTypes(cameras.filter((c) => pointSrc.get(c.pointId) === 'F')),
   };
 
   const surveyTotals = { B: 0, D: 0, P: 0, n: 0 };
@@ -58,7 +63,7 @@ export function computeBudgetAndSurvey(points, cameras, surveyLines, budget) {
   surveyTotals.n = surveyTotals.B + surveyTotals.D + surveyTotals.P;
 
   const surveyCheckOk = lineChecks.every((c) => c.ok);
-  const inBudget = all.n >= budget[0] && all.n <= budget[1];
+  const inBudget = all.hd >= budget[0] && all.hd <= budget[1];
 
   return {
     all,

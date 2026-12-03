@@ -13,9 +13,11 @@ describe('loaSchedule domain', () => {
     expect(bulletRow.nkAllocatedQty).toBe(277);
     expect(bulletRow.unallocatedCombinedQty).toBe(273);
 
-    const uhdRow = scheduleA.find((r) => r.item === '4K UHD IP Cameras');
+    const uhdRow = scheduleA.find((r) => r.schA === '31');
     expect(uhdRow.combinedQty).toBe(88);
-    expect(uhdRow.nkAllocatedQty).toBe(0);
+    expect(uhdRow.nkAllocatedQty).toBe(45);
+    expect(scheduleA.find((r) => r.schA === '32').nkAllocatedQty).toBe(45);
+    expect(scheduleA.find((r) => r.schA === '33').nkAllocatedQty).toBe(6);
 
     expect(scheduleBMelaTower.length).toBeGreaterThanOrEqual(4);
   });

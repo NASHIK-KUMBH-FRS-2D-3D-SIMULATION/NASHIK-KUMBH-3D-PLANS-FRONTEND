@@ -51,7 +51,7 @@ export function DetailsModal() {
 
   const actions = (
     <>
-      <Button icon="download" title="Export 348-row camera schedule CSV" onClick={exportCsv}>
+      <Button icon="download" title={`Export ${PLAN.cameras.length}-row camera schedule CSV`} onClick={exportCsv}>
         Export CSV
       </Button>
       <Button icon="print" title="Print / save PDF of all Details tabs" onClick={handlePrint}>

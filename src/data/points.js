@@ -4,9 +4,10 @@ import { HAX } from './site.js';
 import { ZM } from './zones.js';
 
 /**
- * 224 camera points in the exact order of P(...) calls in Nashik_Road_CCTV_Plan_Survey_01-12-2026.html.
+ * 224 surveyed camera points in the exact order of P(...) calls in Nashik_Road_CCTV_Plan_Survey_01-12-2026.html,
+ * then 27 proposed 4K face-recognition points (appended last).
  * Camera IDs depend on this exact order.
- * @returns {Array<{zone: import('./types.js').ZoneId, line: string, x: number, y: number, label: string, bullets: number[], domes: number, ptz: number, pole: boolean, mount: string, note: string}>}
+ * @returns {Array<{zone: import('./types.js').ZoneId, line: string, x: number, y: number, label: string, bullets: number[], domes: number, ptz: number, frs: number[], pole: boolean, mount: string, note: string}>}
  */
 export function buildPoints() {
   const pts = [];
@@ -17,7 +18,7 @@ export function buildPoints() {
    * @param {number} x
    * @param {number} y
    * @param {string} label
-   * @param {{b?: number[], d?: number, p?: number}} c
+   * @param {{b?: number[], d?: number, p?: number, f?: number[]}} c
    * @param {{pole?: number|boolean, mount?: string, note?: string}} [o]
    */
   const P = (z, sv, x, y, label, c, o = {}) => {
@@ -31,6 +32,7 @@ export function buildPoints() {
       bullets: c.b ? [...c.b] : [],
       domes: c.d || 0,
       ptz: c.p || 0,
+      frs: c.f ? [...c.f] : [],
       pole,
       mount: o.mount || (pole ? 'GI pole, 5 m' : 'Column / wall bracket'),
       note: o.note || '',
@@ -350,6 +352,57 @@ export function buildPoints() {
       { pole: 1 }
     )
   );
+
+  /*
+   * --- 4K UHD face-recognition cameras (LOA Sch-A 31, licence Sch-A 32, server Sch-A 33) ---
+   * PROPOSED DESIGN: the LOA gives 88 for all five stations with no station-wise split. Nashik Road
+   * gets one at every place people pass in single file or a narrow stream, facing the people walking
+   * towards it: each entry and exit (one per ≈6 m of clear width, each way it is used), both ends
+   * of every FOB plus mid-deck, the holding-area gates and the parcel office passages. Points are
+   * appended last so the Full HD camera IDs above do not change. Line 'F…' marks these points.
+   * Directions: 0 towards Devlali, 180 towards Manmad, 90 towards the station / Station Road side,
+   * 270 towards the PF-4 side (each camera looks at the faces coming towards it).
+   */
+  const FR = (z, n, x, y, label, f, mount, note) => P(z, 'F' + String(n).padStart(2, '0'), x, y, label, { f }, { mount, note });
+  const BOTH = 'Faces both ways: one camera looks at people coming in, the other at people going out.';
+
+  // Station Road entries and exits
+  FR('ENT1', 1, -26, 334, 'First entry doorway, Manmad half (face capture)', [90, 270], 'Entry portal frame over the doorway', '12 m wide doorway: two pairs. ' + BOTH);
+  FR('ENT1', 1, 0, 334, 'First entry doorway, Devlali half (face capture)', [90, 270], 'Entry portal frame over the doorway', '12 m wide doorway: two pairs. ' + BOTH);
+  FR('ENT2', 2, -71, 334, 'Second entry doorway (face capture)', [90, 270], 'Entry portal frame over the doorway', BOTH);
+  FR('EXPK', 3, 127, 350, 'PF-1 exit gate (face capture)', [270], 'Exit gate frame', 'Exit only: looks back along the exit passage at people leaving.');
+  FR('HA1', 4, 276, 448, 'Holding area 1 entry gate, lane 1 (face capture)', [90], 'Entry gate frame', 'Entry only, 10 m wide: two cameras look out at people coming in from Station Road.');
+  FR('HA1', 4, 286, 448, 'Holding area 1 entry gate, lane 2 (face capture)', [90], 'Entry gate frame', 'Entry only, 10 m wide: two cameras look out at people coming in from Station Road.');
+  FR('HA2', 5, 376, 448, 'Holding area 2 entry gate, lane 1 (face capture)', [90], 'Entry gate frame', 'Entry only: two cameras look out at people coming in from Station Road.');
+  FR('HA2', 5, 386, 448, 'Holding area 2 entry gate, lane 2 (face capture)', [90], 'Entry gate frame', 'Entry only: two cameras look out at people coming in from Station Road.');
+  FR('HA1', 6, 325, 342, 'Holding area 1 exit to PF-1 (face capture)', [90], 'Exit gate frame', 'Looks back at people leaving the holding area for PF-1.');
+  FR('HA2', 6, 420, 342, 'Holding area 2 exit to PF-1 (face capture)', [90], 'Exit gate frame', 'Looks back at people leaving the holding area for PF-1.');
+  FR('PF1', 6, 211, 258, 'Exit walkway onto PF-1, Devlali end (face capture)', [90], 'Walkway canopy column', 'Last point before the holding-area crowd reaches PF-1.');
+
+  // Foot over bridges: the stairs / skywalk / slope at each end that lead outside, then mid-deck
+  FR('FOB1', 7, -237.5, 272, 'FOB-1 stairs to the station frontage (face capture)', [90, 270], 'FOB roof over the stair head', BOTH);
+  FR('FOB1', 7, -237.5, 82, 'FOB-1 ground exit, PF-4 north end (face capture)', [90, 270], 'FOB roof over the stair head', BOTH);
+  FR('FOB2', 8, -183.5, 18, 'FOB-2 skywalk to PF-4 outside (face capture)', [90, 270], 'Skywalk roof', BOTH);
+  FR('FOB3', 9, -150, 32, 'FOB-3 slope from the PF-4 back road (face capture)', [0, 180], 'Slope canopy', BOTH);
+  FR('FOB3', 9, -113.5, 272, 'FOB-3 landing at the booking / reservation hall (face capture)', [90, 270], 'FOB roof over the landing', BOTH);
+  FR('FOB4', 10, 75.5, 286, 'FOB-4 landing at the new station building (face capture)', [90, 270], 'FOB roof over the landing', BOTH);
+  FR('FOB5', 11, 187.5, 20, 'FOB-5 stairs, PF-4 side (face capture)', [90, 270], 'FOB roof over the stair head', BOTH);
+  FR('FOB5', 11, 187.5, 299, 'FOB-5 stairs, SSE office side (face capture)', [90, 270], 'FOB roof over the stair head', BOTH);
+  // Mid-deck, 2.5 m off the deck centre line so it never sits on a surveyed deck camera
+  [
+    ['FOB1', -237.5, 122],
+    ['FOB2', -183.5, 121],
+    ['FOB3', -113.5, 121],
+    ['FOB4', 75.5, 118],
+    ['FOB5', 187.5, 112],
+  ].forEach(([z, x, y]) =>
+    FR(z, 12, x, y, z.replace('FOB', 'FOB-') + ' mid-deck, over the main lines (face capture)', [90, 270], 'FOB roof truss', 'Everyone crossing between the platforms passes here. ' + BOTH)
+  );
+
+  // Parcel end: the parcel office passages
+  FR('PCL', 13, -311, 332, 'Parcel office door, outside-area side (face capture)', [90, 270], 'Parcel office door frame', 'Porters and senders between the parcel outside area and the office. ' + BOTH);
+  FR('PCL', 13, -304, 279, 'Parcel office passage onto PF-1 (face capture)', [90, 270], 'Parcel office canopy', 'Porters between the office and the parcel platform / PF-1. ' + BOTH);
+  FR('PCL', 13, -389, 438, 'Parcel outside area gate from Station Road (face capture)', [90], 'Gate pillar', 'Looks out at people coming into the parcel area from Station Road.');
 
   return pts;
 }

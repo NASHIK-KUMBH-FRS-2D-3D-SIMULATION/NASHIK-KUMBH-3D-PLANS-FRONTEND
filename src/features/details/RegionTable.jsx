@@ -20,6 +20,7 @@ export function RegionTable() {
             <th className="n">Bullet</th>
             <th className="n">Dome</th>
             <th className="n">PTZ</th>
+            <th className="n" title="4K UHD face-recognition cameras (LOA Sch-A 31)">4K face rec.</th>
             <th className="n">Cameras</th>
             <th className="n">Poles</th>
             <th className="n">JB / PoE switch</th>
@@ -39,6 +40,7 @@ export function RegionTable() {
               <td className="n">{r.B}</td>
               <td className="n">{r.D}</td>
               <td className="n">{r.P}</td>
+              <td className="n">{r.F || '–'}</td>
               <td className="n">
                 <b>{r.n}</b>
               </td>
@@ -53,6 +55,7 @@ export function RegionTable() {
             <td className="n">{totals.B}</td>
             <td className="n">{totals.D}</td>
             <td className="n">{totals.P}</td>
+            <td className="n">{totals.F}</td>
             <td className="n">{totals.n}</td>
             <td className="n">{totals.poles}</td>
             <td className="n">{totals.jb}</td>

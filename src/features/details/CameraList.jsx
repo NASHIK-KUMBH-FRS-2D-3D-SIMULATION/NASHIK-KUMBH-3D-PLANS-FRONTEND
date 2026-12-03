@@ -1,10 +1,10 @@
 import { Fragment } from 'react';
 import { PLAN } from '../../domain/plan.js';
 
-const TYPE_LABEL = { B: 'Bullet', D: 'Dome', P: 'PTZ' };
+const TYPE_LABEL = { B: 'Bullet', D: 'Dome', P: 'PTZ', F: '4K face recognition' };
 
 /**
- * Complete 348-camera schedule grouped by the 24 regions.
+ * Complete camera schedule (Full HD and 4K face recognition) grouped by the 24 regions.
  */
 export function CameraList() {
   return (

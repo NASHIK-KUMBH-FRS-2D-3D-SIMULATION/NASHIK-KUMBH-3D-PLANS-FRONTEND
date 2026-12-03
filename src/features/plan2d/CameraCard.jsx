@@ -3,7 +3,7 @@ import { PLAN } from '../../domain/plan.js';
 import { useAppStore } from '../../store/useAppStore.js';
 import { Icon } from '../../ui/icons.jsx';
 
-const TYPE = { B: 'Bullet', D: 'Dome', P: 'PTZ' };
+const TYPE = { B: 'Bullet', D: 'Dome', P: 'PTZ', F: '4K face recognition' };
 
 /**
  * Compact camera point card: the cameras at this point, their junction box and Cat-6E cable.
