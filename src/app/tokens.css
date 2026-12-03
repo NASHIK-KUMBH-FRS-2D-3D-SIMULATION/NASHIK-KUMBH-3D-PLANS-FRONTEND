@@ -1,0 +1,93 @@
+/* Theme tokens ported from Nashik_Road_CCTV_Plan_Survey_01-12-2026.html */
+
+/* Brand typeface — Plus Jakarta Sans (variable weight 200–800), bundled locally */
+@font-face {
+  font-family: 'Plus Jakarta Sans';
+  src: url('../assets/fonts/PlusJakartaSans-VariableFont_wght.ttf') format('truetype');
+  font-weight: 200 800;
+  font-style: normal;
+  font-display: swap;
+}
+
+:root {
+  --font-sans: 'Plus Jakarta Sans', 'Segoe UI', Roboto, Arial, sans-serif;
+  --paper: #f4f6f8;
+  --panel: #fff;
+  --line: #dbe1e8;
+  --ink: #0f172a;
+  --ink2: #475569;
+  --muted: #94a3b8;
+  --accent: #1d4ed8;
+  --accent-soft: #e6edff;
+  --ground: #eef1f4;
+  --plat: #d9dee5;
+  --plat-edge: #9aa4b1;
+  --bld: #e7e2d6;
+  --bld-edge: #a79f8c;
+  --rail: #5b6472;
+  --fob: #6d28d9;
+  --fob-fill: rgba(109, 40, 217, 0.13);
+  --conn: #7c3aed;
+  --ramp: #a78bfa;
+  --ofc: #ea580c;
+  --ofc-est: #f59e0b;
+  --cat6: #0d9488;
+  --jb: #d97706;
+  --walk: #16a34a;
+  --bullet: #dc2626;
+  --dome: #2563eb;
+  --ptz: #7c3aed;
+  --pole: #15803d;
+  --add: #d97706;
+  --hdr: #0b1324;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --paper: #0b1220;
+    --panel: #111a2b;
+    --line: #24324a;
+    --ink: #e5e9f0;
+    --ink2: #a3b0c2;
+    --muted: #64748b;
+    --accent: #60a5fa;
+    --accent-soft: #16243d;
+    --ground: #121c2e;
+    --plat: #2a3548;
+    --plat-edge: #55637a;
+    --bld: #2e2a22;
+    --bld-edge: #6b624f;
+    --rail: #8391a7;
+    --fob: #a78bfa;
+    --fob-fill: rgba(167, 139, 250, 0.16);
+    --conn: #a78bfa;
+    --ramp: #7c3aed;
+    --cat6: #2dd4bf;
+    --walk: #22c55e;
+    color-scheme: dark;
+  }
+}
+
+:root[data-theme="dark"] {
+  --paper: #0b1220;
+  --panel: #111a2b;
+  --line: #24324a;
+  --ink: #e5e9f0;
+  --ink2: #a3b0c2;
+  --muted: #64748b;
+  --accent: #60a5fa;
+  --accent-soft: #16243d;
+  --ground: #121c2e;
+  --plat: #2a3548;
+  --plat-edge: #55637a;
+  --bld: #2e2a22;
+  --bld-edge: #6b624f;
+  --rail: #8391a7;
+  --fob: #a78bfa;
+  --fob-fill: rgba(167, 139, 250, 0.16);
+  --conn: #a78bfa;
+  --ramp: #7c3aed;
+  --cat6: #2dd4bf;
+  --walk: #22c55e;
+  color-scheme: dark;
+}

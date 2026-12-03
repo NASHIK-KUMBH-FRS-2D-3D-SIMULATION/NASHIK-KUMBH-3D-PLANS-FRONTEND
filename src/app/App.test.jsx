@@ -1,0 +1,117 @@
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
+import { beforeEach, describe, expect, it } from 'vitest';
+import { useAppStore } from '../store/useAppStore.js';
+import { App } from './App.jsx';
+
+const openMenu = () => fireEvent.click(screen.getByRole('button', { name: /Open menu/i }));
+const menu = () => within(screen.getByRole('complementary', { name: 'Menu', hidden: true }));
+
+describe('App shell', () => {
+  beforeEach(() => {
+    useAppStore.setState({
+      mode: '2d',
+      theme: 'light',
+      currentRegion: null,
+      detailsOpen: false,
+      tourActive: false,
+      menuOpen: false,
+      followActive: false,
+    });
+    delete document.documentElement.dataset.theme;
+  });
+
+  it('renders a header with brand, title and camera summary, and no survey date', () => {
+    render(<App />);
+    expect(screen.getByRole('banner')).toBeInTheDocument();
+    expect(screen.getByRole('main')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Nasik Road Railway Station' })).toBeInTheDocument();
+    expect(screen.queryByText(/Survey 01-12-2026/)).not.toBeInTheDocument();
+    expect(screen.queryByLabelText('Camera summary')).not.toBeInTheDocument();
+    expect(within(screen.getByRole('banner')).queryByRole('searchbox')).not.toBeInTheDocument();
+    expect(screen.getAllByAltText(/SNR EDatas/).length).toBeGreaterThan(0);
+  });
+
+  it('switches between 2D and 3D with the view switch', () => {
+    render(<App />);
+    expect(screen.getByLabelText('Station CCTV plan')).toBeInTheDocument();
+
+    // 3D engine is code-split; jsdom has no WebGL, so only the lazy fallback is asserted here
+    fireEvent.click(screen.getByRole('switch', { name: '3D view' }));
+    expect(screen.getByRole('switch', { name: '3D view' })).toHaveAttribute('aria-checked', 'true');
+    expect(screen.queryByLabelText('Station CCTV plan')).not.toBeInTheDocument();
+    expect(screen.getByRole('status', { name: 'Loading 3D station' })).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('switch', { name: '3D view' }));
+    expect(screen.getByLabelText('Station CCTV plan')).toBeInTheDocument();
+  });
+
+  it('Follow switch starts the 3D fly-through; only the switch stops it', () => {
+    render(<App />);
+    const follow = screen.getByRole('switch', { name: 'Follow fly-through' });
+    fireEvent.click(follow);
+    expect(useAppStore.getState().followActive).toBe(true);
+    expect(useAppStore.getState().mode).toBe('3d');
+    act(() => useAppStore.getState().setFollowState({ partName: 'Whole station', partIndex: 1, totalParts: 6, speed: 1, paused: false, regionId: 'PCL' }));
+    const footer = within(screen.getByRole('contentinfo'));
+    expect(footer.getByRole('group', { name: 'Follow fly-through' })).toHaveTextContent(/1\/6.*Whole station.*Parcel office/);
+    fireEvent.click(footer.getByRole('button', { name: 'Faster' }));
+    expect(useAppStore.getState().followCommand.action).toBe('faster');
+    fireEvent.keyDown(document, { key: 'Escape' });
+    expect(useAppStore.getState().followActive).toBe(true);
+    fireEvent.click(follow);
+    expect(useAppStore.getState().followActive).toBe(false);
+  });
+
+  it('toggles light and dark theme with the theme switch', () => {
+    render(<App />);
+    expect(document.documentElement.dataset.theme).toBe('light');
+    fireEvent.click(screen.getByRole('switch', { name: 'Dark theme' }));
+    expect(document.documentElement.dataset.theme).toBe('dark');
+    fireEvent.click(screen.getByRole('switch', { name: 'Dark theme' }));
+    expect(document.documentElement.dataset.theme).toBe('light');
+  });
+
+  it('shows the legend and layer chips in the footer', () => {
+    render(<App />);
+    const footer = within(screen.getByRole('contentinfo'));
+    expect(footer.queryByRole('button', { name: 'Heatmap' })).not.toBeInTheDocument();
+    expect(footer.getByRole('list', { name: 'Legend' })).toHaveTextContent(/Bullet.*Dome.*PTZ/);
+    const ofc = footer.getByRole('button', { name: 'OFC' });
+    expect(ofc).toHaveAttribute('aria-pressed', 'true');
+    fireEvent.click(ofc);
+    expect(useAppStore.getState().layers.ofc).toBe(false);
+    fireEvent.click(ofc);
+  });
+
+  it('opens the side menu with overview, details and a region tree; Escape closes it', () => {
+    render(<App />);
+    openMenu();
+    expect(useAppStore.getState().menuOpen).toBe(true);
+    expect(menu().getByRole('button', { name: /Overview/ })).toBeInTheDocument();
+    expect(menu().queryByRole('button', { name: /Tour/ })).not.toBeInTheDocument();
+    expect(menu().getByRole('searchbox', { name: /Search cameras/ })).toBeInTheDocument();
+    fireEvent.click(menu().getByRole('button', { name: /^Platforms/ }));
+
+    fireEvent.click(menu().getByRole('button', { name: /Platform 1/ }));
+    expect(useAppStore.getState().currentRegion).toBe('PF1');
+    expect(useAppStore.getState().menuOpen).toBe(false);
+
+    openMenu();
+    fireEvent.keyDown(document, { key: 'Escape' });
+    expect(useAppStore.getState().menuOpen).toBe(false);
+  });
+
+  it('opens Details from the menu with the preliminary survey note', () => {
+    render(<App />);
+    openMenu();
+    fireEvent.click(menu().getByRole('button', { name: /Details/ }));
+    expect(screen.getByRole('dialog', { name: /Plan details/i })).toBeInTheDocument();
+    expect(screen.getAllByText(/preliminary survey/i).length).toBeGreaterThan(0);
+    const tabs = screen.getAllByRole('tab').map((t) => t.textContent);
+    expect(tabs).toEqual(['Materials', 'Region-wise Quantities', 'OFC Cable', 'Camera List']);
+    expect(screen.getByRole('columnheader', { name: 'Material' })).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: /^Close$/i }));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+});

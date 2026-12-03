@@ -1,0 +1,186 @@
+# Changelog
+
+## Phase 1 — Set-up
+- Verified pinned runtime and dev/test packages (`three@0.187.0` deduped, `camera-controls@3.1.2`, `yuka@0.7.8`, `@dimforge/rapier3d-compat@0.21.0`, `web-ifc@0.0.81`, `@thatopen/*` 3.6.x, `three-mesh-bvh@0.10.0`, `zustand@5.1.0`, `stats.js@0.17.0`, `@gltf-transform/*@4.5.1`, `meshoptimizer@1.3.0`, Vitest + Testing Library).
+- Added `test`, `test:watch`, `e2e`, and `assets` scripts to `package.json`, and configured Vitest (`jsdom` + `./src/test/setup.js`) in `vite.config.js`.
+- Set `index.html` title to `"Nashik Road CCTV Plan"`.
+- Created the modular folder skeleton (`src/app`, `src/data`, `src/domain`, `src/store`, `src/features/*`, `src/engines/3d/*`, `src/ui`, `src/workers`, `src/test`, `public/wasm`, `assets`, `scripts`).
+- Ported light/dark CSS theme tokens (`src/app/tokens.css`), app shell styles (`src/app/app.css`), and all 33 line icons (`src/ui/iconPaths.js`, `src/ui/icons.jsx`).
+- Built shared UI primitives (`Button`, `Panel`, `Modal`, `Note`, `Chips`), Zustand state store (`src/store/useAppStore.js`), and the Phase 1 app shell (`src/app/App.jsx`, `src/app/Layout.jsx`) with unit tests.
+
+## 3D BIM cutaway & LOA-based specs
+- Restored the 3D mode: new `src/engines/3d/index.js` Engine and `src/features/viewer3d/Viewer3D.jsx` (the viewer file was missing, so 3D could not load).
+- New `BimBuilder.js`: multi-storey cutaway of the New Station Building (GF / 1F / 2F / roof) with slabs, columns, glass curtain wall, partitions, furniture, blue HVAC ducts, yellow cable trays, red sprinkler mains, copper risers, service shaft, rooftop AHUs, and LOA kit in the equipment rooms (42U racks, UPS, video wall). Interior is labelled SIMULATED DEMO until approved floor plans exist.
+- 3D toolbar: BIM building, Cutaway (stepped slabs + facade removal), Exploded, Infra only, Glass walls, Section, floor isolation.
+- Camera spec library rebuilt from LOA Sch-A (items 1, 2, 3, 31; RDSO/SPN/TC/65/2021 v6.0 Amd 3). Make/model/sensor/lens are not in the LOA and are flagged MISSING / PLANNING BASELINE. Range now comes from a stated pixel-density criterion (IEC 62676-4 Observe, reference only).
+- LOA tab lists all Schedule A items with Sch-A numbers (incl. accepted PoE switch make DIGISOL 1510PL).
+- Platform shelter roofs and vertical datums moved to `src/data/structures.js`, shared by the 3D model and analysis.
+
+## Company branding & typeface
+- `src/resources/images.js` exports `snrXLlogo` and `snrSMlogo`; `src/resources/fonts.js` and `src/resources/brand.js` hold the font and company name.
+- New `ui/Brand.jsx`: full SNR logo on a white plate in the header (symbol only below 1180 px), SNR mark in every dialog header, and a branded header on Print / PDF.
+- Plus Jakarta Sans (bundled locally, weights 200–800) is now the app-wide font via `--font-sans`, including 3D labels, map pins and canvas name boards (3D waits for the font before painting).
+- Favicon is now the SNR mark; page title reads "Nashik Road CCTV Plan · SNR EDatas".
+
+## Cleaner header and side menu
+- Header now follows the light / dark theme instead of a fixed navy bar; survey date removed from the title.
+- 2D / 3D and light / dark are sliding switches (`ui/Switch.jsx`).
+- Hamburger opens a left side menu (`features/navigation/SideMenu.jsx`) holding Overview, Tour, Details, the 24 regions, layer toggles, 3D view and BIM controls, and the legend.
+- Footer and the 3D bottom toolbar removed so the 2D plan and 3D model use the full screen; only zoom +/− stays on the canvas.
+- Removed the superseded `GoToRegion`, `LayersMenu` and `RegionChips` components.
+
+## Layout refinements
+- Header: compact on/off switches for 2D / 3D and light / dark (`SideSwitch`); logo has no shadow; app always opens in the light theme.
+- Side menu: Tour removed; regions shown as a collapsible tree (Station & entries, Platforms, FOBs, Holding areas, Yards & approaches) with camera totals.
+- New full-width footer (`MapFooter.jsx`): legend on the left, layer on/off chips on the right.
+- 3D: Move / Turn drag mode, hold-to-repeat direction pad (move, turn, tilt, zoom, reset), draggable compass, keyboard (arrows, Q/E, R/F, + / −, 0, H) and a controls help card, ported from the survey HTML.
+- 3D light theme is brighter (lighter ground, sky and lighting); dark theme unchanged.
+- Removed the unused `TourController`.
+
+## Minimal header
+- Header now holds only menu, logo, title and two switches. Camera counts and the search box are removed from it; search moved to the top of the side menu.
+- New `TextSwitch`: label inside the pill (2D / 3D, Light / Dark with sun / moon in the knob).
+- Side menu: Overview and Details are plain menu rows.
+- Removed the "Plan: along-track chainage…" note from the 2D view.
+
+## Always see-through 3D
+- Removed the "3D view" section (view presets, BIM building, floors, cutaway / exploded / services / glass / section toggles) from the side menu and the matching store state.
+- 3D is now permanently see-through: building roofs open and walls transparent, BIM building in cutaway, platform and FOB roof sheets more transparent.
+- Removed the now-unused `SegSwitch` / `Toggle` components and their CSS.
+
+## Details window & heatmap
+- Removed the coverage heatmap (footer chip, 2D layer, legend panel and store flag).
+- Header title in consistent title case: "Nashik Road (NK) · CCTV End-to-End Plan".
+- Details window is now full screen, titled "Materials & Quantities", with tabs Materials, Region-wise Quantities, OFC Cable, Camera List; tabs and table headers stay pinned while scrolling.
+- Materials tab simplified to Sl. / Material / Quantity.
+- Removed the "Coverage & blind spots" and "LOA 5-station vs NK" tabs (`CoverageReport.jsx`, `LoaAllocationTab.jsx`); the domain modules behind them (`coverageEngine.js`, `loaSchedule.js`) are kept.
+
+## Heading fix, Added layer, note style
+- Fixed the 3D heading: it now uses the real view direction in the plan convention (north = Manmad end, east = PF-4 side), as the survey HTML did. The default view correctly reads "Facing East · PF-4 side · 90°" and the compass needle points to Manmad. Maths in `engines/3d/core/heading.js` with tests.
+- Heading label restyled as plain text beside the compass.
+- Removed the "Added" layer and legend entry: all 348 cameras come from the survey, so it never showed anything.
+- Survey note restyled as a quiet one-paragraph info line.
+
+## Simple camera card
+- Camera point card now shows only the location, the cameras (ID and type), the junction box and the Cat-6E cable length. Removed tags, point/chainage, FOV text, rotate buttons, mount, status, survey line, network detail, end-to-end trace and notes.
+
+## Follow fly-through & region tree
+- Region tree no longer shows camera counts.
+- Follow restored from the survey HTML: a "Follow" switch in the header starts the six-part fly-through (switches to 3D if needed). A caption bar shows the part, current region, Pause / Resume, slower / faster speed and Stop. Space pauses, Esc or dragging the view stops, switching to 2D ends it.
+
+## Follow controls in the footer
+- Fly-through controls moved from the floating bar into the footer: while Follow runs, the legend is replaced by pause / resume, slower, speed, faster, stop, part "n/6", part name and current region. The legend returns when Follow stops. Removed `FollowBar.jsx`.
+
+## Realistic, solid 3D station
+- Buildings, platform shelters and FOB roofs are solid and enclosed again; the new station building shows as a closed glass-and-concrete block (interior kept for later use).
+- FOBs use standard staircases everywhere (where the survey records a folded ramp at FOB-2 / FOB-5 or the FOB-3 slope, 3D now shows stairs; the 2D plan still shows the survey layout). Escalators have a dark truss, glass balustrades, yellow comb plates and moving steel treads, clearly different from stairs.
+- New `TrainBuilder.js`: four moving trains (SIMULATED, not a timetable) — three passenger rakes that brake into the platform, dwell and depart, and a freight train passing on the PF-4 line. The parked coach rake was removed.
+- Walking people are live (Yuka + SimulationBridge), about 100 people, hidden when far; toggled by the "People" layer.
+- Camera coverage is off by default.
+- Tilt is limited to 64° and distant ground fades into the background, so turning no longer shows an empty sky band.
+- 3D names cleaned up: every building has a title-case name (e.g. SSE/Tele Office, Health Centre, Waiting Hall 1) shown whenever you are near it; platform and area names without counts; JB labels only close up; lift and escalator tags small and close up.
+
+## Cabling, lift domes, Follow resume, loader
+- End-to-end network is easy to read: thicker orange OFC trench and risers, teal Cat-6E cables (tubes) from every junction box to its cameras, larger 9U JB enclosures. The Cat-6E layer now shows all drops station-wide (2D and 3D); the selected camera's cable and OFC route turn cyan. Cat-6E added to the legend.
+- FOB-3 lift-entry dome cameras (3 lifts × ground and deck level, per survey) are larger and mounted on a white wall plate so they read clearly.
+- New station building shows only its name; BIM floor labels and panel removed.
+- Less glare: lower light levels, slightly darker ground, hard-edged PCF shadows instead of blurred soft shadows.
+- Follow keeps running until its switch (or footer Stop) turns it off — clicks, pins and Esc no longer stop it. Turning it back on resumes from the same part and position with a smooth glide onto the route.
+- Skeleton loader (`ui/SceneSkeleton.jsx`) with shimmer while the 3D view loads, fading out on the first frames.
+
+## One station building
+- Godavari waiting hall, lobby, waiting halls 1–4, booking / reservation, medical hall, 2nd entry hall and the main station building are drawn as one continuous Station Building (the 2 m gaps are closed), labelled once as "Station Building"; each room name shows small, close up.
+- The CCTV control room is a room inside the main station building: the separate dark block is removed and its name shows as a room label.
+
+## White 3D background
+- Light theme: sky, fog and ground are white (the ground gets a little self-light so shading does not turn it grey). Dark theme unchanged.
+
+## Follow: marker drop
+- When the fly-through reaches a region, its map marker drops in from above, bounces as it lands with a ground ripple, and its name fades in. FOB tags drop in the same way.
+
+## Login and routes
+- New login screen at `/` (`features/login/LoginScreen.jsx`): SNR logo, email, password with show / hide, error message. Credentials: admin@snredatas.com / admin@123 (client-side gate only — see `app/auth.js`).
+- Routes (`app/router.js`, `app/Root.jsx`, History API, no new dependency): `/` login (always), `/panel` station panel (2D on entry), `/2d` 2D plan, `/3d` 3D digital twin; signed-out visits to the panel routes go to `/`; unknown paths go to `/panel` when signed in, otherwise `/`.
+- The 2D / 3D switch and Follow update the URL; back / forward switch the view. Session lasts for the browser tab (sessionStorage). "Sign out" added to the side menu.
+
+## Split login screen
+- Login is now a full-screen split layout: left half is a drawn railway scene (station building with clock tower, footbridge, platforms, tracks, a red train easing along, a CCTV camera with a breathing view cone, flowing fibre line) with "Central Railway · Bhusawal Division", the station name and plan figures (cameras, junction boxes, optical fibre from the plan data); right half is the sign-in form. Stacks vertically on phones; motion respects reduced-motion settings.
+- Login art switched to a quiet SVG pattern (dot grid, curved track bands with sleepers, and a fibre / camera network with a flowing fibre line and pulsing nodes); text block centred vertically.
+- Login art redone as a flowing pattern in the SNR logo colours (navy, orange, red, sand, orange centre dot echoing the logo swirl) on an inset rounded panel; only the division tag and station name are shown over it.
+- Login left panel redone in soft pastel tints of the logo colours (lilac to peach, faint concentric guide arcs), with the SNR mark, "Welcome to Nasik Road Railway Station", a short description, the division tag and the copyright line. Panel runs edge to edge; duplicate company line under the form removed.
+
+## Profile menu
+- Header profile button (initials) opens a popover with name, email, role, organisation, sign-in time and Sign out (`features/navigation/ProfileMenu.jsx`); closes on outside click or Esc.
+
+## Photoreal pass (visual only — layout, positions, data and features unchanged)
+- Rendering: Khronos PBR Neutral tone mapping (keeps the white background white), image-based environment light (RoomEnvironment) for realistic steel, glass and paint; shadows refreshed every 4th frame.
+- Shared procedural textures (`visualization/Textures.js`, no downloads): granite ballast, concrete, asphalt, packed earth, corrugated roof sheet, plastered facades, city facades, Indian LHB coach and WAP-7 loco liveries. Material cache keys now use texture IDs.
+- Tracks: sloped ballast beds, flat-bottom rails at broad gauge (1676 mm), PSC sleepers bedded in ballast; 25 kV overhead equipment on the four main lines (masts, cantilevers, sagging catenary, droppers), clear of FOBs and level crossings.
+- Trains: LHB coaches (red / blue / white liveries, window band, doors, rounded roofs, bogies with wheelsets, gangways) and WAP-7 style locos with a pantograph on the contact wire; BOXN wagons for freight. Merged per material to keep draw calls low.
+- Platforms: concrete deck, masonry face, light coping and yellow warning line; corrugated blue-grey shelter roofs with fascias.
+- Station buildings use the plastered facade texture; ground areas get concrete, asphalt, earth and ballast surfaces.
+- People: natural skin tones, hair, varied everyday clothing, varied heights; lighter meshes, only the body casts a shadow, hidden beyond 260 m.
+- Context city (`builders/CityBuilder.js`, SIMULATED): irregular blocks of 1–7 storey plastered buildings with parapets and rooftop water tanks, street grid and neem-style trees, north of the PF-4 back road and south of Station Road only.
+- 3D now starts building after a short timer instead of animation frames, so it also loads in a background tab.
+
+## Realism pass 2: sky, terrain, vegetation
+- `visualization/SkyManager.js`: daylight sky dome (blue zenith, hazy horizon, sun glow, drifting procedural cumulus) that also lights the scene through an image-based environment rendered from the same sky. Fog matched to the horizon haze. Dark theme unchanged. The 3D background is now sky, not white.
+- `builders/terrain.js`: natural ground — flat dry grass and soil around the station (no height change inside the station), low hills rising beyond ~1.7 km and fading into the haze; vertex-colour patches plus a tiled detail texture.
+- `builders/VegetationBuilder.js`: grass tufts, bushes and natural multi-lobed trees on open land only (kept out of every region box, platform, building, area, road, the track corridor and city blocks). Grass and bushes are tiled for culling and hidden beyond ~900 m. City trees use the same tree models.
+- Station building roofs get a weathered concrete finish; sunlight and sky light rebalanced; exposure 1.12.
+- Automatic quality step: after ~90 visible frames, slow GPUs get a lower render resolution, no grass cards and a 2048 shadow map; capable GPUs keep full quality.
+
+## 3D realism pass 3 — Indian station detail, roof cabling, near-only names
+- Names and labels appear only when the camera reaches them (buildings 140 m, platforms 170 m, FOBs 160 m, lifts 70 m, JB IDs 45 m). Region pins stay as the clickable navigation markers.
+- Removed the surrounding city blocks (`CityBuilder.js` and the city facade texture). The whole-station view is now an angled view of the station core (−32° azimuth, 60° tilt) so the station runs corner to corner and fills the screen.
+- New `StationDetailBuilder.js` (simulated furniture and crowds, not surveyed):
+  - blue steel shelter rafters, knee braces and purlins
+  - back-to-back benches between the columns, kept clear of camera points
+  - yellow bilingual "प्लेटफार्म N / PLATFORM N" boards with the real platform numbers only
+  - LED indicator boards with no invented train text
+  - about 690 waiting passengers, standing and seated, in shirt-and-trousers, sari and salwar-kurta variants. Detailed figures near the ground; one light coloured stand-in mesh from overview heights.
+- FOBs: the solid parapet walls are replaced by blue lattice railings (kick plate, top and mid rails, posts, diagonals), as on Indian Railways foot over bridges.
+- Cabling:
+  - FOB junction boxes hang from the FOB roof on rods; the OFC rises from the under-deck tray up the deck-edge post into each box.
+  - Cat-6E runs under the roof to the cameras. Runs to off-bridge cameras go down the bridge's edge post, then along under the platform shelter roof (or at ground level), so no cable floats in the air.
+  - The Cat-6E layer is now on by default.
+- The platform OFC trench is now a slim, nearly flush duct (0.2 m × 0.05 m), not a raised kerb.
+
+## 3D realism pass 4 — white studio background, video-matched structure, people, cameras, Follow
+- Background is plain white end to end: the sky dome, hills and terrain (`terrain.js`) and all vegetation (`VegetationBuilder.js`) are removed. The station stands on a pure white ground that still catches soft shadows. Holding areas are light paving instead of bare earth. The daylight sky is still used for lighting only.
+- The whole-station view shows the full station end to end (parcel area to the far yards) on a diagonal. It is fitted by projecting the station's corners, so it fills any window shape.
+- Structure matched to the reference video:
+  - **Platform roofs:** pale sky-blue corrugated sheets, blue steel rafters on top and underneath, blue fascia and columns.
+  - **Platforms and bridge decks:** pale mint deck surface.
+  - **FOBs:** maroon deck girders and piers, white lattice parapets, blue roof frame (edge beams and cross rafters) over light sheets.
+  - **Lift towers:** maroon steel frame with floor bands, blue-green glazed shaft, solid machine room and capping roof.
+  - **25 kV OHE masts:** lattice masts (twin channel uprights with zig-zag bracing) instead of solid boxes.
+- People:
+  - one shared, slightly muted clothing palette (`simulation/peoplePalette.js`) for walking and waiting passengers
+  - slimmer, real proportions (about 0.4 m across the shoulders, smaller heads, thinner limbs)
+  - about 45% of walkers are now women in saris (with pallu) or salwar-kurtas, with plaits or buns
+- Cameras: 25 cameras under a platform shelter or the frontage canopy (column brackets, escalator feet, one GI pole) now hang from the roof on a drop rod. Previously the GI pole camera poked through the shelter roof and the brackets stood on loose poles mid-platform. Plan positions are unchanged, and Cat-6E routes follow the new heights.
+- Follow is smoother:
+  - each part eases in and out
+  - the camera glides between parts instead of cutting (glide time scales with distance, also from the starting view)
+  - light damping on position and view direction
+  - stalled frames are capped
+
+## Walking crowd — every passenger moves
+- New `simulation/CrowdSimulation.js`: about 1,150 simulated passengers who all walk.
+  - **Routes:**
+    - two-way lanes under every platform shelter, clear of the bench and column line and the yellow edge, turning back at stairs and platform ends
+    - FOB decks and stairs
+    - the holding-area exit walkway to PF-1
+    - pilgrim circuits in both holding areas
+    - forecourt crossings
+  - **Rendering:** one InstancedMesh per body part (torso, pelvis, head, hair, sari, kurta, thighs, shins with feet, upper arms, forearms with hands), so the whole crowd is about a dozen draw calls.
+  - **Walk cycle:**
+    - hip swing, knee bend through the swing
+    - opposite arm swing with bent elbows, slight body bob and twist
+    - stride locked to walking speed, so feet don't slide
+    - smooth turning at corners and turnarounds
+  - **Level of detail:** people more than 250 m away are posed every 4th frame. From overview height a light coloured stand-in per person moves along the same routes.
+- Removed the old per-mesh walkers (`buildPedestrians`, `SimulationBridge.js`, `YukaAdapter.js`). The `yuka` package is no longer imported.
+- The standing (static) crowd in `StationDetailBuilder.js` is removed, since those people now walk. Passengers seated on the benches remain.
+- The holding-area exit route now ends inside the PF-1 walking lane, clear of the benches.

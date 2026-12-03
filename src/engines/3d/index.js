@@ -1,0 +1,388 @@
+import * as THREE from 'three';
+import { KY } from '../../data/frame.js';
+import { regionAt } from '../../data/zones.js';
+import { PLAN } from '../../domain/plan.js';
+import { buildBim } from './builders/BimBuilder.js';
+import { buildBuildings } from './builders/BuildingBuilder.js';
+import { buildCameras } from './builders/CameraBuilder.js';
+import { buildStationDetail } from './builders/StationDetailBuilder.js';
+import { buildFobs } from './builders/FobBuilder.js';
+import { LabelBuilder } from './builders/LabelBuilder.js';
+import { buildNetwork } from './builders/NetworkBuilder.js';
+import { PinBuilder } from './builders/PinBuilder.js';
+import { buildPlatforms } from './builders/PlatformBuilder.js';
+import { buildSite } from './builders/SiteBuilder.js';
+import { buildTracks } from './builders/TrackBuilder.js';
+import { buildTrains } from './builders/TrainBuilder.js';
+import { AnimationManager } from './core/AnimationManager.js';
+import { CameraManager } from './core/CameraManager.js';
+import { bearingDeg, needleDeg } from './core/heading.js';
+import { FollowMode } from './modes/FollowMode.js';
+import { RendererManager } from './core/RendererManager.js';
+import { SceneManager } from './core/SceneManager.js';
+import { MemoryManager } from './optimization/MemoryManager.js';
+import { buildCrowd } from './simulation/CrowdSimulation.js';
+import { LightingManager } from './visualization/LightingManager.js';
+import { MaterialManager } from './visualization/MaterialManager.js';
+import { SkyManager } from './visualization/SkyManager.js';
+import { SectionManager } from './visualization/SectionManager.js';
+
+/**
+ * Public 3D Engine API — the only module React imports.
+ * One renderer, one scene, one animation loop.
+ */
+export class Engine {
+  /**
+   * @param {HTMLElement} container
+   * @param {{ onSelect?: (pointId: string | null) => void, onRegion?: (zoneId: string | null) => void, onHeading?: (bearingDeg: number, needleDeg: number) => void, onFollow?: (state: object) => void }} [events]
+   */
+  constructor(container, events = {}) {
+    this.container = container;
+    this.events = events;
+    this.disposed = false;
+
+    this.sceneMgr = new SceneManager();
+    this.scene = this.sceneMgr.scene;
+    this.rendererMgr = new RendererManager(container);
+    this.renderer = this.rendererMgr.renderer;
+    this.cameraMgr = new CameraManager(this.renderer.domElement, container);
+    this.camera = this.cameraMgr.camera;
+    this.lighting = new LightingManager(this.scene);
+    this.materials = new MaterialManager();
+    this.labels = new LabelBuilder(this.scene);
+    this.section = new SectionManager(this.renderer);
+    this.memory = new MemoryManager();
+    this.anim = new AnimationManager();
+
+    // Daylight sky light (blue skylight above, warm ground bounce below); background stays white
+    const sunDir = this.lighting.sun.position.clone().sub(this.lighting.sun.target.position).normalize();
+    this.sky = new SkyManager(this.scene, this.renderer, sunDir);
+    this.scene.environment = this.sky.environment;
+    this.scene.environmentIntensity = 0.75;
+
+    const groups = this.sceneMgr.groups;
+    const deps = { groups, materials: this.materials, labels: this.labels };
+    this.site = buildSite(deps);
+    buildTracks(deps);
+    buildPlatforms(deps);
+    this.buildings = buildBuildings(deps);
+    this.fobs = buildFobs(deps);
+    this.cams = buildCameras(deps);
+    this.net = buildNetwork({ ...deps, ptPos: this.cams.ptPos });
+    this.bim = buildBim(deps);
+    this.trains = buildTrains(deps);
+    this.detail = buildStationDetail(deps);
+
+    // Walking passengers on every platform, FOB, forecourt and holding area (instanced, posed per frame)
+    this.crowd = buildCrowd({ ...deps, fobJourneys: this.fobs.journeys });
+    // Pins do not interrupt the fly-through; only the Follow switch stops it
+    this.pins = new PinBuilder(this.scene, (z) => {
+      if (!this.follow.active) this.events.onRegion?.(z);
+    });
+    this.follow = new FollowMode(this.camera, this.cameraMgr, (st) => this.events.onFollow?.(st));
+
+    /** @type {string | null} */
+    this.region = null;
+    /** @type {string | null} */
+    this.selectedPointId = null;
+    this.layers = { cat6: false, fov: false, labels: true };
+    /** Held pad / key actions, applied every frame (hold-to-repeat). @type {Set<string>} */
+    this.held = new Set();
+    this.heading = 0;
+
+    this.raycaster = new THREE.Raycaster();
+    this.pointer = new THREE.Vector2();
+    this.downAt = null;
+    this.onPointerDown = (e) => {
+      this.downAt = [e.clientX, e.clientY];
+    };
+    this.onPointerUp = (e) => {
+      if (!this.downAt) return;
+      const moved = Math.hypot(e.clientX - this.downAt[0], e.clientY - this.downAt[1]);
+      this.downAt = null;
+      if (moved > 5) return;
+      const rect = this.renderer.domElement.getBoundingClientRect();
+      this.pointer.set(((e.clientX - rect.left) / rect.width) * 2 - 1, -((e.clientY - rect.top) / rect.height) * 2 + 1);
+      this.raycaster.setFromCamera(this.pointer, this.camera);
+      const hit = this.raycaster.intersectObjects(this.cams.picks, false)[0];
+      this.events.onSelect?.(hit ? hit.object.userData.pt.id : null);
+    };
+    this.renderer.domElement.addEventListener('pointerdown', this.onPointerDown);
+    this.renderer.domElement.addEventListener('pointerup', this.onPointerUp);
+
+    this.resizeObserver = new ResizeObserver(() => this.resize());
+    this.resizeObserver.observe(container);
+    this.resize();
+
+    this.cameraMgr.flyToRegion(null, true);
+
+    this.tmpTarget = new THREE.Vector3();
+    this.tmpDir = new THREE.Vector3();
+    this.lastHeading = '';
+    this.anim.add((dt, elapsed) => this.tick(dt, elapsed));
+    this.anim.start();
+  }
+
+  resize() {
+    this.rendererMgr.resize(this.camera);
+  }
+
+  /**
+   * One-time quality check: time ~90 visible frames after start; on slow GPUs lower the render
+   * resolution, drop grass cards and halve the shadow map. Capable GPUs keep full quality.
+   */
+  checkQuality(dt) {
+    if (this.qualityChecked || document.visibilityState !== 'visible') return;
+    this.qualitySamples = this.qualitySamples ?? [];
+    this.qualitySamples.push(dt);
+    if (this.qualitySamples.length < 90) return;
+    this.qualityChecked = true;
+    const avg = this.qualitySamples.slice(20).reduce((a, b) => a + b, 0) / (this.qualitySamples.length - 20);
+    if (avg < 0.045) return;
+    this.quality = 'reduced';
+    this.renderer.setPixelRatio(Math.max(0.6, this.renderer.getPixelRatio() * 0.75));
+    this.resize();
+    const sh = this.lighting.sun.shadow;
+    sh.mapSize.set(2048, 2048);
+    sh.map?.dispose();
+    sh.map = null;
+    this.renderer.shadowMap.needsUpdate = true;
+  }
+
+  tick(dt, elapsed) {
+    this.checkQuality(dt);
+    // Refresh shadows every 4th frame (moving trains, lifts and people); halves GPU cost
+    this.frame = (this.frame ?? -1) + 1;
+    if (this.frame % 4 === 0) this.renderer.shadowMap.needsUpdate = true;
+    const following = this.follow.active;
+    if (following) {
+      this.follow.update(dt);
+    } else {
+      this.applyHeld();
+      this.cameraMgr.update(dt);
+    }
+    this.bim.update(dt);
+    this.fobs.update(elapsed);
+    this.trains.update(elapsed);
+    this.crowd.update(dt, this.camera.position);
+    for (const car of this.fobs.lifts) {
+      const { lo, hi, ph } = car.userData.lift;
+      const s = (Math.sin(elapsed * 0.35 + ph) + 1) / 2;
+      car.position.y = lo + 1.3 + (hi - lo) * s;
+    }
+
+    const camPos = this.camera.position;
+    const target = this.cameraMgr.controls.getTarget(this.tmpTarget);
+    const dist = camPos.distanceTo(target);
+    let cur = this.region || (dist < 420 ? regionAt(target.x, target.z / KY) : null);
+    if (this.follow.active) {
+      cur = this.pins.nearestRegion(this.follow.state.look);
+      this.follow.setRegion(cur);
+    }
+    this.curZone = cur;
+
+    this.labels.updateVisibility(camPos, cur, this.layers.labels !== false);
+    this.pins.update(cur, !!cur || dist < 360, this.follow.active);
+    this.cams.updateLOD(camPos);
+    this.detail.update(camPos);
+
+    // Plan convention (survey HTML): north = Manmad = −X, east = PF-4 side = −Z
+    const f = this.camera.getWorldDirection(this.tmpDir);
+    f.y = 0;
+    if (f.lengthSq() < 1e-6) f.set(0, 0, -1);
+    f.normalize();
+    const bearing = bearingDeg(f.x, f.z);
+    const needle = needleDeg(f.x, f.z);
+    if (Math.abs(bearing - this.heading) >= 1 || this.lastHeading === '') {
+      this.lastHeading = 'set';
+      this.heading = bearing;
+      this.events.onHeading?.(bearing, needle);
+    }
+
+    this.rendererMgr.render(this.scene, this.camera);
+  }
+
+  /** @param {string | null} zoneId */
+  focusRegion(zoneId, instant = false) {
+    if (this.follow.active) this.follow.stop();
+    this.region = zoneId;
+    this.cameraMgr.flyToRegion(zoneId, instant);
+    this.refreshNetwork();
+  }
+
+  /** @param {'top' | 'angled' | 'eye'} preset */
+  setView(preset) {
+    this.cameraMgr.flyToRegion(this.region, false, preset === 'angled' ? 'ang' : preset);
+  }
+
+  /** @param {{ fov?: boolean, ofc?: boolean, jb?: boolean, cat6?: boolean, labels?: boolean, walk?: boolean }} layers */
+  setLayers(layers) {
+    const g = this.sceneMgr.groups;
+    if (layers.fov !== undefined) g.fov.visible = layers.fov;
+    if (layers.ofc !== undefined) g.ofc.visible = layers.ofc;
+    if (layers.jb !== undefined) g.jb.visible = layers.jb;
+    if (layers.walk !== undefined) {
+      g.walk.visible = layers.walk;
+      g.people.visible = layers.walk;
+    }
+    Object.assign(this.layers, layers);
+    this.refreshNetwork();
+  }
+
+  /** @param {string | null} pointId */
+  select(pointId) {
+    this.selectedPointId = pointId;
+    const ring = this.cams.markRing;
+    const pos = pointId ? this.cams.ptPos.get(pointId) : null;
+    if (pos) {
+      ring.position.set(pos[0], pos[3] + 0.12, pos[2]);
+      ring.visible = true;
+      this.cameraMgr.focusPoint([pos[0], pos[1], pos[2], pos[3]]);
+    } else {
+      ring.visible = false;
+    }
+    this.refreshNetwork();
+  }
+
+  refreshNetwork() {
+    const pt = this.selectedPointId ? PLAN.pointById[this.selectedPointId] : null;
+    this.net.updateVisibilityAndTrace(this.region, !!this.layers.cat6, pt);
+  }
+
+  /** @param {Record<string, number>} overrides */
+  setDirOverrides(overrides) {
+    this.cams.applyDirOverrides(overrides);
+  }
+
+  /** @param {boolean} dark */
+  setTheme(dark) {
+    this.sceneMgr.setTheme(dark);
+    this.lighting.setTheme(dark);
+    this.sky.setTheme(dark);
+    this.scene.environmentIntensity = dark ? 0.35 : 0.75;
+    this.container.classList.toggle('dk', dark);
+  }
+
+  /** @param {'move' | 'turn'} mode what a left-drag does */
+  setDragMode(mode) {
+    this.cameraMgr.setDragMode(mode);
+  }
+
+  /** Start / stop a held action: up, down, left, right, rotL, rotR, tiltUp, tiltDn, zin, zout. */
+  hold(action, on) {
+    if (on) this.held.add(action);
+    else this.held.delete(action);
+  }
+
+  /** Move camera and target together across the ground, relative to the view direction. */
+  moveHorizontal(dx, dz) {
+    const c = this.cameraMgr.controls;
+    const step = Math.max(0.6, c.distance * 0.008);
+    const dir = this.camera.getWorldDirection(new THREE.Vector3());
+    dir.y = 0;
+    if (dir.lengthSq() < 1e-6) dir.set(0, 0, -1);
+    dir.normalize();
+    const right = new THREE.Vector3(-dir.z, 0, dir.x);
+    const off = dir.multiplyScalar(dz * step).add(right.multiplyScalar(dx * step));
+    const t = c.getTarget(new THREE.Vector3()).add(off);
+    const p = c.getPosition(new THREE.Vector3()).add(off);
+    c.setLookAt(p.x, p.y, p.z, t.x, t.y, t.z, false);
+  }
+
+  applyHeld() {
+    if (!this.held.size) return;
+    const h = this.held;
+    if (h.has('up')) this.moveHorizontal(0, 1);
+    if (h.has('down')) this.moveHorizontal(0, -1);
+    if (h.has('left')) this.moveHorizontal(-1, 0);
+    if (h.has('right')) this.moveHorizontal(1, 0);
+    if (h.has('rotL')) this.cameraMgr.turn(0.025, 0);
+    if (h.has('rotR')) this.cameraMgr.turn(-0.025, 0);
+    if (h.has('tiltUp')) this.cameraMgr.turn(0, -0.015);
+    if (h.has('tiltDn')) this.cameraMgr.turn(0, 0.015);
+    if (h.has('zin')) this.cameraMgr.controls.dolly(this.cameraMgr.controls.distance * 0.03, false);
+    if (h.has('zout')) this.cameraMgr.controls.dolly(-this.cameraMgr.controls.distance * 0.03, false);
+  }
+
+  /** Start the six-part fly-through (Manmad end → Devlali end, then through the regions). */
+  startFollow() {
+    if (this.follow.active) return;
+    this.region = null;
+    this.held.clear();
+    this.follow.start();
+  }
+
+  /** @param {boolean} [flyOverview] */
+  stopFollow(flyOverview = false) {
+    this.follow.stop(flyOverview);
+  }
+
+  followPause() {
+    this.follow.togglePause();
+  }
+
+  followSlower() {
+    this.follow.slower();
+  }
+
+  followFaster() {
+    this.follow.faster();
+  }
+
+  /** Standard orientation: Manmad left, Devlali right. */
+  standard() {
+    this.cameraMgr.standard();
+  }
+
+  /** Reset to the current region (or whole station). */
+  resetView() {
+    this.cameraMgr.flyToRegion(this.region);
+  }
+
+  /** @param {{ isolate?: number | null, exploded?: boolean, cutaway?: boolean, infraOnly?: boolean, visible?: boolean }} opts */
+  setBim(opts) {
+    this.bim.setOptions(opts);
+  }
+
+  /** Building cutaway / transparent walls on the other station buildings. */
+  setBuildingCutaway(cutaway, transparent) {
+    this.buildings.setCutaway(cutaway, transparent);
+  }
+
+  /** Horizontal section cut (m above ground) or null to clear. */
+  setSection(height) {
+    this.section.setSection(height != null, height ?? undefined);
+  }
+
+  /** Fly to the reference-style elevated corner view of the BIM building. */
+  focusBim() {
+    this.region = 'NBLD';
+    const { position: p, target: t } = this.bim.viewpoint();
+    this.cameraMgr.controls.setLookAt(p[0], p[1], p[2], t[0], t[1], t[2], true);
+    this.refreshNetwork();
+  }
+
+  dolly(factor) {
+    this.cameraMgr.dollyFactor(factor);
+  }
+
+  turn(dAz, dPol) {
+    this.cameraMgr.turn(dAz, dPol);
+  }
+
+  dispose() {
+    if (this.disposed) return;
+    this.disposed = true;
+    this.anim.dispose();
+    this.resizeObserver.disconnect();
+    this.renderer.domElement.removeEventListener('pointerdown', this.onPointerDown);
+    this.renderer.domElement.removeEventListener('pointerup', this.onPointerUp);
+    this.memory.disposeTree(this.scene);
+    this.materials.dispose();
+    this.sky.dispose();
+    this.section.dispose();
+    this.lighting.dispose();
+    this.cameraMgr.dispose();
+    this.rendererMgr.dispose();
+  }
+}

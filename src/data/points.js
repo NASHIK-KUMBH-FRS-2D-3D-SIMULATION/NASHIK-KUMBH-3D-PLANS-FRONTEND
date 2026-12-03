@@ -1,0 +1,353 @@
+import { cy, LANE } from './frame.js';
+import { clear, FB, rampGeo } from './fobs.js';
+import { HAX } from './site.js';
+import { ZM } from './zones.js';
+
+/**
+ * 224 camera points in the exact order of P(...) calls in Nashik_Road_CCTV_Plan_Survey_01-12-2026.html.
+ * Camera IDs depend on this exact order.
+ * @returns {Array<{zone: import('./types.js').ZoneId, line: string, x: number, y: number, label: string, bullets: number[], domes: number, ptz: number, pole: boolean, mount: string, note: string}>}
+ */
+export function buildPoints() {
+  const pts = [];
+
+  /**
+   * @param {import('./types.js').ZoneId} z
+   * @param {string} sv
+   * @param {number} x
+   * @param {number} y
+   * @param {string} label
+   * @param {{b?: number[], d?: number, p?: number}} c
+   * @param {{pole?: number|boolean, mount?: string, note?: string}} [o]
+   */
+  const P = (z, sv, x, y, label, c, o = {}) => {
+    const pole = !!o.pole;
+    pts.push({
+      zone: z,
+      line: sv,
+      x,
+      y,
+      label,
+      bullets: c.b ? [...c.b] : [],
+      domes: c.d || 0,
+      ptz: c.p || 0,
+      pole,
+      mount: o.mount || (pole ? 'GI pole, 5 m' : 'Column / wall bracket'),
+      note: o.note || '',
+    });
+  };
+
+  /* --- Platform 2 & 3 (island): 8 columns × 2 bullet on each face, both faces on the same chainage (synced) --- */
+  for (let i = 0; i < 8; i++) {
+    const x = Math.round(clear(-246 + (i * 614) / 7));
+    P('PF23', 'S02', x, LANE.cam3, 'PF-3 column ' + (i + 1), { b: [0, 180] }, { note: 'Back-to-back along the PF-3 face; same chainage as the PF-2 column.' });
+    P('PF23', 'S01', x, LANE.cam2, 'PF-2 column ' + (i + 1), { b: [0, 180] }, { note: 'Back-to-back along the PF-2 face; same chainage as the PF-3 column.' });
+  }
+  P('PF23', 'S02', -254, 159, 'PF-3 Manmad end', { p: 1 }, { mount: 'Platform-end pole' });
+  P('PF23', 'S01', -254, 181, 'PF-2 Manmad end', { p: 1 }, { mount: 'Platform-end pole' });
+  P('PF23', 'S02', 376, 159, 'PF-3 Devlali end', { p: 1 }, { mount: 'Platform-end pole' });
+  P('PF23', 'S01', 376, 181, 'PF-2 Devlali end', { p: 1 }, { mount: 'Platform-end pole' });
+
+  /* --- Platform 4 (−132 → +479) --- */
+  for (let i = 0; i < 8; i++) {
+    const x = Math.round(clear(-102 + (i * 568) / 7));
+    P('PF4', 'S16', x, LANE.cam4, 'PF-4 column ' + (i + 1), { b: [0, 180] }, { note: 'Back-to-back along the platform.' });
+  }
+  P('PF4', 'S16', 472, 92, 'PF-4 Devlali / Mumbai (LTT) end', { p: 1 }, { mount: 'Platform-end pole' });
+
+  /* --- Platform 1 (−331 → +204) --- */
+  P('PF1', 'S17', 200, 250, 'PF-1 Devlali end (towards SSE office)', { p: 1 }, { mount: 'Platform-end pole' });
+  P('PF1', 'S17', -436, 250, 'PF-1 end: Nashik Road board / signal shutter', { p: 1 }, { mount: 'Board / signal-shutter pole', note: 'Watches the platform end, the signal and the track approach on the Manmad side.' });
+  [
+    [128, 'Junction 1'],
+    [150, 'Junction 2'],
+    [170, 'Junction 3'],
+  ].forEach(([x, n]) => P('PF1', 'S18', x, LANE.cam1, 'PF-1 ' + n + ' (towards SSE office)', { b: [0, 180] }, { note: 'Back-to-back along PF-1 at the junction box.' }));
+
+  /* --- Station building, waiting halls --- */
+  P('STN', 'S19', -170, LANE.cam1, 'Waiting hall, beside the junction box', { b: [0, 180] });
+  P('STN', 'S22', -136, LANE.cam1, 'Near waiting hall no. 4', { b: [0, 180] });
+  P('STN', 'S20', -10, LANE.cam1, 'From the main entry (PF-1 side)', { b: [0, 180] }, { note: 'Watches people coming from the main building onto PF-1, both ways.' });
+  P('STN', 'S21', -72, LANE.cam1, 'In between, the second entry (PF-1 side)', { b: [0, 180] });
+  P('STN', 'S27', -224, LANE.cam1, 'Near FOB-1 (PF-1)', { b: [0, 180] });
+  for (let i = 0; i < 5; i++) P('STN', 'S24', -277.5 + i * 15, 306, 'Godavari waiting hall, room ' + (i + 1), { d: 1 }, { mount: 'Ceiling (indoor)' });
+  P('STN', 'S25', -200.5, 306, 'Lobby', { d: 1 }, { mount: 'Ceiling (indoor)' });
+  for (let h = 0; h < 4; h++) {
+    const cx = -183 + h * 16;
+    [
+      [cx - 4, 296],
+      [cx + 4, 296],
+      [cx - 4, 316],
+      [cx + 4, 316],
+    ].forEach(([x, y], k) => P('STN', 'S23', x, y, 'Waiting hall ' + (h + 1) + ', dome ' + (k + 1), { d: 1 }, { mount: 'Ceiling (indoor)' }));
+  }
+  P('STN', 'S26', -276, 276, 'Near Godavari waiting hall (dome)', { d: 1 }, { mount: 'Canopy ceiling' });
+  P('STN', 'S26', -226, 276, 'Near Godavari waiting hall (bullet)', { b: [180] }, { note: 'Looks along the frontage towards the Godavari hall doors.' });
+  P('STN', 'S33', -96, 276, 'Near ticket booking / medical hall (dome)', { d: 1 }, { mount: 'Canopy ceiling' });
+  P('STN', 'S33', -84, 276, 'Near ticket booking / medical hall (bullet)', { b: [180] });
+
+  /* --- FOB cameras --- */
+  // FOB-1 (walk-over bridge, staircases towards Manmad)
+  [
+    ['PF-4 side', 'PF4'],
+    ['PF-2/3', 'ISL'],
+    ['PF-1', 'PF1'],
+  ].forEach(([n, b]) => {
+    P('FOB1', 'S04', -256.5, cy(b) + (b === 'ISL' ? 5 : 5), 'FOB-1 stair foot (' + n + ')', { d: 1 }, { mount: 'Column beside the stair foot (dome on bracket)', note: 'Watches people coming down the staircase onto the platform.' });
+    P('FOB1', 'S05', -240, cy(b), 'FOB-1 stair head (' + n + ')', { d: 1 }, { mount: 'FOB roof, over the stair head', note: 'Watches the top of the staircase where it meets the deck.' });
+  });
+  P('FOB1', 'S06', -240, 76, 'FOB-1 first floor: PF-4 end', { b: [90] }, { mount: 'FOB roof truss' });
+  P('FOB1', 'S06', -240, 278, 'FOB-1 first floor: station-building end', { b: [270] }, { mount: 'FOB roof truss' });
+
+  // FOB-2 (folded ramps towards Devlali) + skywalk
+  [
+    ['PF-4 side', 'PF4'],
+    ['PF-3', 'PF3'],
+    ['PF-2', 'PF2'],
+    ['PF-1', 'PF1'],
+  ].forEach(([n, b]) => {
+    const r = rampGeo(FB.FOB2, b, 1);
+    P('FOB2', 'S07', r.xs + 3, r.c1, 'FOB-2 ramp to ' + n + ': top run', { b: [0] }, { mount: 'Ramp roof column', note: 'Looks down the first run of the ramp from the deck.' });
+    P('FOB2', 'S07', r.xe - 3, r.c2, 'FOB-2 ramp to ' + n + ': landing, lower run', { b: [180] }, { mount: 'Ramp landing column', note: 'At the turning landing; looks down the second run to the platform.' });
+  });
+  [
+    [10, 90, 'skywalk, PF-4 outside'],
+    [40, 270, 'skywalk'],
+    [64, 90, 'PF-4 side end'],
+    [110, 270, 'over PF-4 / PF-3 lines'],
+    [132, 90, 'over PF-4 / PF-3 lines'],
+    [206, 270, 'over PF-2 / PF-1 lines'],
+    [228, 90, 'over PF-1 line'],
+    [252, 270, 'PF-1 end'],
+  ].forEach(([y, d, n]) => P('FOB2', 'S08', -186, y, 'FOB-2 floor: ' + n, { b: [d] }, { mount: 'FOB roof truss' }));
+
+  // FOB-3: lifts on the Manmad side of the deck; escalator + stair on the Devlali side; slope at the PF-4 end towards Manmad
+  [
+    ['PF-4', 'PF4'],
+    ['PF-2/3', 'ISL'],
+    ['PF-1', 'PF1'],
+  ].forEach(([n, b]) => {
+    P('FOB3', 'S09', -128.4, cy(b), 'FOB-3 lift (' + n + '): ground level', { d: 1 }, { mount: 'Lift wall, outer face (dome on short bracket, ≈2.9 m)' });
+    P('FOB3', 'S09', -119.6, cy(b), 'FOB-3 lift (' + n + '): first floor', { d: 1 }, { mount: 'Lift wall at the FOB landing (dome on short bracket)' });
+  });
+  [
+    ['PF-4', 87],
+    ['PF-2/3', 163],
+    ['PF-1', 243],
+  ].forEach(([n, y]) => P('FOB3', 'S10', -80, y, 'FOB-3 escalator (' + n + ')', { b: [180] }, { mount: 'Column at escalator foot', note: 'Looks up the escalator.' }));
+  [
+    ['PF-4', 96],
+    ['PF-2/3', 179],
+    ['PF-1', 251],
+  ].forEach(([n, y]) => P('FOB3', 'S11', -88, y, 'FOB-3 staircase (' + n + ')', { b: [180] }, { mount: 'Column at stair foot', note: 'Looks up the staircase.' }));
+  P('FOB3', 'S12', -124, 32, 'FOB-3 slope at PF-4 end: top', { b: [180] }, { mount: 'Slope canopy' });
+  P('FOB3', 'S12', -164, 32, 'FOB-3 slope at PF-4 end: foot (exit)', { b: [0] }, { mount: 'Slope-foot pole', pole: 1 });
+  [
+    [46, 90],
+    [112, 270],
+    [130, 90],
+    [210, 270],
+    [278, 270],
+  ].forEach(([y, d], i) => P('FOB3', 'S13', -116, y, 'FOB-3 first-floor walkway ' + (i + 1), { b: [d] }, { mount: 'FOB roof truss' }));
+
+  // FOB-4 (stairs towards Manmad, lands in the new building)
+  [
+    [76, 90, 'PF-4 end'],
+    [132, 270, 'over PF-4 / PF-3 lines'],
+    [208, 90, 'over PF-2 / PF-1 lines'],
+    [294, 270, 'new building landing'],
+  ].forEach(([y, d, n]) => P('FOB4', 'S03', 73, y, 'FOB-4 deck: ' + n, { b: [d] }, { mount: 'FOB roof truss' }));
+
+  // FOB-5 (folded ramps towards Manmad, stairs down at both deck ends)
+  [
+    ['PF-4', 'PF4'],
+    ['PF-2/3', 'PF3'],
+    ['PF-1', 'PF1'],
+  ].forEach(([n, b]) => {
+    const r = rampGeo(FB.FOB5, b, -1);
+    P('FOB5', 'S14', r.xs - 3, r.c1, 'FOB-5 ramp to ' + n + ': top run', { b: [180] }, { mount: 'Ramp roof column' });
+    P('FOB5', 'S14', r.xe + 3, r.c2, 'FOB-5 ramp to ' + n + ': landing, lower run', { b: [0] }, { mount: 'Ramp landing column' });
+  });
+  [
+    [28, 90, 'PF-4 side end'],
+    [64, 270, 'over PF-4'],
+    [122, 90, 'over PF-4 / PF-3 lines'],
+    [206, 270, 'over PF-2 / PF-1 lines'],
+    [228, 90, 'over PF-1 line'],
+    [290, 270, 'station side end (SSE office)'],
+  ].forEach(([y, d, n]) => P('FOB5', 'S15', 185, y, 'FOB-5 deck: ' + n, { b: [d] }, { mount: 'FOB roof truss' }));
+
+  /* --- New building, parcel, PF-1 end board (Manmad end) --- */
+  P('NBLD', 'S31', 50, LANE.cam1, 'New building area, PF-1 pole 1', { b: [0, 180] }, { pole: 1 });
+  P('NBLD', 'S31', 100, LANE.cam1, 'New building area, PF-1 pole 2', { b: [0, 180] }, { pole: 1 });
+  P('PCL', 'S28', -311, 276, 'Near the parcel office', { b: [0, 180] });
+  [-360, -390, -420].forEach((x, i) => P('PCL', 'S30', x, LANE.cam1, 'PF-1 towards the end board, pole ' + (i + 1), { b: [0, 180] }, { pole: 1 }));
+  [
+    [-350, [0, 180]],
+    [-392, [0, 180]],
+    [-434, [0]],
+  ].forEach(([x, d], i) => P('PCL', 'S29', x, 304, 'Parcel track pole ' + (i + 1), { b: d }, { pole: 1 }));
+  P('PCL', 'S29', -462, 304, 'Parcel track end (PTZ)', { p: 1 }, { pole: 1 });
+  [
+    [-428, 372],
+    [-350, 372],
+    [-428, 418],
+  ].forEach(([x, y], i) => P('PCL', 'S32', x, y, 'Parcel office outside, pole ' + (i + 1), { b: [0, 180] }, { pole: 1 }));
+  P('PCL', 'S32', -350, 418, 'Parcel office outside (PTZ)', { p: 1 }, { pole: 1 });
+
+  /* --- First entry (main forecourt) --- */
+  [
+    [-44, 368, [0, 90]],
+    [32, 368, [180, 90]],
+    [-44, 430, [0, 270]],
+    [32, 430, [180, 270]],
+  ].forEach(([x, y, d], i) => P('ENT1', 'S36', x, y, 'First entry forecourt, pole ' + (i + 1), { b: d }, { pole: 1 }));
+  P('ENT1', 'S36', -28, 394, 'First entry forecourt (PTZ 1)', { p: 1 }, { pole: 1 });
+  P('ENT1', 'S36', 16, 394, 'First entry forecourt (PTZ 2)', { p: 1 }, { pole: 1 });
+
+  /* --- Second entry --- */
+  P('ENT2', 'S34', -118, 368, 'Second entry, pole 1', { b: [90, 0] }, { pole: 1 });
+  P('ENT2', 'S34', -66, 368, 'Second entry, pole 2', { b: [90, 180] }, { pole: 1 });
+  P('ENT2', 'S34', -71, 316, 'Second entry hall', { d: 1 }, { mount: 'Ceiling (indoor)' });
+  P('ENT2', 'S34', -78, 398, 'Second entry (PTZ)', { p: 1 }, { pole: 1 });
+  P('ENT2', 'S35', -112, 432, 'Entry board, gate (Manmad side)', { b: [270] }, { mount: 'Entry-board frame' });
+  P('ENT2', 'S35', -70, 432, 'Entry board, gate (Devlali side)', { b: [270] }, { mount: 'Entry-board frame' });
+
+  /* --- PF-1 exit & back-side parking --- */
+  P('EXPK', 'S37', 110, 276, 'PF-1 exit point (platform side)', { b: [180, 0] });
+  P('EXPK', 'S37', 133, 312, 'PF-1 exit passage', { b: [270, 90] });
+  [
+    [102, 368, [0, 90]],
+    [152, 368, [180]],
+    [102, 430, [0, 270]],
+    [152, 430, [180]],
+  ].forEach(([x, y, d], i) => P('EXPK', 'S38', x, y, 'Back-side parking, pole ' + (i + 1), { b: d }, { pole: 1 }));
+  P('EXPK', 'S38', 142, 398, 'Back-side parking (PTZ)', { p: 1 }, { pole: 1 });
+
+  /* --- PF-4 back side --- */
+  P('PF4B', 'S39', -232, 48, 'PF-4 reservation counter, pole 1', { b: [0, 180] }, { pole: 1 });
+  P('PF4B', 'S39', -200, 48, 'Reservation counter / FOB parking, pole 2', { b: [0, 180] }, { pole: 1 });
+  P('PF4B', 'S39', -146, 48, 'FOB parking, pole 3', { b: [180, 270] }, { pole: 1 });
+  P('PF4B', 'S39', -244, 26, 'Reservation counter (PTZ)', { p: 1 }, { pole: 1 });
+  P('PF4B', 'S39', -134, 20, 'FOB parking (PTZ)', { p: 1 }, { pole: 1 });
+  [
+    [-96, [0, 180], 'Kumbh office'],
+    [-58, [0, 180], 'warehouse'],
+    [-25, [0, 180], 'health centre approach'],
+    [16, [180, 0], 'health centre'],
+  ].forEach(([x, d, n], i) => P('PF4B', 'S40', x, 48, 'PF-4 back side pole ' + (i + 1) + ' (' + n + ')', { b: d }, { pole: 1 }));
+
+  /* --- Holding areas --- */
+  [
+    ['HA1', 'S41'],
+    ['HA2', 'S42'],
+  ].forEach(([z, sv]) => {
+    const [x0, x1] = HAX[z];
+    const xs = [x0 + 8, (x0 + x1) / 2, x1 - 8];
+    const HD = [
+      [
+        [0, 90, 45],
+        [45, 135],
+        [180, 90, 135],
+      ],
+      [
+        [0, 270, 315],
+        [225, 315],
+        [180, 270, 225],
+      ],
+    ];
+    [356, 436].forEach((y, r) =>
+      xs.forEach((x, i) =>
+        P(
+          z,
+          sv,
+          x,
+          y,
+          ZM[z].name + ', ' + (i === 1 ? 'middle' : 'corner') + ' pole ' + (r * 3 + i + 1),
+          { b: HD[r][i] },
+          {
+            pole: 1,
+            note:
+              i === 1
+                ? 'Middle pole: 2 bullets looking inward along both diagonals.'
+                : 'Corner pole: one bullet along each fence line + one looking inward.',
+          }
+        )
+      )
+    );
+    [
+      [x0 + 30, 90],
+      [x1 - 30, 270],
+    ].forEach(([x, d], i) =>
+      P(
+        z,
+        'S43',
+        x,
+        396,
+        ZM[z].name + ', inside pole ' + (i + 1) + ' (PTZ + bullet)',
+        { b: [d], p: 1 },
+        {
+          pole: 1,
+          note: 'Inside the holding area: PTZ for crowd density / zoom on any spot + 1 bullet.',
+        }
+      )
+    );
+  });
+  P('HOP', 'S44', 186, 394, 'Holding-area outside parking pole (8-way)', { b: [0, 90, 180, 270] }, { pole: 1, note: 'One tall 4-way pole: a bullet each way covers the whole parking.' });
+  P('HA2', 'S45', 452, 396, 'Holding area 2 towards the yard (PTZ + bullet)', { b: [0], p: 1 }, { pole: 1 });
+  P('HA2', 'S46', 349.5, 396, 'Between holding area 2 and holding area 1', { b: [180] }, { pole: 1, note: 'On the fence line between the two holding areas, looking into HA-1.' });
+
+  /* --- Yards 1–4 (PTZ at both ends of each yard) --- */
+  [
+    [400, 255],
+    [520, 255],
+    [640, 255],
+    [760, 255],
+    [460, 311],
+    [700, 311],
+  ].forEach(([x, y], i) => P('YD1', 'S47', x, y, 'Yard 1, pole ' + (i + 1), { b: [0, 180] }, { pole: 1 }));
+  P('YD1', 'S47', 338, 283, 'Yard 1, Manmad end (PTZ)', { p: 1 }, { pole: 1 });
+  P('YD1', 'S47', 872, 283, 'Yard 1, Devlali end (PTZ)', { p: 1 }, { pole: 1 });
+
+  [
+    ['YD2', 470, 660],
+    ['YD3', 680, 870],
+  ].forEach(([z, x0, x1]) => {
+    const sv = z === 'YD2' ? 'S48' : 'S49';
+    [
+      [x0 + 40, 372],
+      [x1 - 40, 372],
+      [x0 + 40, 420],
+      [x1 - 40, 420],
+    ].forEach(([x, y], i) => P(z, sv, x, y, ZM[z].name + ', pole ' + (i + 1), { b: [0, 180] }, { pole: 1 }));
+    P(z, sv, x0 + 8, 396, ZM[z].name + ', Manmad end (PTZ)', { p: 1 }, { pole: 1 });
+    P(z, sv, x1 - 8, 396, ZM[z].name + ', Devlali end (PTZ)', { p: 1 }, { pole: 1 });
+  });
+
+  [740, 800, 860, 920].forEach((x, i) => P('YD4', 'S50', x, 81, 'Yard 4, pole ' + (i + 1), { b: [0, 180] }, { pole: 1 }));
+  P('YD4', 'S50', 708, 92, 'Yard 4, Manmad end (PTZ)', { p: 1 }, { pole: 1 });
+  P('YD4', 'S50', 952, 92, 'Yard 4, Devlali end (PTZ)', { p: 1 }, { pole: 1 });
+
+  /* --- Goods office → LC → end shunt (beyond Yard 1) --- */
+  P('GDS', 'S51', 900, 338, 'Goods office (Yard 1 end)', { b: [0, 180], p: 1 }, { pole: 1 });
+  P('GDS', 'S52', 1000, 338, 'Goods line pole, +100 m', { b: [0, 180], p: 1 }, { pole: 1 });
+  P('GDS', 'S53', 1100, 338, 'Goods line pole, +200 m', { b: [0, 180] }, { pole: 1 });
+  P('GDS', 'S54', 1180, 338, 'Goods line pole, +300 m (LC approach)', { b: [0, 180] }, { pole: 1 });
+  P('GDS', 'S55', 1236, 338, 'After the level crossing', { b: [0, 180], p: 1 }, { pole: 1, note: 'Covers both LC gates and the road crossing.' });
+  P('GDS', 'S56', 1270, 256, 'Near the end shunt (buffer stop)', { b: [180], p: 1 }, { pole: 1 });
+
+  /* --- LC → outside PF-4 → PF-4 signal shutter (7 poles ≈ 115 m apart) --- */
+  [1190, 1075, 960, 845, 730, 615, 500].forEach((x, i) =>
+    P(
+      'LCR',
+      'S57',
+      x,
+      48,
+      'LC → PF-4 pole ' + (i + 1) + (i === 0 ? ' (at the LC)' : i === 6 ? ' (PF-4 signal shutter, PF-4 end)' : ''),
+      { b: [0, 180], p: i === 0 || i === 6 ? 1 : 0 },
+      { pole: 1 }
+    )
+  );
+
+  return pts;
+}

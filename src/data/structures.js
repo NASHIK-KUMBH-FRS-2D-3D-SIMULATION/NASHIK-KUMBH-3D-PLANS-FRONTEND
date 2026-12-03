@@ -1,0 +1,79 @@
+import { PLAT } from './frame.js';
+import { FOBS, RLEN } from './fobs.js';
+
+/**
+ * Shared vertical datums and roof structures used by BOTH the 3D builders and the CCTV
+ * coverage engine, so the obstructions the engine tests are the ones the 3D model draws.
+ *
+ * These levels are MODEL ASSUMPTIONS carried over from the survey HTML model — they are not
+ * surveyed levels. Every coverage report states this.
+ */
+
+/** Platform surface above rail level (m). Model assumption — verify against approved platform drawing. */
+export const PLATFORM_LEVEL_M = 0.85;
+/** FOB deck walking surface above ground (m). Model assumption — verify against FOB GA drawing. */
+export const FOB_DECK_LEVEL_M = 7.2;
+/** FOB deck slab structural depth (m) used as an obstruction. Model assumption. */
+export const FOB_DECK_SLAB_M = 0.6;
+/** FOB deck half-width (m) about the FOB centreline (matches the 3D model). */
+export const FOB_DECK_HALF_WIDTH_M = 4.5;
+/** Platform shelter roof underside level (m). Model assumption. */
+export const SHELTER_ROOF_LEVEL_M = PLATFORM_LEVEL_M + 4.7;
+/** Platform shelter roof sheet + purlin depth (m). Model assumption. */
+export const SHELTER_ROOF_DEPTH_M = 0.35;
+
+/** Datum basis text shown wherever these levels drive a calculation. */
+export const LEVEL_BASIS =
+  'MODEL ASSUMPTION — platform 0.85 m, FOB deck 7.2 m, shelter roof 5.55 m; confirm from approved drawings / site levels';
+
+const bandOf = (b) => (b === 'PF4' ? 'PF4' : b === 'PF1' ? 'PF1' : 'ISL');
+
+/**
+ * Platform shelter roof segments, gapped where FOB connectors rise through the roof.
+ * Each entry: `{ band, x0, x1, y0, y1, yc }` in plan coordinates (x m, y plan units).
+ * @returns {Array<{ band: 'PF4'|'ISL'|'PF1', x0: number, x1: number, y0: number, y1: number, yc: number }>}
+ */
+export function shelterSegments() {
+  const blocks = { PF4: [], ISL: [], PF1: [] };
+
+  for (const f of FOBS) {
+    for (const arr of Object.values(blocks)) arr.push([f.x - 7, f.x + 7]);
+    for (const c of f.connectors) {
+      if (c.band === 'END' || c.kind === 'slope') continue;
+      const len =
+        c.kind === 'framp'
+          ? RLEN + 4
+          : c.kind === 'esc'
+            ? 28
+            : c.kind === 'stair'
+              ? c.length || 24
+              : 8;
+      const x0 = c.side > 0 ? f.x + 4 : f.x - 4;
+      blocks[bandOf(c.band)].push([
+        Math.min(x0, x0 + c.side * len) - 3,
+        Math.max(x0, x0 + c.side * len) + 3,
+      ]);
+    }
+  }
+
+  const shelters = [
+    ['PF4', PLAT.PF4[0], PLAT.PF4[1], 72, 102, 78],
+    ['ISL', PLAT.PF23[0], PLAT.PF23[1], 142, 198, 170],
+    ['PF1', PLAT.PF1[0], PLAT.PF1[1], 238, 268, 261],
+  ];
+
+  const out = [];
+  for (const [band, x0, x1, y0, y1, yc] of shelters) {
+    let segs = [[x0 + 40, x1 - 40]];
+    for (const [a, c] of blocks[band]) {
+      segs = segs.flatMap(([s, e]) =>
+        c <= s || a >= e ? [[s, e]] : [[s, a], [c, e]].filter(([u, v]) => v - u > 12)
+      );
+    }
+    for (const [s, e] of segs) out.push({ band, x0: s, x1: e, y0: y0 + 1.5, y1: y1 - 1.5, yc });
+  }
+  return out;
+}
+
+/** Station frontage canopy (plan coords) and its level band (m). Model assumption. */
+export const FRONTAGE_CANOPY = Object.freeze({ x0: -330, x1: 110, y0: 271, y1: 282, z0: 4.4, z1: 4.6 });

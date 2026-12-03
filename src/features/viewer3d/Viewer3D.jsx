@@ -1,0 +1,149 @@
+import { useEffect, useRef, useState } from 'react';
+import { Engine } from '../../engines/3d/index.js';
+import { FONT_SANS } from '../../resources/fonts.js';
+import { useAppStore } from '../../store/useAppStore.js';
+import { SceneSkeleton } from '../../ui/SceneSkeleton.jsx';
+import { CameraCard } from '../plan2d/CameraCard.jsx';
+import { NavControls3D } from './NavControls3D.jsx';
+
+/** Compass points in the survey plan convention: north = Manmad end, east = PF-4 side. */
+const POINTS = [
+  ['North', 'Manmad end'],
+  ['North-east', ''],
+  ['East', 'PF-4 side'],
+  ['South-east', ''],
+  ['South', 'Devlali end'],
+  ['South-west', ''],
+  ['West', 'Station building side'],
+  ['North-west', ''],
+];
+
+/** Current viewing direction beside the compass. */
+function HeadingLabel({ bearing }) {
+  const [dir, place] = POINTS[Math.round(bearing / 45) % 8];
+  return (
+    <div id="hud3" aria-live="polite" title="Viewing direction (plan north = Manmad end)">
+      <b>Facing {dir}</b>
+      <span>
+        {place ? `${place} · ` : ''}
+        {bearing}°
+      </span>
+    </div>
+  );
+}
+
+/**
+ * Mounts the 3D engine. Buildings are shown solid and enclosed. Creating / disposing the engine is safe to repeat
+ * (React StrictMode mounts effects twice in development).
+ */
+export function Viewer3D() {
+  const hostRef = useRef(null);
+  const engineRef = useRef(null);
+  const [bearing, setBearing] = useState(90);
+  const [needleDeg, setNeedleDeg] = useState(-90);
+  /** 'loading' → skeleton, 'fading' → skeleton fades out over the first frames, 'ready' → gone */
+  const [phase, setPhase] = useState('loading');
+
+  const theme = useAppStore((s) => s.theme);
+  const currentRegion = useAppStore((s) => s.currentRegion);
+  const selectedPointId = useAppStore((s) => s.selectedPointId);
+  const layers = useAppStore((s) => s.layers);
+  const cameraDirOverrides = useAppStore((s) => s.cameraDirOverrides);
+  const followActive = useAppStore((s) => s.followActive);
+  const followCommand = useAppStore((s) => s.followCommand);
+
+  useEffect(() => {
+    const host = hostRef.current;
+    if (!host) return undefined;
+    let cancelled = false;
+    /** @type {Engine | null} */
+    let engine = null;
+
+    const start = () => {
+      if (cancelled) return;
+      engine = new Engine(host, {
+        onSelect: (id) => useAppStore.getState().setSelectedPointId(id),
+        onRegion: (z) => useAppStore.getState().setCurrentRegion(z),
+        onFollow: (fs) => {
+          const store = useAppStore.getState();
+          store.setFollowState(fs);
+          if (!fs.active && store.followActive) store.setFollowActive(false);
+        },
+        onHeading: (b, n) => {
+          setBearing(b);
+          setNeedleDeg(n);
+        },
+      });
+      engineRef.current = engine;
+      if (import.meta.env.DEV) window.__nkEngine = engine;
+      const st = useAppStore.getState();
+      engine.setTheme(st.theme === 'dark');
+      engine.setLayers(st.layers);
+      engine.setDragMode(st.dragMode);
+      engine.setDirOverrides(st.cameraDirOverrides);
+      // Solid, enclosed buildings (roofs on, opaque walls)
+      engine.setBim({ cutaway: false, exploded: false, isolate: null, infraOnly: false });
+      engine.setBuildingCutaway(false, false);
+      if (st.currentRegion) engine.focusRegion(st.currentRegion, true);
+      if (st.selectedPointId) engine.select(st.selectedPointId);
+      if (st.followActive) engine.startFollow();
+    };
+
+    // Canvas-drawn 3D text (name boards) needs the brand font loaded before it is painted
+    const fontReady = document.fonts?.load
+      ? document.fonts.load(`700 58px ${FONT_SANS}`).catch(() => undefined)
+      : Promise.resolve();
+    // Let the skeleton paint before the (synchronous) scene build, then fade it out after the first frames
+    fontReady
+      .then(() => new Promise((r) => window.setTimeout(r, 60)))
+      .then(() => {
+        start();
+        if (cancelled) return;
+        window.setTimeout(() => !cancelled && setPhase('fading'), 30);
+        window.setTimeout(() => !cancelled && setPhase('ready'), 650);
+      });
+
+    return () => {
+      cancelled = true;
+      engine?.dispose();
+      engineRef.current = null;
+    };
+  }, []);
+
+  useEffect(() => engineRef.current?.setTheme(theme === 'dark'), [theme]);
+  useEffect(() => engineRef.current?.setLayers(layers), [layers]);
+  useEffect(() => engineRef.current?.setDirOverrides(cameraDirOverrides), [cameraDirOverrides]);
+  useEffect(() => {
+    const e = engineRef.current;
+    if (!e || e.region === currentRegion) return;
+    e.focusRegion(currentRegion);
+  }, [currentRegion]);
+  useEffect(() => engineRef.current?.select(selectedPointId), [selectedPointId]);
+  useEffect(() => {
+    const e = engineRef.current;
+    if (!e) return;
+    if (followActive) e.startFollow();
+    else if (e.follow.active) e.stopFollow();
+  }, [followActive]);
+
+  useEffect(() => {
+    const e = engineRef.current;
+    if (!e || !followCommand.seq) return;
+    if (followCommand.action === 'pause') e.followPause();
+    else if (followCommand.action === 'slower') e.followSlower();
+    else if (followCommand.action === 'faster') e.followFaster();
+  }, [followCommand]);
+
+  return (
+    <>
+      <div id="v3" ref={hostRef} tabIndex={0} aria-label="3D digital twin" />
+
+      <HeadingLabel bearing={bearing} />
+
+      {phase !== 'ready' ? <SceneSkeleton fading={phase === 'fading'} /> : null}
+      <NavControls3D engineRef={engineRef} needleDeg={needleDeg} />
+
+      <CameraCard />
+    </>
+  );
+}
