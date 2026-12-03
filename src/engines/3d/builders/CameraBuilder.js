@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { computeCameraCoveragePolygon, getObstructionBoxes } from '../../../domain/coverageEngine.js';
 import { PLAN } from '../../../domain/plan.js';
 import { FRONTAGE_CANOPY, shelterSegments } from '../../../data/structures.js';
-import { addBox, baseAt, DT, isDeckAt, ROOF, toXZ, ZS } from './helpers3d.js';
+import { addBox, baseAt, DT, isDeckAt, shelterProfile, toXZ, ZS } from './helpers3d.js';
 
 /**
  * Builds realistic 3D camera hardware (Bullet, Dome, PTZ), instanced octagonal GI poles,
@@ -180,12 +180,11 @@ export function buildCameras({ groups, materials }) {
   // Underside of the roof a camera point stands under (platform shelter or frontage canopy)
   const segs = shelterSegments();
   const c = FRONTAGE_CANOPY;
-  const roofAt = (x, y) =>
-    segs.some((g) => x >= g.x0 && x <= g.x1 && y >= g.y0 && y <= g.y1)
-      ? ROOF
-      : x >= c.x0 && x <= c.x1 && y >= c.y0 && y <= c.y1
-        ? c.z0
-        : null;
+  const roofAt = (x, y) => {
+    const seg = segs.find((g) => x >= g.x0 && x <= g.x1 && y >= g.y0 && y <= g.y1);
+    if (seg) return shelterProfile(seg).underside(y * ZS);
+    return x >= c.x0 && x <= c.x1 && y >= c.y0 && y <= c.y1 ? c.z0 : null;
+  };
 
   for (const p of PLAN.points) {
     const [X, Z] = toXZ(p.x, p.y);

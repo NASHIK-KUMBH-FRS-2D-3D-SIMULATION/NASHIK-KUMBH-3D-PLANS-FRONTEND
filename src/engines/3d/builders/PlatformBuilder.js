@@ -1,12 +1,29 @@
 import * as THREE from 'three';
 import { SHELTER_ROOF_DEPTH_M, shelterSegments } from '../../../data/structures.js';
 import { PLATS } from '../../../data/site.js';
-import { addBox, PH, ROOF, toXZ } from './helpers3d.js';
+import { addBox, addSlope, PH, shelterProfile, toXZ, ZS } from './helpers3d.js';
 
 /**
- * Builds platforms, yellow safety edges, solid shelter roofs (gapped at FOB connectors),
- * InstancedMesh shelter columns, and the station frontage canopy.
+ * Platforms and platform shelters (footprints unchanged; geometry and finishes only).
+ *
+ * Platform (IRSOD BG 2022 Ch II items 3–6; IRWM Jan 2026 para 410(2)(a), 413(3)(d)):
+ * - maroon masonry wall face, light coping, yellow high-contrast edge strip
+ * - trolley demarcation line 1.8 m from the platform edge (IRWM 413(3)(d)(v)) — VERIFIED
+ * - platform ends ramped 1 in 6 for a 1.2 m wide strip along each track face, the rest of the end
+ *   fenced (IRSOD Ch II note (b) to items 4–6: ramp ≥ 1 m wide at 1 in 6, rest ramped or fenced) — VERIFIED
+ * - tactile guiding strip (offset and tile size: ENGINEERING REFERENCE REQUIRED – NOT VERIFIED)
+ * - columns painted in a contrasting colour from floor to 900 mm (IRWM 410(2)(a)) — VERIFIED
+ *
+ * Shelter: pitched corrugated roof on a central column line with blue steel framing (see
+ * StationDetailBuilder), ridge cap, eave gutters and a sawtooth valance. Member sizes, bay spacing
+ * and pitch are ENGINEERING REFERENCE REQUIRED – NOT VERIFIED (RDSO shelter drawings not obtained).
  */
+
+/** Which long faces of each platform adjoin a running line (plan y of the face). */
+const TRACK_FACES = { PF4: ['y1'], PF23: ['y0', 'y1'], PF1: ['y0'] };
+/** Ramp strip width along a track face (m); IRSOD asks for not less than 1 m. */
+const RAMP_W = 1.2;
+
 export function buildPlatforms({ groups, materials }) {
   /** Texture clone tiled to a surface of `w` × `d` metres (one tile ≈ `tile` m). */
   const tiled = (base, w, d, tile) => {
@@ -15,66 +32,179 @@ export function buildPlatforms({ groups, materials }) {
     t.repeat.set(Math.max(1, w / tile), Math.max(1, d / tile));
     return t;
   };
-  const faceMat = materials.standard(0x9c978f, { roughness: 0.95 });
-  const copingMat = materials.standard(0xe7e4de, { roughness: 0.8 });
+  const faceMat = materials.standard(0x7b2e24, { roughness: 0.9 });
+  const copingMat = materials.standard(0xe9e7e2, { roughness: 0.8 });
   const edgeMat = materials.standard(0xf2c230, { roughness: 0.7 });
-  const fasciaMat = materials.standard(0x2f5d8a, { metalness: 0.4, roughness: 0.5 });
+  const lineMat = materials.standard(0xf7f7f5, { roughness: 0.7 });
+  const tactileMat = materials.standard(0xe0b11c, { roughness: 0.85 });
+  const railMat = materials.standard(0x9aa3ad, { metalness: 0.6, roughness: 0.4 });
   const colMat = materials.standard(0x2f5d8a, { metalness: 0.5, roughness: 0.45 });
+  const bandMat = materials.standard(0xf2c230, { roughness: 0.6 });
+  const plateMat = materials.standard(0x4b5563, { metalness: 0.6, roughness: 0.5 });
+
+  const ramp = PH * 6; // 1 in 6 from ground to platform level
+  const rails = [];
+  const fence = (ax, ay, bx, by) => rails.push([ax, ay, bx, by]);
 
   for (const p of PLATS) {
     const len = p.x1 - p.x0;
-    const wid = (p.y1 - p.y0) * 0.4;
-    // Concrete deck on a masonry face
-    addBox(p.x0, p.y0, p.x1, p.y1, 0, PH - 0.06, faceMat, groups.struct);
-    const deckMat = materials.standard(0xeefcf5, {
-      map: tiled(materials.tex.concrete(), len, wid, 4),
-      roughness: 0.9,
-    });
-    addBox(p.x0, p.y0, p.x1, p.y1, PH - 0.06, PH, deckMat, groups.struct);
-    // Light coping stone at the edge, then the yellow warning line
-    for (const [a, b, c, d] of [
-      [p.y0, p.y0 + 0.9, p.y0 + 0.9, p.y0 + 1.6],
-      [p.y1 - 0.9, p.y1, p.y1 - 1.6, p.y1 - 0.9],
-    ]) {
-      addBox(p.x0, a, p.x1, b, PH, PH + 0.025, copingMat, groups.struct, false);
-      addBox(p.x0, c, p.x1, d, PH, PH + 0.02, edgeMat, groups.struct, false);
+    const wid = (p.y1 - p.y0) * ZS;
+    const deckMat = materials.standard(0xf4f4f2, { map: tiled(materials.tex.concrete(), len, wid, 4), roughness: 0.9 });
+    const faces = (TRACK_FACES[p.z] ?? []).map((k) => p[k]);
+    const sw = RAMP_W / ZS; // strip width in plan units
+    /** Track-face strips (plan y intervals) that are ramped at the platform ends. */
+    const strips = faces.map((y) => (y === p.y0 ? [p.y0, p.y0 + sw] : [p.y1 - sw, p.y1]));
+    const solidYs = strips.reduce(
+      (iv, [a, b]) => iv.flatMap(([u, v]) => (b <= u || a >= v ? [[u, v]] : [[u, a], [b, v]].filter(([m, n]) => n - m > 0.01))),
+      [[p.y0, p.y1]]
+    );
+    const slab = (xa, xb, ya, yb) => {
+      addBox(xa, ya, xb, yb, 0, PH - 0.06, faceMat, groups.struct);
+      addBox(xa, ya, xb, yb, PH - 0.06, PH, deckMat, groups.struct);
+    };
+
+    if (!faces.length) {
+      slab(p.x0, p.x1, p.y0, p.y1);
+      continue;
+    }
+    // Full-height deck between the end ramps, and the fenced (unramped) part of each end
+    const xa = p.x0 + ramp;
+    const xb = p.x1 - ramp;
+    slab(xa, xb, p.y0, p.y1);
+    for (const [ya, yb] of solidYs) {
+      slab(p.x0, xa, ya, yb);
+      slab(xb, p.x1, ya, yb);
+      fence(p.x0, ya, p.x0, yb);
+      fence(p.x1, ya, p.x1, yb);
+    }
+    // 1 in 6 end ramps along the track faces, fenced on the inner side where the deck stands higher
+    for (const [ya, yb] of strips) {
+      addSlope(p.x0, xa, 0.02, PH, ya, yb, PH, deckMat, groups.struct);
+      addSlope(xb, p.x1, PH, 0.02, ya, yb, PH, deckMat, groups.struct);
+      const inner = ya === p.y0 ? yb : ya;
+      fence(p.x0, inner, xa, inner);
+      fence(xb, inner, p.x1, inner);
+    }
+
+    // Edge finishes along each track face (full-height length), coping only on back faces
+    for (const y of [p.y0, p.y1]) {
+      const dir = y === p.y0 ? 1 : -1;
+      const band = (d0, d1, h, mat) => {
+        const ya = y + (dir * d0) / ZS;
+        const yb = y + (dir * d1) / ZS;
+        addBox(xa, Math.min(ya, yb), xb, Math.max(ya, yb), PH, PH + h, mat, groups.struct, false);
+      };
+      band(-0.05, 0.45, 0.03, copingMat);
+      if (!faces.includes(y)) continue;
+      band(0.45, 0.6, 0.033, edgeMat);
+      band(1.8, 1.9, 0.032, lineMat);
+      band(2.4, 2.7, 0.035, tactileMat);
     }
   }
+
+  // Galvanised pipe railings: posts every ~1.5 m, top and mid rails at 1.1 m / 0.55 m
+  const unit = new THREE.BoxGeometry(1, 1, 1);
+  const railM = [];
+  const d = new THREE.Object3D();
+  const bar = (ax, ay, az, bx, by, bz, t) => {
+    const a = new THREE.Vector3(ax, ay, az);
+    const b = new THREE.Vector3(bx, by, bz);
+    d.position.copy(a).add(b).multiplyScalar(0.5);
+    d.quaternion.setFromUnitVectors(new THREE.Vector3(1, 0, 0), b.clone().sub(a).normalize());
+    d.scale.set(Math.max(0.01, a.distanceTo(b)), t, t);
+    d.updateMatrix();
+    railM.push(d.matrix.clone());
+  };
+  for (const [ax, ay, bx, by] of rails) {
+    const [AX, AZ] = toXZ(ax, ay);
+    const [BX, BZ] = toXZ(bx, by);
+    const L = Math.hypot(BX - AX, BZ - AZ);
+    const n = Math.max(1, Math.round(L / 1.5));
+    for (let k = 0; k <= n; k++) {
+      const x = AX + ((BX - AX) * k) / n;
+      const z = AZ + ((BZ - AZ) * k) / n;
+      bar(x, PH, z, x, PH + 1.1, z, 0.05);
+    }
+    for (const h of [0.55, 1.1]) bar(AX, PH + h, AZ, BX, PH + h, BZ, 0.045);
+  }
+  if (railM.length) {
+    const im = new THREE.InstancedMesh(unit, railMat, railM.length);
+    railM.forEach((m, i) => im.setMatrixAt(i, m));
+    groups.struct.add(im);
+  }
+
+  // ---- Pitched shelter roofs ----
+  const sheetMat = materials.standard(0x4f8fd0, {
+    map: tiled(materials.tex.corrugated(), 1, 1, 1),
+    metalness: 0.4,
+    roughness: 0.5,
+  });
+  sheetMat.map.repeat.set(1, 1);
+  const ridgeMat = materials.standard(0x2f5d8a, { metalness: 0.45, roughness: 0.45 });
+  const gutterMat = materials.standard(0xd9dde2, { metalness: 0.5, roughness: 0.45 });
+  const valanceMat = new THREE.MeshStandardMaterial({ alphaTest: 0.5, side: THREE.DoubleSide, roughness: 0.7 });
 
   const colPts = [];
   for (const seg of shelterSegments()) {
     const len = seg.x1 - seg.x0;
-    // Light corrugated roof sheets (ribs run across the platform) under a blue steel frame
-    const roofMat = materials.standard(0xa9c8e6, {
-      map: tiled(materials.tex.corrugated(), len, 1, 2.4),
-      bumpMap: materials.tex.corrugated(),
-      bumpScale: 1.5,
-      metalness: 0.45,
-      roughness: 0.45,
-    });
-    addBox(seg.x0, seg.y0, seg.x1, seg.y1, ROOF, ROOF + SHELTER_ROOF_DEPTH_M * 0.5, roofMat, groups.struct, false);
-    // Fascia boards along both long edges
-    for (const y of [seg.y0, seg.y1]) {
-      addBox(seg.x0, y - 0.4, seg.x1, y + 0.4, ROOF - 0.12, ROOF + SHELTER_ROOF_DEPTH_M, fasciaMat, groups.struct, false);
+    const pr = shelterProfile(seg);
+    const cx = (seg.x0 + seg.x1) / 2;
+    // Two roof planes, ribs running down the slope
+    for (const [za, zb] of [
+      [pr.z0, pr.zr],
+      [pr.z1, pr.zr],
+    ]) {
+      const L = Math.hypot(zb - za, pr.rise);
+      const geo = new THREE.BoxGeometry(len, SHELTER_ROOF_DEPTH_M * 0.2, L + 0.15);
+      const uv = geo.attributes.uv;
+      for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * (len / 0.9), uv.getY(i));
+      const m = new THREE.Mesh(geo, sheetMat);
+      m.position.set(cx, (pr.underside(za) + pr.ridge) / 2 + 0.04, (za + zb) / 2);
+      m.rotation.x = Math.atan2(pr.rise, Math.abs(zb - za)) * (zb > za ? -1 : 1);
+      m.castShadow = true;
+      m.receiveShadow = true;
+      groups.struct.add(m);
+      // Eave gutter and sawtooth valance
+      addBox(seg.x0, za / ZS - 0.12 / ZS, seg.x1, za / ZS + 0.12 / ZS, pr.underside(za) - 0.1, pr.underside(za) + 0.06, gutterMat, groups.struct, false);
+      const vt = materials.trackTexture(materials.tex.valance().clone());
+      vt.needsUpdate = true;
+      vt.repeat.set(len / 0.35, 1);
+      const vm = materials.trackMaterial(valanceMat.clone());
+      vm.map = vt;
+      const val = new THREE.Mesh(new THREE.PlaneGeometry(len, 0.42), vm);
+      val.position.set(cx, pr.underside(za) - 0.24, za + (za < pr.zr ? -0.13 : 0.13));
+      groups.struct.add(val);
     }
-    for (let x = seg.x0 + 4; x <= seg.x1 - 3; x += 15) colPts.push([x, seg.yc]);
+    // Ridge cap
+    addBox(seg.x0, pr.zr / ZS - 0.25 / ZS, seg.x1, pr.zr / ZS + 0.25 / ZS, pr.ridge + 0.02, pr.ridge + 0.14, ridgeMat, groups.struct, false);
+    for (let x = seg.x0 + 4; x <= seg.x1 - 3; x += 15) colPts.push([x, seg.yc, pr.underside(seg.yc * ZS)]);
   }
 
-  const im = new THREE.InstancedMesh(
-    new THREE.CylinderGeometry(0.18, 0.18, ROOF - PH, 10),
-    colMat,
-    Math.max(1, colPts.length)
-  );
-  im.count = colPts.length;
-  const dummy = new THREE.Object3D();
-  colPts.forEach(([x, y], i) => {
+  valanceMat.dispose(); // template only; each valance uses a tracked clone
+
+  // Shelter columns on base plates, painted in contrast from floor to 900 mm
+  const n = Math.max(1, colPts.length);
+  const colIM = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.17, 0.17, 1, 10), colMat, n);
+  const bandIM = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.175, 0.175, 0.9, 10), bandMat, n);
+  const plateIM = new THREE.InstancedMesh(new THREE.BoxGeometry(0.5, 0.03, 0.5), plateMat, n);
+  [colIM, bandIM, plateIM].forEach((m) => (m.count = colPts.length));
+  colPts.forEach(([x, y, top], i) => {
     const [X, Z] = toXZ(x, y);
-    dummy.position.set(X, PH + (ROOF - PH) / 2, Z);
-    dummy.updateMatrix();
-    im.setMatrixAt(i, dummy.matrix);
+    d.quaternion.identity();
+    d.position.set(X, (PH + top) / 2, Z);
+    d.scale.set(1, top - PH, 1);
+    d.updateMatrix();
+    colIM.setMatrixAt(i, d.matrix);
+    d.scale.set(1, 1, 1);
+    d.position.set(X, PH + 0.45, Z);
+    d.updateMatrix();
+    bandIM.setMatrixAt(i, d.matrix);
+    d.position.set(X, PH + 0.015, Z);
+    d.updateMatrix();
+    plateIM.setMatrixAt(i, d.matrix);
   });
-  im.castShadow = true;
-  groups.struct.add(im);
+  colIM.castShadow = true;
+  groups.struct.add(colIM, bandIM, plateIM);
 
   // Station frontage canopy + support columns
   const canopyMat = materials.standard(0x7d97b8, {

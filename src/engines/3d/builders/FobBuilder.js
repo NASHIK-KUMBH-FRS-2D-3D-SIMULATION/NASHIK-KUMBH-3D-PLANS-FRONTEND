@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { cy } from '../../../data/frame.js';
 import { FOBS } from '../../../data/fobs.js';
-import { addBox, addMesh, addSlope, baseAt, DT, PH, ZS } from './helpers3d.js';
+import { addBox, addMesh, addSlope, baseAt, DECK_D, DT, PH, ZS } from './helpers3d.js';
 
 /**
  * Builds the 5 Indian Railways FOBs: concrete decks, steel railings, solid roof sheets,
@@ -14,10 +14,6 @@ export function buildFobs({ groups, materials, labels }) {
   const deckMat = materials.standard(0xdce8e2, { roughness: 0.9 });
   const girderMat = materials.standard(0x8a3b2e, { roughness: 0.7, metalness: 0.2 });
   const frameMat = materials.standard(0x2f5d8a, { metalness: 0.5, roughness: 0.45 });
-  const roofSheetMat = materials.standard(0xa9c8e6, {
-    roughness: 0.5,
-    metalness: 0.4,
-  });
   const railFMat = materials.standard(0xe9edf0, { metalness: 0.4, roughness: 0.45 });
   const colMat = materials.standard(0x8a3b2e, { metalness: 0.2, roughness: 0.65 });
   const glassMat = materials.trackMaterial(
@@ -46,38 +42,82 @@ export function buildFobs({ groups, materials, labels }) {
   const journeys = [];
 
   /**
-   * Standard staircase from the deck edge `xs` running `Lx` metres along track down to `fh`,
-   * across plan band [a0, a1]: instanced concrete steps, waist slab and two handrails.
+   * Staircase from the deck edge `xs` running `Lx` metres along track down to `fh`, across plan
+   * band [a0, a1], inside the same footprint as before: flights of at most 12 risers (≈ 160 mm)
+   * on ≈ 300 mm treads, level landings between flights, a waist slab and steel stringers under each
+   * flight, posts under each landing and handrails following flights and landings.
+   * Riser / tread / flight limits: ENGINEERING REFERENCE REQUIRED – NOT VERIFIED (BIS / RDSO).
+   * Returns the walking line (foot → deck) for the passenger journeys.
    */
   const buildStair = (g, xs, Lx, a0, a1, fh) => {
-    const n = Math.round(Math.abs(Lx) / 0.6);
-    const im = new THREE.InstancedMesh(
-      new THREE.BoxGeometry(Math.abs(Lx) / n + 0.02, 0.18, (a1 - a0) * ZS),
-      stepMat,
-      n
-    );
+    const dir = Math.sign(Lx); // +1: the stair runs towards +x away from the deck
+    const L = Math.abs(Lx);
+    const H = DT - fh;
+    const nR = Math.max(1, Math.round(H / 0.16));
+    const rise = H / nR;
+    const tread = Math.min(0.3, L / nR);
+    const flights = Math.ceil(nR / 12);
+    const landing = flights > 1 ? (L - nR * tread) / (flights - 1) : 0;
+    const zc = ((a0 + a1) / 2) * ZS;
+    const width = (a1 - a0) * ZS;
+
+    // Walk down from the deck: per flight a run of steps, then a landing
+    const stepsAt = [];
+    const line = [[xs, DT]];
+    let x = xs;
+    let h = DT;
+    let left = nR;
+    for (let f = 0; f < flights; f++) {
+      const r = Math.ceil(left / (flights - f));
+      left -= r;
+      const xa = x;
+      const ha = h;
+      for (let k = 0; k < r; k++) {
+        stepsAt.push([x + dir * tread * (k + 0.5), h - rise * (k + 1)]);
+      }
+      x += dir * tread * r;
+      h -= rise * r;
+      line.push([x, h]);
+      addSlope(xa, x, ha - 0.25, h - 0.25, a0, a1, 0.25, stairSlabMat, g); // waist slab
+      for (const yy of [a0, a1]) addSlope(xa, x, ha - 0.05, h - 0.05, yy - 0.12, yy + 0.12, 0.42, girderMat, g); // stringers
+      if (f < flights - 1) {
+        addBox(Math.min(x, x + dir * landing), a0, Math.max(x, x + dir * landing), a1, h - 0.2, h, stairSlabMat, g);
+        const xm = x + (dir * landing) / 2;
+        const base = baseAt(xm, (a0 + a1) / 2);
+        for (const yy of [a0 + 0.6, a1 - 0.6]) {
+          addMesh(new THREE.BoxGeometry(0.3, h - 0.2 - base, 0.3), colMat, xm, base + (h - 0.2 - base) / 2, yy * ZS, g);
+        }
+        x += dir * landing;
+        line.push([x, h]);
+      }
+    }
+
+    const im = new THREE.InstancedMesh(new THREE.BoxGeometry(tread + 0.01, rise, width), stepMat, stepsAt.length);
     const dummy = new THREE.Object3D();
-    for (let i = 0; i < n; i++) {
-      const xx = xs + (Lx * (i + 0.5)) / n;
-      const h = DT - ((DT - fh) * (i + 0.5)) / n;
-      dummy.position.set(xx, h - 0.09, ((a0 + a1) / 2) * ZS);
+    stepsAt.forEach(([sx, top], i) => {
+      dummy.position.set(sx, top + rise / 2, zc);
       dummy.updateMatrix();
       im.setMatrixAt(i, dummy.matrix);
-    }
+    });
     im.castShadow = true;
     im.receiveShadow = true;
     g.add(im);
 
-    addSlope(xs, xs + Lx, DT - 0.2, fh, a0, a1, 0.25, stairSlabMat, g);
-    for (const yy of [a0 + 0.2, a1 - 0.2]) {
-      addSlope(xs, xs + Lx, DT + 1, fh + 1, yy - 0.15, yy + 0.15, 0.07, railFMat, g);
+    // Handrails 1 m above the nosing line on both sides, with posts at every change of slope
+    for (let i = 1; i < line.length; i++) {
+      const [pxa, pha] = line[i - 1];
+      const [pxb, phb] = line[i];
+      for (const yy of [a0 + 0.2, a1 - 0.2]) {
+        addSlope(pxa, pxb, pha + 1, phb + 1, yy - 0.05, yy + 0.05, 0.06, railFMat, g);
+        addBox(pxb - 0.04, yy - 0.1, pxb + 0.04, yy + 0.1, phb, phb + 1, railFMat, g, false);
+      }
     }
     return {
       yc: (a0 + a1) / 2,
-      up: [
-        [xs + Lx, (a0 + a1) / 2, fh],
-        [xs, (a0 + a1) / 2, DT],
-      ],
+      up: line
+        .slice()
+        .reverse()
+        .map(([lx, lh]) => /** @type {[number, number, number]} */ ([lx, (a0 + a1) / 2, lh])),
     };
   };
 
@@ -86,6 +126,26 @@ export function buildFobs({ groups, materials, labels }) {
   const escStepGeo = new THREE.BoxGeometry(0.42, 0.12, 1);
   const escStepMat = materials.standard(0xd1d5db, { metalness: 0.6, roughness: 0.35 });
   const escEdgeMat = materials.standard(0xfacc15, { roughness: 0.6 });
+
+  const stiffMat = materials.standard(0x6e2c22, { roughness: 0.7, metalness: 0.25 });
+  const pedestalMat = materials.standard(0xb9b5ae, { roughness: 0.95 });
+  const gutterMat = materials.standard(0xd9dde2, { metalness: 0.5, roughness: 0.45 });
+  const fobSheetMat = materials.standard(0x4f8fd0, { map: materials.tex.corrugated(), metalness: 0.4, roughness: 0.5 });
+  /** Roof rise from eaves to ridge (m): ENGINEERING REFERENCE REQUIRED – NOT VERIFIED. */
+  const FOB_ROOF_RISE = 0.9;
+  /** Web stiffener positions on the girder faces, and truss members (instanced after the loop). */
+  const stiffeners = [];
+  const truss = [];
+  const tq = new THREE.Object3D();
+  const trussBeam = (ax, ay, az, bx, by, bz, t) => {
+    const a = new THREE.Vector3(ax, ay, az);
+    const b = new THREE.Vector3(bx, by, bz);
+    tq.position.copy(a).add(b).multiplyScalar(0.5);
+    tq.quaternion.setFromUnitVectors(new THREE.Vector3(1, 0, 0), b.clone().sub(a).normalize());
+    tq.scale.set(a.distanceTo(b), t, t);
+    tq.updateMatrix();
+    truss.push(tq.matrix.clone());
+  };
 
   /** Thin steel members for the lattice parapets, one instanced mesh for all FOBs. */
   const lattice = [];
@@ -107,12 +167,67 @@ export function buildFobs({ groups, materials, labels }) {
     const x1 = f.x + 4;
     const ends = [];
 
-    addBox(x0, f.top, x1, f.bot, DT - 0.7, DT - 0.06, girderMat, g);
+    // Deck: plate girders with bottom flanges and web stiffeners, walking surface on top. The whole
+    // structural depth stays within FOB_DECK_SLAB_M so the 6.25 m + 275 mm clearance holds.
+    addBox(x0, f.top, x1, f.bot, DT - DECK_D, DT - 0.06, girderMat, g);
     addBox(x0, f.top, x1, f.bot, DT - 0.06, DT, deckMat, g);
-    addBox(x0 - 0.4, f.top, x1 + 0.4, f.bot, DT + 3.3, DT + 3.4, roofSheetMat, g, false);
-    // Blue roof frame: edge beams along the bridge and cross rafters on top of the sheets
-    for (const x of [x0 - 0.3, x1 + 0.3]) addBox(x - 0.12, f.top, x + 0.12, f.bot, DT + 3.25, DT + 3.62, frameMat, g, false);
-    for (let y = f.top; y <= f.bot; y += 15) addBox(x0 - 0.4, y - 0.3, x1 + 0.4, y + 0.3, DT + 3.4, DT + 3.56, frameMat, g, false);
+    for (const [a, b] of [
+      [x0 - 0.06, x0 + 0.3],
+      [x1 - 0.3, x1 + 0.06],
+    ]) {
+      addBox(a, f.top, b, f.bot, DT - DECK_D, DT - DECK_D + 0.05, stiffMat, g, false);
+      addBox(a, f.top, b, f.bot, DT - 0.1, DT - 0.05, stiffMat, g, false);
+    }
+    for (let z = f.top * ZS + 1.5; z < f.bot * ZS - 1; z += 3) {
+      for (const x of [x0 - 0.03, x1 + 0.03]) stiffeners.push([x, z]);
+    }
+
+    // Pitched roof on steel trusses. The horizontal bottom chord stays at DT + 3.3 (JBs and
+    // cable runs hang from it); top chords at the roof pitch with king post and diagonals.
+    // Pitch and member sizes: ENGINEERING REFERENCE REQUIRED – NOT VERIFIED.
+    const ex0 = x0 - 0.4;
+    const ex1 = x1 + 0.4;
+    const eaveH = DT + 3.4;
+    const ridgeH = eaveH + FOB_ROOF_RISE;
+    const zt = f.top * ZS;
+    const zb = f.bot * ZS;
+    for (const x of [x0 - 0.3, x1 + 0.3]) addBox(x - 0.12, f.top, x + 0.12, f.bot, DT + 3.25, DT + 3.45, frameMat, g, false);
+    for (let y = f.top; y <= f.bot; y += 15) {
+      const z = y * ZS;
+      addBox(ex0, y - 0.15, ex1, y + 0.15, DT + 3.3, DT + 3.42, frameMat, g, false); // bottom chord
+      trussBeam(ex0, eaveH, z, f.x, ridgeH, z, 0.13);
+      trussBeam(ex1, eaveH, z, f.x, ridgeH, z, 0.13);
+      trussBeam(f.x, DT + 3.42, z, f.x, ridgeH, z, 0.09);
+      for (const xe of [ex0, ex1]) {
+        const xm = (xe + f.x) / 2;
+        trussBeam(xm, DT + 3.42, z, xm, (eaveH + ridgeH) / 2, z, 0.07);
+        trussBeam(xm, DT + 3.42, z, f.x, ridgeH, z, 0.06);
+      }
+    }
+    const W = Math.hypot(f.x - ex0, FOB_ROOF_RISE);
+    const Lz = zb - zt + 0.3;
+    for (const side of [-1, 1]) {
+      const geo = new THREE.BoxGeometry(Lz, 0.06, W + 0.1).rotateY(Math.PI / 2);
+      const uv = geo.attributes.uv;
+      for (let i = 0; i < uv.count; i++) uv.setX(i, uv.getX(i) * (Lz / 0.9));
+      const sheet = new THREE.Mesh(geo, fobSheetMat);
+      sheet.position.set(f.x + (side * (f.x - ex0)) / 2, (eaveH + ridgeH) / 2 + 0.06, (zt + zb) / 2);
+      sheet.rotation.z = -side * Math.atan2(FOB_ROOF_RISE, f.x - ex0);
+      sheet.castShadow = true;
+      sheet.receiveShadow = true;
+      g.add(sheet);
+      const xe = side < 0 ? ex0 : ex1;
+      addBox(xe - 0.12, f.top, xe + 0.12, f.bot, eaveH - 0.12, eaveH + 0.04, gutterMat, g, false);
+      const vt = materials.trackTexture(materials.tex.valance().clone());
+      vt.needsUpdate = true;
+      vt.repeat.set(Lz / 0.35, 1);
+      const vm = materials.trackMaterial(new THREE.MeshStandardMaterial({ map: vt, alphaTest: 0.5, side: THREE.DoubleSide, roughness: 0.7 }));
+      const val = new THREE.Mesh(new THREE.PlaneGeometry(Lz, 0.42), vm);
+      val.rotation.y = Math.PI / 2;
+      val.position.set(xe + side * 0.14, eaveH - 0.25, (zt + zb) / 2);
+      g.add(val);
+    }
+    addBox(f.x - 0.25, f.top, f.x + 0.25, f.bot, ridgeH + 0.03, ridgeH + 0.15, frameMat, g, false);
 
     // Lattice parapet as on Indian Railways FOBs: kick plate, top and mid rails, posts and diagonals
     for (const x of [x0 + 0.15, x1 - 0.15]) {
@@ -141,10 +256,14 @@ export function buildFobs({ groups, materials, labels }) {
     const colYs = [f.top + 2, f.bot - 2, 102, 170, 238, 30, 60, 290].filter(
       (y) => y >= f.top && y <= f.bot && !(y > 106 && y < 138) && !(y > 202 && y < 234)
     );
+    // Piers: concrete pedestal, steel column, cap plate under the girder (foundation not modelled)
     for (const y of colYs) {
       for (const x of [x0 + 0.6, x1 - 0.6]) {
         const b = baseAt(x, y);
-        addMesh(new THREE.CylinderGeometry(0.35, 0.35, DT - 0.7 - b, 10), colMat, x, b + (DT - 0.7 - b) / 2, y * ZS, g);
+        const top = DT - DECK_D - 0.2;
+        addMesh(new THREE.BoxGeometry(1.1, 0.5, 1.1), pedestalMat, x, b + 0.25, y * ZS, g);
+        addMesh(new THREE.CylinderGeometry(0.35, 0.35, top - b - 0.5, 10), colMat, x, (b + 0.5 + top) / 2, y * ZS, g);
+        addMesh(new THREE.BoxGeometry(1.0, 0.2, 1.0), stiffMat, x, top + 0.1, y * ZS, g, false);
       }
     }
 
@@ -243,6 +362,20 @@ export function buildFobs({ groups, materials, labels }) {
       });
     }
   }
+
+  const trussIM = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), frameMat, truss.length);
+  truss.forEach((m, i) => trussIM.setMatrixAt(i, m));
+  trussIM.castShadow = true;
+  groups.fob.add(trussIM);
+  const stiffIM = new THREE.InstancedMesh(new THREE.BoxGeometry(0.06, DECK_D - 0.12, 0.2), stiffMat, stiffeners.length);
+  stiffeners.forEach(([x, z], i) => {
+    tq.position.set(x, DT - DECK_D / 2, z);
+    tq.quaternion.identity();
+    tq.scale.set(1, 1, 1);
+    tq.updateMatrix();
+    stiffIM.setMatrixAt(i, tq.matrix);
+  });
+  groups.fob.add(stiffIM);
 
   const latticeIM = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), railFMat, lattice.length);
   lattice.forEach((m, i) => latticeIM.setMatrixAt(i, m));

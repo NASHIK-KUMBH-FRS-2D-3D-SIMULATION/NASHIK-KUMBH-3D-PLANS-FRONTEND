@@ -35,6 +35,9 @@ export const BAND = Object.freeze({
  */
 export const cy = (b) => (BAND[b][0] + BAND[b][1]) / 2;
 
+/** Main running lines (plan y), as drawn in the master plan. */
+export const MAIN_LINES_Y = Object.freeze([116, 128, 212, 224]);
+
 /** Across-track scale: 1 plan unit ≈ 0.4 m. */
 export const KY = 0.4;
 

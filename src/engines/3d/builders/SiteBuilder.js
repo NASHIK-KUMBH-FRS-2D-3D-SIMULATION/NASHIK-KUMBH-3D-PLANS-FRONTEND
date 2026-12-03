@@ -3,7 +3,7 @@ import { LCS, PLAT } from '../../../data/frame.js';
 import { AREAS, GATES, HAX, ROADS, WALKS } from '../../../data/site.js';
 import { ZM } from '../../../data/zones.js';
 import { FONT_SANS } from '../../../resources/fonts.js';
-import { addBox, addMesh, addSlope, baseAt, PH, ROOF, toXZ, ZS } from './helpers3d.js';
+import { addBox, addMesh, addSlope, baseAt, PH, RL, ROOF, toXZ, ZS } from './helpers3d.js';
 import { titleCase } from './LabelBuilder.js';
 
 /**
@@ -76,7 +76,7 @@ export function buildSite({ groups, materials, labels }) {
   const red = materials.standard(0xdc2626);
   const yellow = materials.standard(0xfacc15);
   for (const l of LCS) {
-    addBox(l.x - 6, 104, l.x + 6, 236, 0.37, 0.47, surface(materials.tex.asphalt(), 12, 52.8, 6), groups.rail, false);
+    addBox(l.x - 6, 104, l.x + 6, 236, RL + 0.01, RL + 0.11, surface(materials.tex.asphalt(), 12, 52.8, 6), groups.rail, false);
     for (const y of [104, 236]) {
       const [X, Z] = toXZ(l.x - 8, y);
       addMesh(new THREE.BoxGeometry(0.5, 1.2, 0.5), darkIron, X, 0.6, Z, groups.rail);

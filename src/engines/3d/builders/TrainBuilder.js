@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { ZS } from './helpers3d.js';
-import { RAIL_TOP } from './TrackBuilder.js';
+import { CONTACT_H, RAIL_OFFSET, RAIL_TOP } from './TrackBuilder.js';
 
 /**
  * Moving trains for context (SIMULATED — not a timetable): passenger rakes that brake into the
@@ -12,8 +12,6 @@ import { RAIL_TOP } from './TrackBuilder.js';
 const COACH_L = 22.5;
 const GAP = 1.1;
 const LOCO_L = 20;
-/** Contact wire height (m above ground), shared with the overhead equipment. */
-const CONTACT_H = 5.5;
 
 /** Train runs: line (plan y), direction, coaches, platform stop chainage, timing offset (s). */
 const RUNS = [
@@ -67,7 +65,7 @@ export function buildTrains({ groups, materials }) {
   const bogie = (dark, steel, x) => {
     dark.push(at(new THREE.BoxGeometry(2.9, 0.42, 2.2), x, 0.62));
     for (const wx of [-1.25, 1.25]) {
-      for (const wz of [-0.84, 0.84]) steel.push(at(wheelGeo(), x + wx, 0.46, wz));
+      for (const wz of [-RAIL_OFFSET, RAIL_OFFSET]) steel.push(at(wheelGeo(), x + wx, 0.46, wz));
       dark.push(at(new THREE.CylinderGeometry(0.08, 0.08, 1.9, 8).rotateX(Math.PI / 2), x + wx, 0.46));
     }
   };
@@ -82,6 +80,11 @@ export function buildTrains({ groups, materials }) {
     // --- WAP-7 style locomotive at the head (x = 0 is the front, rake trails to -x) ---
     parts.loco.push(at(bodyGeo(LOCO_L, 3.0, 3.1), -LOCO_L / 2, 2.55));
     parts.roof.push(at(new THREE.BoxGeometry(LOCO_L - 1.2, 0.35, 2.7), -LOCO_L / 2, 4.2));
+    // Roof equipment: resistor / cooling hatches, line insulators and the lowered front pantograph
+    for (const rx of [-7, -9.5, -12]) parts.roof.push(at(new THREE.BoxGeometry(2, 0.22, 1.9), rx, 4.48));
+    parts.dark.push(at(new THREE.BoxGeometry(1.6, 0.18, 1.4), -4.5, 4.46));
+    parts.steel.push(at(new THREE.BoxGeometry(2.2, 0.06, 1.6), -4.5, 4.62));
+    parts.steel.push(at(new THREE.BoxGeometry(0.1, 0.06, 1.8), -4.5, 4.7));
     parts.glass.push(at(new THREE.BoxGeometry(0.08, 0.95, 2.5), 0.02, 3.3));
     parts.glass.push(at(new THREE.BoxGeometry(0.08, 0.95, 2.5), -LOCO_L - 0.02, 3.3));
     for (const z of [-0.95, 0.95]) parts.lamp.push(at(new THREE.BoxGeometry(0.06, 0.18, 0.28), 0.04, 1.75, z));
@@ -116,6 +119,9 @@ export function buildTrains({ groups, materials }) {
         parts.roof.push(
           at(new THREE.CylinderGeometry(1.55, 1.55, COACH_L, 16, 1, false, 0, Math.PI).rotateZ(Math.PI / 2).scale(1, 0.34, 1), cx, 3.9)
         );
+        // Roof-mounted AC package units and exhaust vents
+        for (const vx of [-COACH_L / 2 + 3, COACH_L / 2 - 3]) parts.roof.push(at(new THREE.BoxGeometry(2.4, 0.32, 1.6), cx + vx, 4.42));
+        for (const vx of [-5, -1.5, 1.5, 5]) parts.roof.push(at(new THREE.BoxGeometry(0.7, 0.14, 0.7), cx + vx, 4.4));
         parts.dark.push(at(new THREE.BoxGeometry(COACH_L - 3, 0.55, 2.5), cx, 0.95));
         for (const bx of [-2.8, -COACH_L + 2.8]) bogie(parts.dark, parts.steel, x + bx);
         // Gangway bellows to the next vehicle
@@ -144,7 +150,8 @@ export function buildTrains({ groups, materials }) {
     }
 
     const length = -x;
-    g.scale.x = run.dir;
+    // Turn (not mirror) trains running towards -x so liveries and lettering read correctly
+    g.rotation.y = run.dir < 0 ? Math.PI : 0;
     return { run, g, length };
   });
 

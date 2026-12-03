@@ -1,16 +1,22 @@
 import * as THREE from 'three';
-import { LCS } from '../../../data/frame.js';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { LCS, MAIN_LINES_Y } from '../../../data/frame.js';
+import { CONTACT_WIRE_HEIGHT_M } from '../../../data/structures.js';
 import { decks } from '../../../data/fobs.js';
 import { YTRK } from '../../../data/site.js';
-import { addBox, toXZ } from './helpers3d.js';
+import { addBox, RL, toXZ } from './helpers3d.js';
 
-/** Vertical layout of the permanent way (m above ground). */
-export const BALLAST_TOP = 0.1;
-export const SLEEPER_TOP = 0.2;
-export const RAIL_TOP = 0.36;
+/** Vertical layout of the permanent way (m above ground); rail top is the model's rail level. */
+export const RAIL_TOP = RL;
+export const SLEEPER_TOP = RL - 0.16;
+export const BALLAST_TOP = RL - 0.26;
 
-/** Broad gauge 1676 mm: rail centres ±0.838 m. */
-const RAIL_OFFSET = 0.838;
+/**
+ * Broad gauge 1676 mm measured between the running (inner) faces of the rail heads
+ * (IRSOD BG 2022). Rail centres therefore sit half a head width (36 mm) further out.
+ */
+export const GAUGE = 1.676;
+export const RAIL_OFFSET = GAUGE / 2 + 0.036;
 
 /** Main lines (plan y) that carry 25 kV overhead equipment, with the side the masts stand on. */
 const OHE_LINES = [
@@ -19,8 +25,10 @@ const OHE_LINES = [
   { y: 212, mastY: 206 },
   { y: 224, mastY: 230 },
 ];
-const CONTACT_H = 5.5;
-const MESSENGER_H = 6.35;
+/** Contact wire above rail level (IRSOD BG 2022 Ch V-A item 2(ii) / item 5; VERIFIED). */
+export const CONTACT_H = RL + CONTACT_WIRE_HEIGHT_M;
+/** Catenary (messenger) height — system height 0.85 m: ENGINEERING REFERENCE REQUIRED – NOT VERIFIED. */
+const MESSENGER_H = CONTACT_H + 0.85;
 const MAST_H = 7.6;
 
 /** Ballast bed cross-section: wide base, sloped shoulders, flat crib (metres). */
@@ -114,7 +122,7 @@ export function buildTracks({ groups, materials }) {
     }
   };
 
-  for (const y of [116, 128, 212, 224]) track([[-640, y], [1300, y]]);
+  for (const y of MAIN_LINES_Y) track([[-640, y], [1300, y]]);
   for (const y of YTRK.YD1) track([[330, y], [880, y]]);
   track([[290, 224], [318, 236], [330, 248]]);
   track([[880, 248], [1268, 248]]);
@@ -167,10 +175,16 @@ export function buildTracks({ groups, materials }) {
     dummy.quaternion.identity();
   };
 
+  /** Contact-wire stagger at each mast, alternating sides: IRSOD Ch V-A item 3(i) limits it to 200 mm. */
+  const STAGGER = 0.2;
+  const insulators = [];
+
   for (const line of OHE_LINES) {
     const zT = line.y * 0.4;
     const zM = line.mastY * 0.4;
-    for (const x of spanXs) {
+    const s = Math.sign(zT - zM); // from the mast towards the track
+    spanXs.forEach((x, i) => {
+      const st = (i % 2 ? 1 : -1) * STAGGER;
       // Lattice mast: two channel uprights laced with zig-zag bracing, as on Indian main lines
       for (const dx of [-0.17, 0.17]) pushBeam(masts, x + dx, 0.5, zM, x + dx, MAST_H, zM, 0.1);
       for (let h = 0.5, k = 0; h < MAST_H - 0.4; h += 0.45, k++) {
@@ -182,16 +196,26 @@ export function buildTracks({ groups, materials }) {
       dummy.position.set(x, 0.25, zM);
       dummy.updateMatrix();
       feet.push(dummy.matrix.clone());
-      // Cantilever: top tube to the messenger, lower tube to the contact wire, diagonal stay
-      pushBeam(arms, x, MESSENGER_H + 0.35, zM, x, MESSENGER_H + 0.15, zT, 0.07);
-      pushBeam(arms, x, CONTACT_H + 0.25, zM, x, CONTACT_H + 0.05, zT, 0.06);
-      pushBeam(arms, x, CONTACT_H + 0.25, zM, x, MESSENGER_H + 0.3, zM + (zT - zM) * 0.6, 0.04);
-    }
+      // Cantilever: bracket and register tubes off insulators at the mast, diagonal stay, and a
+      // steady arm holding the contact wire at its stagger. Assembly dimensions: ENGINEERING
+      // REFERENCE REQUIRED – NOT VERIFIED (RDSO OHE drawings / TI-IN-0042 not obtained).
+      const zi = zM + s * 0.85;
+      pushBeam(insulators, x, MESSENGER_H + 0.35, zM + s * 0.2, x, MESSENGER_H + 0.33, zi, 1);
+      pushBeam(insulators, x, CONTACT_H + 0.25, zM + s * 0.2, x, CONTACT_H + 0.24, zi, 1);
+      pushBeam(arms, x, MESSENGER_H + 0.33, zi, x, MESSENGER_H + 0.15, zT + s * 0.3, 0.07);
+      pushBeam(arms, x, CONTACT_H + 0.24, zi, x, CONTACT_H + 0.12, zT - s * 0.6, 0.06);
+      pushBeam(arms, x, CONTACT_H + 0.24, zi + s * 0.3, x, MESSENGER_H + 0.3, zM + (zT - zM) * 0.6, 0.04);
+      pushBeam(arms, x, CONTACT_H + 0.12, zT - s * 0.6, x, CONTACT_H + 0.02, zT + st, 0.025); // steady arm
+      pushBeam(arms, x, MESSENGER_H + 0.15, zT + s * 0.3, x, MESSENGER_H, zT, 0.03); // messenger support
+    });
     // Contact wire (straight) and messenger (sagging between masts) with droppers
     for (let i = 1; i < spanXs.length; i++) {
       const xa = spanXs[i - 1];
       const xb = spanXs[i];
-      pushBeam(wires, xa, CONTACT_H, zT, xb, CONTACT_H, zT, 0.014);
+      const sa = (i - 1) % 2 ? STAGGER : -STAGGER;
+      pushBeam(wires, xa, CONTACT_H, zT + sa, xb, CONTACT_H, zT - sa, 0.014);
+      // Earth wire along the mast tops, on the field side
+      pushBeam(wires, xa, MAST_H - 0.15, zM - s * 0.2, xb, MAST_H - 0.15, zM - s * 0.2, 0.012);
       const sag = (u) => MESSENGER_H - 0.45 * 4 * u * (1 - u);
       const n = 6;
       for (let k = 0; k < n; k++) {
@@ -199,7 +223,8 @@ export function buildTracks({ groups, materials }) {
         const u1 = (k + 1) / n;
         pushBeam(wires, xa + (xb - xa) * u0, sag(u0), zT, xa + (xb - xa) * u1, sag(u1), zT, 0.016);
         const xd = xa + (xb - xa) * u1;
-        if (k < n - 1) pushBeam(wires, xd, CONTACT_H, zT, xd, sag(u1), zT, 0.007);
+        const zc = zT + sa - 2 * sa * u1;
+        if (k < n - 1) pushBeam(wires, xd, CONTACT_H, zc, xd, sag(u1), zT, 0.007);
       }
     }
   }
@@ -215,4 +240,10 @@ export function buildTracks({ groups, materials }) {
   inst(footGeo, footMat, feet, false);
   inst(unit, steelMat, arms, false);
   inst(unit, wireMat, wires, false);
+  // Brown porcelain insulators: core with five sheds, unit length along x (scaled per instance)
+  const insGeo = mergeGeometries([
+    new THREE.CylinderGeometry(0.035, 0.035, 1, 6).rotateZ(Math.PI / 2),
+    ...[-0.36, -0.18, 0, 0.18, 0.36].map((u) => new THREE.CylinderGeometry(0.085, 0.085, 0.035, 10).rotateZ(Math.PI / 2).translate(u, 0, 0)),
+  ]);
+  inst(insGeo, materials.standard(0x7a4128, { roughness: 0.35 }), insulators, false);
 }

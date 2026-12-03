@@ -1,9 +1,10 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { SHELTER_ROOF_DEPTH_M, shelterSegments } from '../../../data/structures.js';
+import { shelterSegments } from '../../../data/structures.js';
 import { PLAN } from '../../../domain/plan.js';
 import { HAIR, KURTA, SAREE, SHIRT, SHOE, SKIN, TROUSER } from '../simulation/peoplePalette.js';
-import { PH, ROOF, ZS } from './helpers3d.js';
+import { PLATS } from '../../../data/site.js';
+import { isDeckAt, PH, ROOF, shelterProfile, ZS } from './helpers3d.js';
 
 /**
  * Everyday station detail that makes an Indian platform read as real (SIMULATED furniture and
@@ -130,40 +131,70 @@ export function buildStationDetail({ groups, materials }) {
     dummy.quaternion.identity();
   };
 
-  // ---- Blue steel shelter frames: rafters across, knee braces, purlins along ----
+  // ---- Blue steel shelter frames under the pitched roof: rafters, knee braces, purlins ----
+  // Member sizes and spacing: ENGINEERING REFERENCE REQUIRED – NOT VERIFIED (RDSO shelter drawings)
   const segs = shelterSegments();
   const benches = [];
+  const stalls = [];
+  const poles = [];
+  const battens = [];
   const boards = [];
+  const tops = [];
   for (const seg of segs) {
-    const z0 = seg.y0 * ZS;
-    const z1 = seg.y1 * ZS;
+    const pr = shelterProfile(seg);
     const zc = seg.yc * ZS;
-    const y = ROOF - 0.08;
-    const yTop = ROOF + SHELTER_ROOF_DEPTH_M * 0.5 + 0.08;
+    const u = (z) => pr.underside(z) - 0.08;
     for (let x = seg.x0 + 4; x <= seg.x1 - 3; x += 7.5) {
-      beam(x, y, z0, x, y, z1, 0.16);
-      beam(x, yTop, z0 - 0.3, x, yTop, z1 + 0.3, 0.16); // frame visible on top of the sheets
+      for (const ze of [pr.z0, pr.z1]) {
+        beam(x, u(ze), ze, x, u(pr.zr), pr.zr, 0.16); // rafter under the sheets
+        tops.push([x, ze, pr]); // frame strip over the sheets
+      }
       const onCol = Math.abs((x - seg.x0 - 4) % 15) < 0.01;
       if (onCol) {
-        beam(x, ROOF - 1.3, zc, x, y, zc - (zc - z0) * 0.45, 0.09);
-        beam(x, ROOF - 1.3, zc, x, y, zc + (z1 - zc) * 0.45, 0.09);
+        const kneeH = pr.underside(zc) - 1.3;
+        for (const ze of [pr.z0, pr.z1]) {
+          const zk = zc + (ze - zc) * 0.45;
+          beam(x, kneeH, zc, x, u(zk), zk, 0.09);
+        }
       }
     }
-    for (const t of [0.15, 0.5, 0.85]) {
-      const z = z0 + (z1 - z0) * t;
-      beam(seg.x0, ROOF - 0.02, z, seg.x1, ROOF - 0.02, z, 0.1);
+    for (const ze of [pr.z0, pr.z1]) {
+      for (const t of [0.12, 0.5, 0.85]) {
+        const z = ze + (pr.zr - ze) * t;
+        beam(seg.x0, pr.underside(z) - 0.04, z, seg.x1, pr.underside(z) - 0.04, z, 0.1);
+      }
     }
-    // Benches between the columns, platform-number boards every ~120 m
-    for (let x = seg.x0 + 11.5; x <= seg.x1 - 6; x += 15) {
-      if (!nearCamera(x, seg.yc, 4)) benches.push([x, zc + (r() < 0.5 ? -1.6 : 1.6)]);
+    // Between the columns: mostly benches, with a stall and a station nameboard pole in some bays
+    let slot = 0;
+    for (let x = seg.x0 + 11.5; x <= seg.x1 - 6; x += 15, slot++) {
+      if (nearCamera(x, seg.yc, 4)) continue;
+      const z = zc + (r() < 0.5 ? -1.6 : 1.6);
+      if (slot % 5 === 2) stalls.push([x, z, z > zc ? 0 : Math.PI]); // counter faces the walking lane
+      else if (slot % 5 === 4) poles.push([x, zc]);
+      else benches.push([x, z]);
     }
-    for (let x = seg.x0 + 30; x < seg.x1 - 20; x += 120) boards.push({ x, z: zc, band: seg.band });
+    for (let x = seg.x0 + 7.75; x <= seg.x1 - 3; x += 7.5) {
+      for (const k of [-0.5, 0.5]) {
+        const z = pr.zr + (pr.z1 - pr.zr) * k * 2 * 0.55;
+        battens.push([x, pr.underside(z) - 0.22, z]);
+      }
+    }
+    for (let x = seg.x0 + 30; x < seg.x1 - 20; x += 120) boards.push({ x, z: zc, band: seg.band, pr });
   }
   const frameMat = materials.standard(0x2f5d8a, { metalness: 0.5, roughness: 0.45 });
   const frames = new THREE.InstancedMesh(unit, frameMat, beams.length);
   beams.forEach((m, i) => frames.setMatrixAt(i, m));
   frames.castShadow = true;
   groups.struct.add(frames);
+  // Frame strips seen on top of the sheets (eave to ridge), drawn after the rafters
+  const topBeams = beams.length;
+  for (const [x, ze, pr] of tops) {
+    const out = ze < pr.zr ? -0.2 : 0.2;
+    beam(x, pr.underside(ze) + 0.12, ze + out, x, pr.ridge + 0.12, pr.zr, 0.12);
+  }
+  const strips = new THREE.InstancedMesh(unit, materials.standard(0x24507a, { metalness: 0.45, roughness: 0.5 }), beams.length - topBeams);
+  beams.slice(topBeams).forEach((m, i) => strips.setMatrixAt(i, m));
+  groups.struct.add(strips);
 
   // ---- Benches (steel frame, maroon slats) ----
   const benchGeo = mergeGeometries(
@@ -192,20 +223,125 @@ export function buildStationDetail({ groups, materials }) {
   benchIM.castShadow = true;
   groups.struct.add(benchIM);
 
+  // ---- Modular platform stalls (SIMULATED locations): blue counter body, yellow canopy ----
+  const stallGeo = mergeGeometries(
+    [
+      tint(new THREE.BoxGeometry(2.2, 1.05, 1.5).translate(0, 0.525, 0), 0x2f6fb0),
+      tint(new THREE.BoxGeometry(2.26, 0.06, 1.56).translate(0, 1.08, 0), 0xe5e7eb),
+      tint(new THREE.BoxGeometry(2.1, 0.9, 0.06).translate(0, 1.6, -0.72), 0x2f6fb0),
+      ...[-1.05, 1.05].flatMap((x) => [-0.72, 0.72].map((z) => tint(new THREE.BoxGeometry(0.06, 1.25, 0.06).translate(x, 1.7, z), 0x6b7280))),
+      tint(new THREE.BoxGeometry(2.5, 0.28, 1.8).translate(0, 2.42, 0), 0xe9c46a),
+    ],
+    false
+  );
+  const stallIM = new THREE.InstancedMesh(stallGeo, benchMat, Math.max(1, stalls.length));
+  stallIM.count = stalls.length;
+  stalls.forEach(([x, z, yaw], i) => {
+    dummy.position.set(x, PH, z);
+    dummy.rotation.set(0, yaw, 0);
+    dummy.scale.setScalar(1);
+    dummy.updateMatrix();
+    stallIM.setMatrixAt(i, dummy.matrix);
+  });
+  stallIM.castShadow = true;
+  groups.struct.add(stallIM);
+
+  // ---- Station nameboards on black poles (SIMULATED locations). Text from the project's station
+  // board ("नाशिक रोड" / "NASHIK ROAD"); diamond board with a blue band, lower edge > 2 m ----
+  const nameTex = materials.canvasTexture(256, 256, (g, w, h) => {
+    g.clearRect(0, 0, w, h);
+    g.save();
+    g.translate(w / 2, h / 2);
+    g.rotate(Math.PI / 4);
+    g.fillStyle = '#c62828';
+    g.fillRect(-86, -86, 172, 172);
+    g.fillStyle = '#ffffff';
+    g.fillRect(-76, -76, 152, 152);
+    g.restore();
+    g.fillStyle = '#1f4e9a';
+    g.fillRect(28, 104, 200, 48);
+    g.fillStyle = '#ffffff';
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    g.font = 'bold 30px sans-serif';
+    g.fillText('नाशिक रोड', w / 2, 129);
+    g.fillStyle = '#1f2937';
+    g.font = 'bold 14px sans-serif';
+    g.fillText('NASHIK ROAD', w / 2, 168);
+  });
+  const nameMat = materials.standard(0xffffff, { map: nameTex, transparent: true, alphaTest: 0.4, roughness: 0.6 });
+  const poleMat = materials.standard(0x15171a, { metalness: 0.4, roughness: 0.5 });
+  for (const [x, z] of poles) {
+    const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.07, 3.4, 8), poleMat);
+    pole.position.set(x, PH + 1.7, z);
+    pole.castShadow = true;
+    groups.struct.add(pole);
+    for (const side of [1, -1]) {
+      const b = new THREE.Mesh(new THREE.PlaneGeometry(1.3, 1.3), nameMat);
+      b.position.set(x + side * 0.08, PH + 2.75, z);
+      b.rotation.y = (side * Math.PI) / 2;
+      groups.struct.add(b);
+    }
+  }
+
+  // ---- LED battens under the shelter rafters (lux levels per RB letter 2008/Elect(G)/172/1/Pt.I —
+  // NOT VERIFIED; fitting type and spacing are assumptions) ----
+  const battenIM = new THREE.InstancedMesh(
+    new THREE.BoxGeometry(0.12, 0.06, 1.2),
+    materials.standard(0xf8fafc, { emissive: 0xfff8e1, emissiveIntensity: 0.6 }),
+    Math.max(1, battens.length)
+  );
+  battenIM.count = battens.length;
+  battens.forEach(([x, y, z], i) => {
+    dummy.position.set(x, y, z);
+    dummy.rotation.set(0, 0, 0);
+    dummy.updateMatrix();
+    battenIM.setMatrixAt(i, dummy.matrix);
+  });
+  groups.struct.add(battenIM);
+
+  // ---- Twin-head lamp posts on the open (uncovered) platform stretches (SIMULATED locations) ----
+  const lampPts = [];
+  for (const p of PLATS.filter((q) => !q.ext)) {
+    const band = p.z === 'PF23' ? 'ISL' : p.z;
+    const yc = { PF4: 78, ISL: 170, PF1: 261 }[band];
+    const covered = (x) => segs.some((g) => g.band === band && x >= g.x0 - 4 && x <= g.x1 + 4);
+    for (let x = p.x0 + 14; x <= p.x1 - 14; x += 25) {
+      if (!covered(x) && !nearCamera(x, yc, 5) && !isDeckAt(x, yc)) lampPts.push([x, yc * ZS]);
+    }
+  }
+  const lampGeo = mergeGeometries(
+    [
+      tint(new THREE.CylinderGeometry(0.07, 0.11, 6, 8).translate(0, 3, 0), 0x9aa3ad),
+      tint(new THREE.BoxGeometry(0.06, 0.06, 1.4).translate(0, 5.9, 0), 0x9aa3ad),
+      ...[-0.68, 0.68].map((z) => tint(new THREE.BoxGeometry(0.28, 0.1, 0.5).translate(0, 5.85, z), 0xe5e7eb)),
+      tint(new THREE.BoxGeometry(0.4, 0.04, 0.4).translate(0, 0.02, 0), 0x4b5563),
+    ],
+    false
+  );
+  const lampIM = new THREE.InstancedMesh(lampGeo, benchMat, Math.max(1, lampPts.length));
+  lampIM.count = lampPts.length;
+  lampPts.forEach(([x, z], i) => {
+    dummy.position.set(x, PH, z);
+    dummy.rotation.set(0, 0, 0);
+    dummy.updateMatrix();
+    lampIM.setMatrixAt(i, dummy.matrix);
+  });
+  lampIM.castShadow = true;
+  groups.struct.add(lampIM);
+
   // ---- Platform-number boards (yellow, black lettering, Hindi + English) and LED indicators ----
+  // Platform number: 600 mm square, white figure on blue (older IRWM Ch IV para 425(b); current
+  // IRWM Jan 2026 para 424 defers to RB Signage Guidelines 2023 — NOT VERIFIED against them)
   const boardTex = (label) =>
-    materials.canvasTexture(512, 128, (g, w, h) => {
-      g.fillStyle = '#f7c600';
+    materials.canvasTexture(128, 128, (g, w, h) => {
+      g.fillStyle = '#1f4e9a';
       g.fillRect(0, 0, w, h);
-      g.strokeStyle = '#111';
-      g.lineWidth = 6;
-      g.strokeRect(5, 5, w - 10, h - 10);
-      g.fillStyle = '#111';
+      g.fillStyle = '#ffffff';
       g.textAlign = 'center';
-      g.font = 'bold 40px sans-serif';
-      g.fillText(`प्लेटफार्म ${label}`, w / 2, 54);
-      g.font = 'bold 38px sans-serif';
-      g.fillText(`PLATFORM ${label}`, w / 2, 102);
+      g.textBaseline = 'middle';
+      g.font = 'bold 84px sans-serif';
+      g.fillText(label, w / 2, h / 2 + 4);
     });
   const ledTex = materials.canvasTexture(512, 96, (g, w, h) => {
     g.fillStyle = '#0b0f14';
@@ -220,25 +356,30 @@ export function buildStationDetail({ groups, materials }) {
   const rodMat = materials.standard(0x4b5563, { metalness: 0.6, roughness: 0.4 });
   const labelFor = { PF4: ['4'], ISL: ['2', '3'], PF1: ['1'] };
   const boardMats = {};
+  /** Drop rods from a hung item's top up to the roof underside at that point. */
+  const hang = (pr, x, z, topY) => {
+    const L = pr.underside(z) - topY;
+    if (L <= 0.02) return;
+    const rod = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, L, 5), rodMat);
+    rod.position.set(x, topY + L / 2, z);
+    groups.struct.add(rod);
+  };
   for (const bd of boards) {
     const nums = labelFor[bd.band];
     nums.forEach((n, k) => {
       boardMats[n] = boardMats[n] ?? materials.standard(0xffffff, { map: boardTex(n), roughness: 0.6 });
       const off = nums.length > 1 ? (k ? 3.5 : -3.5) : 0;
-      const m = new THREE.Mesh(new THREE.BoxGeometry(2.4, 0.6, 0.06), boardMats[n]);
+      const m = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.6, 0.04), boardMats[n]);
       m.position.set(bd.x, ROOF - 0.9, bd.z + off);
       m.rotation.y = Math.PI / 2;
       groups.struct.add(m);
-      for (const dz of [-0.9, 0.9]) {
-        const rod = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 0.62, 5), rodMat);
-        rod.position.set(bd.x, ROOF - 0.29, bd.z + off + dz);
-        groups.struct.add(rod);
-      }
+      for (const dz of [-0.22, 0.22]) hang(bd.pr, bd.x, bd.z + off + dz, ROOF - 0.6);
     });
     const led = new THREE.Mesh(new THREE.BoxGeometry(2.8, 0.5, 0.12), ledMat);
     led.position.set(bd.x + 8, ROOF - 0.85, bd.z);
     led.rotation.y = Math.PI / 2;
     groups.struct.add(led);
+    for (const dz of [-1.1, 1.1]) hang(bd.pr, bd.x + 8, bd.z + dz, ROOF - 0.6);
   }
 
   // ---- Passengers seated on the benches (everyone else walks: see CrowdSimulation) ----

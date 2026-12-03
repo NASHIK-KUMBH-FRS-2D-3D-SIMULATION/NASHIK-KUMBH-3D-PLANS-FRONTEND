@@ -2,12 +2,21 @@ import * as THREE from 'three';
 import { KY } from '../../../data/frame.js';
 import { FOBS } from '../../../data/fobs.js';
 import { PLATS } from '../../../data/site.js';
-import { FOB_DECK_LEVEL_M, PLATFORM_LEVEL_M, SHELTER_ROOF_LEVEL_M } from '../../../data/structures.js';
+import { FOB_DECK_LEVEL_M, FOB_DECK_SLAB_M, PLATFORM_LEVEL_M, SHELTER_ROOF_LEVEL_M } from '../../../data/structures.js';
 
 export const ZS = KY; // 0.4
-export const PH = PLATFORM_LEVEL_M;
-export const DT = FOB_DECK_LEVEL_M;
-export const ROOF = SHELTER_ROOF_LEVEL_M;
+/**
+ * Rail level (top of rail) above the 3D ground / cess datum, in metres: ballast cushion, sleeper
+ * and rail sit on the formation. The data levels (platform, FOB deck, shelter roof) are defined
+ * above RAIL level, as the Schedule of Dimensions measures them, so the 3D adds this datum.
+ * Model assumption — ENGINEERING REFERENCE REQUIRED – NOT VERIFIED (track structure depth).
+ */
+export const RL = 0.36;
+export const PH = RL + PLATFORM_LEVEL_M;
+export const DT = RL + FOB_DECK_LEVEL_M;
+export const ROOF = RL + SHELTER_ROOF_LEVEL_M;
+/** FOB deck structural depth (girders + slab), shared with the coverage engine. */
+export const DECK_D = FOB_DECK_SLAB_M;
 export const EYE = 1.7;
 
 export const toXZ = (x, y) => [x, y * ZS];
@@ -20,6 +29,22 @@ export const onPlat = (x, y) =>
   PLATS.some((p) => x >= p.x0 && x <= p.x1 && y >= p.y0 && y <= p.y1);
 
 export const baseAt = (x, y) => (onPlat(x, y) ? PH : 0);
+
+/**
+ * Pitched (gable) platform-shelter roof over a shelter segment: ridge along the roof centreline,
+ * eaves at ROOF on both long edges. ROOF stays the eave underside used by the coverage engine.
+ * Rise ≈ 1 in 10 of the half-width (0.4–1.2 m): ENGINEERING REFERENCE REQUIRED – NOT VERIFIED.
+ * @param {{ y0: number, y1: number }} seg plan y extents
+ */
+export function shelterProfile(seg) {
+  const z0 = seg.y0 * ZS;
+  const z1 = seg.y1 * ZS;
+  const zr = (z0 + z1) / 2;
+  const rise = THREE.MathUtils.clamp(0.1 * (zr - z0), 0.4, 1.2);
+  /** Underside height of the roof sheets at world z. */
+  const underside = (z) => ROOF + rise * (1 - Math.min(1, Math.abs(z - zr) / (zr - z0)));
+  return { z0, z1, zr, rise, ridge: ROOF + rise, underside };
+}
 
 /**
  * Create a Mesh at `(x, y, z)`, add to `parent`, and return it.

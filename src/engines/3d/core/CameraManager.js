@@ -3,10 +3,10 @@ import * as THREE from 'three';
 import { KY, WORLD } from '../../../data/frame.js';
 import { PLATS } from '../../../data/site.js';
 import { ZM } from '../../../data/zones.js';
+import { PH } from '../builders/helpers3d.js';
 
 CameraControls.install({ THREE });
 
-const PH = 0.85;
 const EYE = 1.7;
 
 /** Whole station, end to end (parcel area to the far yards), in metres: x along track, z across. */

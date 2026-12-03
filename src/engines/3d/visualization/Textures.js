@@ -99,6 +99,25 @@ export function createTextures(materials) {
         }
       }),
 
+    /**
+     * Sawtooth eave valance used on Indian platform shelters: a painted band with a row of
+     * downward teeth, on a transparent background (alpha-tested). One tooth per texture repeat.
+     */
+    valance: () =>
+      make('valance', 64, 64, (g, w, h) => {
+        g.clearRect(0, 0, w, h);
+        g.fillStyle = '#f4f4f1';
+        g.fillRect(0, 0, w, h * 0.4);
+        g.beginPath();
+        g.moveTo(0, h * 0.4);
+        g.lineTo(w / 2, h);
+        g.lineTo(w, h * 0.4);
+        g.closePath();
+        g.fill();
+        g.fillStyle = 'rgba(0,0,0,0.12)';
+        g.fillRect(0, h * 0.36, w, 2);
+      }),
+
     /** Plastered facade with framed windows (white-washed, as on Indian station buildings). */
     facade: () =>
       make('facade', 256, 128, (g, w, h) => {
@@ -130,6 +149,34 @@ export function createTextures(materials) {
      */
     coachSide: (livery = 'red') =>
       make(`coach-${livery}`, 1024, 128, (g, w, h) => {
+        if (livery === 'red') {
+          // LHB coach: red body, dark tinted windows, thin gold line, sliding doors near both ends
+          g.fillStyle = '#b3261e';
+          g.fillRect(0, 0, w, h);
+          g.fillStyle = '#d9b44a';
+          g.fillRect(0, 76, w, 3);
+          for (let i = 0; i < 12; i++) {
+            const x = 128 + i * 66;
+            if (i === 6) continue;
+            g.fillStyle = '#3a0f0f';
+            g.fillRect(x, 34, 42, 34);
+            g.fillStyle = 'rgba(255,255,255,0.12)';
+            g.fillRect(x + 2, 36, 16, 30);
+          }
+          g.fillStyle = '#f2c230';
+          g.fillRect(w / 2 - 34, 40, 68, 16);
+          for (const x of [30, w - 82]) {
+            g.fillStyle = '#9e2019';
+            g.fillRect(x, 18, 52, 104);
+            g.fillStyle = '#3a0f0f';
+            g.fillRect(x + 10, 30, 32, 30);
+          }
+          g.fillStyle = '#f5e6c8';
+          g.font = 'bold 14px sans-serif';
+          g.textAlign = 'center';
+          g.fillText('भारतीय रेल', w / 2, 96);
+          return;
+        }
         const body = { red: '#b3261e', blue: '#1f4fa3', white: '#eef1f4' }[livery];
         const band = { red: '#5d6670', blue: '#d9dde2', white: '#7c3aed' }[livery];
         g.fillStyle = body;
@@ -153,22 +200,39 @@ export function createTextures(materials) {
         }
       }),
 
-    /** WAP-7 style electric locomotive side: red with cream bands and cab windows. */
+    /** WAP-7 electric locomotive side: light grey body, twin red stripes, "INDIAN RAILWAYS" lettering. */
     locoSide: () =>
-      make('loco', 512, 128, (g, w, h) => {
-        g.fillStyle = '#c2271d';
+      make('loco', 1024, 256, (g, w, h) => {
+        g.fillStyle = '#e8eaed';
         g.fillRect(0, 0, w, h);
-        g.fillStyle = '#f3e3c3';
-        g.fillRect(0, 70, w, 10);
-        g.fillRect(0, 86, w, 4);
-        g.fillStyle = '#7f1d1d';
-        for (let i = 0; i < 6; i++) g.fillRect(150 + i * 36, 24, 22, 34);
-        g.fillStyle = '#111827';
-        g.fillRect(14, 26, 44, 30);
-        g.fillRect(w - 58, 26, 44, 30);
-        g.fillStyle = 'rgba(0,0,0,0.35)';
-        g.fillRect(66, 18, 34, 92);
-        g.fillRect(w - 100, 18, 34, 92);
+        g.fillStyle = '#c62828';
+        g.fillRect(0, 150, w, 16);
+        g.fillRect(0, 176, w, 9);
+        g.fillStyle = '#2b2f36';
+        g.fillRect(0, 214, w, 42);
+        // Cab doors and windows at both ends
+        for (const x of [70, w - 130]) {
+          g.fillStyle = '#c9ccd1';
+          g.fillRect(x, 40, 60, 160);
+          g.fillStyle = '#1b1f26';
+          g.fillRect(x + 12, 52, 36, 48);
+        }
+        for (const x of [24, w - 54]) {
+          g.fillStyle = '#1b1f26';
+          g.fillRect(x, 56, 30, 40);
+        }
+        // Machine-room louvres
+        g.fillStyle = '#9aa0a8';
+        for (const x of [330, 420, 600, 690]) {
+          g.fillRect(x, 50, 66, 70);
+          g.fillStyle = '#7d838c';
+          for (let k = 0; k < 7; k++) g.fillRect(x + 4, 56 + k * 9, 58, 3);
+          g.fillStyle = '#9aa0a8';
+        }
+        g.fillStyle = '#2b2f36';
+        g.font = 'bold 44px sans-serif';
+        g.textAlign = 'center';
+        g.fillText('INDIAN RAILWAYS', w / 2, 144);
       }),
   };
 }

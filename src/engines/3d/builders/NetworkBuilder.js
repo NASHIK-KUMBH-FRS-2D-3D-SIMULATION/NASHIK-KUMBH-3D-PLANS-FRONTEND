@@ -4,7 +4,8 @@ import { FB } from '../../../data/fobs.js';
 import { CR } from '../../../data/ofc.js';
 import { BLDS } from '../../../data/site.js';
 import { PLAN } from '../../../domain/plan.js';
-import { addBox, addMesh, baseAt, DT, isDeckAt, onPlat, PH, ROOF, toXZ, ZS } from './helpers3d.js';
+import { shelterSegments } from '../../../data/structures.js';
+import { addBox, addMesh, baseAt, DT, isDeckAt, onPlat, PH, ROOF, shelterProfile, toXZ, ZS } from './helpers3d.js';
 
 /**
  * Builds 3D OFC backbone routes (ground, platform trench, LC crossing, FOB risers + under-deck trays),
@@ -28,7 +29,7 @@ export function buildNetwork({ groups, materials, labels, ptPos }) {
     return onPlat(x, y) ? 'plat' : 'gnd';
   };
   const hOf = (st) => (st === 'lc' ? 0.66 : st === 'plat' ? PH_LEVEL : 0.12);
-  const PH_LEVEL = 0.855;
+  const PH_LEVEL = PH + 0.005;
 
   const trays = {};
   /** @type {Map<string, { baseMat: THREE.Material, meshes: THREE.Mesh[] }>} */
@@ -138,6 +139,20 @@ export function buildNetwork({ groups, materials, labels, ptPos }) {
   /** @type {Array<{ grp: THREE.Group, zone: string, jbId: string, lines: THREE.Mesh[] }>} */
   const c6Groups = [];
 
+  // Cables under the pitched shelter roofs follow the sloped underside (12 cm below the sheets)
+  const shelters = shelterSegments().map((g) => ({ g, pr: shelterProfile(g) }));
+  const underAt = (x, z) => {
+    const y = z / ZS;
+    const hit = shelters.find(({ g }) => x >= g.x0 - 1 && x <= g.x1 + 1 && y >= g.y0 && y <= g.y1);
+    return (hit ? hit.pr.underside(z) : ROOF) - 0.12;
+  };
+  /** Points along z at constant x, tracking the roof underside. */
+  const alongRoof = (x, za, zb) =>
+    Array.from({ length: 7 }, (_, k) => {
+      const z = za + ((zb - za) * k) / 6;
+      return new THREE.Vector3(x, underAt(x, z), z);
+    });
+
   for (const j of PLAN.jbs) {
     const d = isDeckAt(j.x, j.y);
     const b = d ? DT : baseAt(j.x, j.y);
@@ -145,7 +160,7 @@ export function buildNetwork({ groups, materials, labels, ptPos }) {
     // FOB boxes hang under the FOB roof; platform boxes sit on the shelter column under the roof
     const top = d ? DT + 3.0 : b + (j.underRoof ? 2.5 : 2.1);
     /** Height of the under-roof cable run (null = drops run at ground / platform level). */
-    const runH = d ? DT + 3.22 : j.underRoof ? ROOF - 0.12 : null;
+    const runH = d ? DT + 3.22 : j.underRoof ? underAt(X, Z) : null;
 
     if (d) {
       // Hanger rods to the roof sheet
@@ -177,7 +192,7 @@ export function buildNetwork({ groups, materials, labels, ptPos }) {
     }
 
     if (!d) {
-      const poleH = (j.underRoof ? ROOF : top - 0.55) - b;
+      const poleH = (j.underRoof ? underAt(X, Z) + 0.12 : top - 0.55) - b;
       addMesh(
         new THREE.CylinderGeometry(j.underRoof ? 0.16 : 0.06, j.underRoof ? 0.16 : 0.08, poleH, j.underRoof ? 10 : 8),
         jbMountMat,
@@ -213,7 +228,7 @@ export function buildNetwork({ groups, materials, labels, ptPos }) {
         // Camera off the bridge: across under the FOB roof, down the deck-edge post, then along
         // under the platform shelter roof (or at ground level) to the camera
         const ex = cx < ex0 ? ex0 : ex1;
-        const low = ch < ROOF && cb >= PH - 0.1 ? ROOF - 0.12 : cb + 0.08;
+        const low = ch < ROOF + 1.2 && cb >= PH - 0.1 ? underAt(cx, cz) : cb + 0.08;
         pts = [
           new THREE.Vector3(X, top + 0.3, Z),
           new THREE.Vector3(X, runH, Z),
@@ -229,8 +244,8 @@ export function buildNetwork({ groups, materials, labels, ptPos }) {
           new THREE.Vector3(X, top + 0.3, Z),
           new THREE.Vector3(X, runH, Z),
           new THREE.Vector3(cx, runH, Z),
-          new THREE.Vector3(cx, runH, cz),
-          new THREE.Vector3(cx, Math.min(runH, ch + 0.15), cz),
+          ...(d ? [new THREE.Vector3(cx, runH, cz)] : alongRoof(cx, Z, cz).slice(1)),
+          new THREE.Vector3(cx, Math.min(d ? runH : underAt(cx, cz), ch + 0.15), cz),
         ];
       } else {
         const gy = Math.max(b, cb) + 0.08;

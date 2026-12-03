@@ -184,3 +184,41 @@
 - Removed the old per-mesh walkers (`buildPedestrians`, `SimulationBridge.js`, `YukaAdapter.js`). The `yuka` package is no longer imported.
 - The standing (static) crowd in `StationDetailBuilder.js` is removed, since those people now walk. Passengers seated on the benches remain.
 - The holding-area exit route now ends inside the PF-1 walking lane, clear of the benches.
+
+## Engineering upgrade — Stage 1 and the reference-image style (plan unchanged)
+- **Datum (Stage 1):**
+  - The 3D rail level is now the datum for platform, FOB deck, shelter roof and contact wire (`helpers3d.RL`), as the Schedule of Dimensions measures them.
+  - Drawn values above rail: platform 0.85 m (was 0.49 m), FOB underside 6.60 m (was 6.14 m), contact wire 5.50 m (was 5.14 m).
+  - The FOB girder depth uses the shared `FOB_DECK_SLAB_M` (0.6 m).
+  - No plan coordinate or coverage value changed.
+- **Gauge:** 1676 mm between rail running faces; rail centres moved out by half a head width. Train wheelsets follow.
+- **Data:**
+  - `MAIN_LINES_Y` added to `data/frame.js`.
+  - `CONTACT_WIRE_HEIGHT_M` (5.5 m, IRSOD Ch V-A 2(ii)) added to `data/structures.js`.
+- **Platforms:**
+  - maroon wall face, light coping, yellow edge strip
+  - white trolley line 1.8 m from the edge (IRWM 413(3)(d)(v))
+  - tactile guiding strip (offset not verified)
+  - 1 in 6 end ramps 1.2 m wide along each track face, with pipe railings across the rest of the end (IRSOD Ch II note (b) to items 4–6)
+  - columns on base plates with a contrast band from floor to 900 mm (IRWM 410(2)(a))
+- **Shelters:**
+  - pitched corrugated roofs (ridge on the centreline, eaves at the existing roof level), ribs down the slope, ridge cap, eave gutters
+  - white sawtooth valance
+  - blue rafters following the pitch, knee braces, purlins and frame strips over the sheets
+  - LED battens under the rafters
+  - Roof-hung cameras, under-roof Cat-6E runs and hung boards follow the sloped underside.
+- **Signage:**
+  - Platform number boards are now 600 mm square, white figure on blue (older IRWM Ch IV 425(b); to be checked against the RB Signage Guidelines 2023, not yet obtained).
+  - New diamond station nameboards on black poles, using the project's existing station-board text.
+- **Amenities (SIMULATED locations):** modular stalls (blue body, yellow canopy) in some bench bays; twin-head lamp posts on uncovered platform stretches.
+- **Trains:**
+  - WAP-7 in light grey with twin red stripes and "INDIAN RAILWAYS", with roof equipment and a lowered front pantograph.
+  - LHB red coaches with tinted windows, gold line, "भारतीय रेल", destination board, roof AC units and vents.
+  - Reversed trains are now turned, not mirrored, so lettering reads correctly.
+- **Checks:** new `domain/engineeringChecks.js` and test. Every verified IRSOD/IRWM clause is checked against plan data and levels; 7 pass, and the 2 known conflicts (coping distance, platform height) are pinned.
+
+## Platform level set to the IRSOD maximum
+- `PLATFORM_LEVEL_M` changed from 0.85 m to **0.84 m** above rail level (IRSOD BG 2022 Ch II item 4: 760–840 mm; IRWM Jan 2026 413(3)(c)), on the user's decision.
+- The shelter roof follows at 5.54 m (still 4.7 m above the platform). `LEVEL_BASIS` text updated.
+- The CCTV coverage engine uses the same value; all coverage tests still pass.
+- Engineering checks: 8 pass. The only remaining conflict is the master-plan coping distance (4.8 m against 1670–1680 mm).

@@ -9,14 +9,23 @@ import { FOBS, RLEN } from './fobs.js';
  * surveyed levels. Every coverage report states this.
  */
 
-/** Platform surface above rail level (m). Model assumption — verify against approved platform drawing. */
-export const PLATFORM_LEVEL_M = 0.85;
+/**
+ * Platform surface above rail level (m): set to the high-level maximum of 840 mm (IRSOD BG 2022
+ * Ch II item 4: 760–840 mm; IRWM Jan 2026 para 413(3)(c)). Was 0.85 m (above the maximum).
+ * Confirm against the approved platform drawing / site levels.
+ */
+export const PLATFORM_LEVEL_M = 0.84;
 /** FOB deck walking surface above ground (m). Model assumption — verify against FOB GA drawing. */
 export const FOB_DECK_LEVEL_M = 7.2;
 /** FOB deck slab structural depth (m) used as an obstruction. Model assumption. */
 export const FOB_DECK_SLAB_M = 0.6;
 /** FOB deck half-width (m) about the FOB centreline (matches the 3D model). */
 export const FOB_DECK_HALF_WIDTH_M = 4.5;
+/**
+ * Contact wire height above rail level (m): IRSOD BG 2022 Ch V-A item 2(ii), minimum in the open,
+ * and item 5, standard height under light structures such as FOBs. VERIFIED.
+ */
+export const CONTACT_WIRE_HEIGHT_M = 5.5;
 /** Platform shelter roof underside level (m). Model assumption. */
 export const SHELTER_ROOF_LEVEL_M = PLATFORM_LEVEL_M + 4.7;
 /** Platform shelter roof sheet + purlin depth (m). Model assumption. */
@@ -24,7 +33,7 @@ export const SHELTER_ROOF_DEPTH_M = 0.35;
 
 /** Datum basis text shown wherever these levels drive a calculation. */
 export const LEVEL_BASIS =
-  'MODEL ASSUMPTION — platform 0.85 m, FOB deck 7.2 m, shelter roof 5.55 m; confirm from approved drawings / site levels';
+  'Above rail level: platform 0.84 m (IRSOD high-level max), FOB deck 7.2 m and shelter roof 5.54 m (model assumptions); confirm from approved drawings / site levels';
 
 const bandOf = (b) => (b === 'PF4' ? 'PF4' : b === 'PF1' ? 'PF1' : 'ISL');
 

@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { CR } from '../../../data/ofc.js';
 import { BLDS } from '../../../data/site.js';
 import { addBox, ZS } from './helpers3d.js';
@@ -18,6 +19,53 @@ export function buildBuildings({ groups, materials, labels }) {
 
   /** @type {{ mesh: THREE.Mesh, isIndoor: boolean, roofCap?: THREE.Mesh }[]} */
   const buildingMeshes = [];
+
+  // Construction details on every solid building, inside its footprint except small projections:
+  // plinth band, roof parapet with coping, chhajja (sunshade) over each window row, rainwater
+  // downpipes. Sizes: ENGINEERING REFERENCE REQUIRED – NOT VERIFIED (building drawings not obtained).
+  const plinthMat = materials.standard(0xa8a29e, { roughness: 0.95 });
+  const trimMat = materials.standard(0xe7e2d8, { roughness: 0.85 });
+  const pipeMat = materials.standard(0x57534e, { roughness: 0.6, metalness: 0.2 });
+  /** Box in world metres from plan extents (x m, y plan units) and heights. */
+  const box = (x0, y0, x1, y1, h0, h1) =>
+    new THREE.BoxGeometry(x1 - x0, h1 - h0, (y1 - y0) * ZS).translate((x0 + x1) / 2, (h0 + h1) / 2, ((y0 + y1) / 2) * ZS);
+  const buildingDetails = (x0, y0, x1, y1, h) => {
+    const u = 1 / ZS; // metres → plan units across track
+    const plinth = [box(x0 - 0.08, y0 - 0.08 * u, x1 + 0.08, y1 + 0.08 * u, 0, 0.6)];
+    const trim = [];
+    // Parapet 0.9 m high, 0.2 m thick, with a projecting coping
+    trim.push(box(x0, y0, x1, y0 + 0.2 * u, h, h + 0.9), box(x0, y1 - 0.2 * u, x1, y1, h, h + 0.9));
+    trim.push(box(x0, y0, x0 + 0.2, y1, h, h + 0.9), box(x1 - 0.2, y0, x1, y1, h, h + 0.9));
+    trim.push(box(x0 - 0.05, y0 - 0.05 * u, x1 + 0.05, y0 + 0.25 * u, h + 0.9, h + 0.98));
+    trim.push(box(x0 - 0.05, y1 - 0.25 * u, x1 + 0.05, y1 + 0.05 * u, h + 0.9, h + 0.98));
+    // Chhajja 0.6 m deep over each window row (facade storeys are 3.6 m)
+    for (let k = 0; k * 3.6 + 2.75 < h - 0.4; k++) {
+      const z = k * 3.6 + 2.75;
+      trim.push(box(x0 - 0.1, y0 - 0.6 * u, x1 + 0.1, y0, z, z + 0.08), box(x0 - 0.1, y1, x1 + 0.1, y1 + 0.6 * u, z, z + 0.08));
+    }
+    // Downpipes at the corners and every ~15 m along the long walls
+    const pipes = [];
+    const n = Math.max(1, Math.round((x1 - x0) / 15));
+    for (let i = 0; i <= n; i++) {
+      const x = x0 + 0.25 + ((x1 - x0 - 0.5) * i) / n;
+      for (const y of [y0 - 0.12 * u, y1 + 0.12 * u]) {
+        pipes.push(new THREE.CylinderGeometry(0.06, 0.06, h + 0.4, 6).translate(x, (h + 0.4) / 2, y * ZS));
+      }
+    }
+    return [
+      [plinth, plinthMat],
+      [trim, trimMat],
+      [pipes, pipeMat],
+    ].map(([geos, mat]) => {
+      const merged = mergeGeometries(geos, false);
+      geos.forEach((g) => g.dispose());
+      const mesh = new THREE.Mesh(merged, mat);
+      mesh.castShadow = mat !== pipeMat;
+      mesh.receiveShadow = true;
+      groups.struct.add(mesh);
+      return mesh;
+    });
+  };
 
   // Godavari hall, lobby, waiting halls, booking, medical, 2nd entry hall and the main building
   // are rooms of ONE station building on the PF-1 side: drawn as one continuous block.
@@ -67,6 +115,7 @@ export function buildBuildings({ groups, materials, labels }) {
     const m = addBox(b.x0, b.y0, x1, b.y1, 0, h, mats, groups.struct);
     if (glass) m.castShadow = false;
     buildingMeshes.push({ mesh: m, isIndoor: glass });
+    if (!glass) for (const dm of buildingDetails(b.x0, b.y0, x1, b.y1, h)) buildingMeshes.push({ mesh: dm, isIndoor: false });
 
     if (b.rooms) {
       for (let i = 1; i < b.rooms; i++) {
