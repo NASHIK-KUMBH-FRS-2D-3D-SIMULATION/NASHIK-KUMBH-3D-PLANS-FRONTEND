@@ -1,19 +1,20 @@
 import * as THREE from 'three';
 import { GOODS_PLATFORMS, GOODS_SHEDS, PARCEL_PASSAGE } from '../../../data/site.js';
 import { FONT_SANS } from '../../../resources/fonts.js';
-import { addBox, PH, RL, ZS } from './helpers3d.js';
+import { addBox, PH, RL, roofProfile, ZS } from './helpers3d.js';
+import { buildRoofCover, buildRoofSteel, spineLevels } from './roofKit.js';
 
 /**
  * Goods sheds in the yards (visual): a raised goods platform and a roofed shed over it and its
- * line(s), built the same way as the platform shelters — blue profiled-sheet gable roof with a
- * maroon ridge and barge boards, triangular trusses with a flat tie (Howe web) on a lattice spine
- * girder along a central column line, purlins at the panel points, end-bay bracing, gutters, and a yellow
- * "माल गोदाम / GOODS SHED" board in each gable. The eaves clear a loaded wagon. Member sizes
- * and spacing: ENGINEERING REFERENCE REQUIRED – NOT VERIFIED.
+ * line(s), built the same way as the platform shelters (roofKit.js) — M-shaped blue
+ * profiled-sheet roof with the valley on the column line, maroon peak caps and barge boards,
+ * closed gable ends, lattice girder bents on a spine girder, and a yellow
+ * "माल गोदाम / GOODS SHED" board in each gable. Member sizes and spacing: ENGINEERING
+ * REFERENCE REQUIRED – NOT VERIFIED.
  */
 
-/** Eave underside above ground (m): clears a wagon (≈4.3 m above rail) with room to spare. */
-const EAVE = RL + 6.2;
+/** Valley underside above ground (m): the lattice girders under it still clear a loaded wagon (≈4.3 m above rail). */
+const VALLEY = RL + 6.6;
 
 export function buildGoodsSheds({ groups, materials }) {
   const faceMat = materials.standard(0x7b2e24, { roughness: 0.9 });
@@ -76,96 +77,24 @@ export function buildGoodsSheds({ groups, materials }) {
   };
 
   for (const s of GOODS_SHEDS) {
-    const z0 = s.y0 * ZS;
-    const z1 = s.y1 * ZS;
-    const zr = (z0 + z1) / 2;
-    const zc = s.yc * ZS;
-    const rise = THREE.MathUtils.clamp(0.1 * (zr - z0), 0.6, 1.4);
-    const under = (z) => EAVE + rise * (1 - Math.min(1, Math.abs(z - zr) / (zr - z0)));
-    const ridge = EAVE + rise;
-    const len = s.x1 - s.x0;
-    const cx = (s.x0 + s.x1) / 2;
-
-    // Roof planes, gutters, ridge and barge boards
-    for (const za of [z0, z1]) {
-      const L = Math.hypot(zr - za, rise);
-      const geo = new THREE.BoxGeometry(len, 0.05, L + 0.15);
-      const uv = geo.attributes.uv;
-      for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * (len / 0.9), uv.getY(i));
-      const m = new THREE.Mesh(geo, sheetMat);
-      m.position.set(cx, (under(za) + ridge) / 2 + 0.05, (za + zr) / 2);
-      m.rotation.x = Math.atan2(rise, Math.abs(zr - za)) * (zr > za ? -1 : 1);
-      m.castShadow = true;
-      m.receiveShadow = true;
-      groups.struct.add(m);
-      addBox(s.x0, za / ZS - 0.12 / ZS, s.x1, za / ZS + 0.12 / ZS, under(za) - 0.1, under(za) + 0.06, gutterMat, groups.struct, false);
-      for (const x of [s.x0 - 0.04, s.x1 + 0.04]) {
-        const b = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.34, L + 0.2), trimMat);
-        b.position.copy(m.position).setX(x);
-        b.rotation.x = m.rotation.x;
-        groups.struct.add(b);
-      }
-    }
-    addBox(s.x0, zr / ZS - 0.25 / ZS, s.x1, zr / ZS + 0.25 / ZS, ridge + 0.03, ridge + 0.16, trimMat, groups.struct, false);
-    // Closed gable ends: blue profiled-sheet triangle with a maroon tie along its foot
-    const tri = new THREE.Shape([new THREE.Vector2(z0 + 0.05, EAVE - 0.02), new THREE.Vector2(zr, ridge - 0.04), new THREE.Vector2(z1 - 0.05, EAVE - 0.02)]);
-    for (const [x, dir] of [
-      [s.x0, -1],
-      [s.x1, 1],
-    ]) {
-      const gable = new THREE.Mesh(new THREE.ShapeGeometry(tri).rotateY(-Math.PI / 2), gableMat);
-      gable.position.x = x + dir * 0.02;
-      groups.struct.add(gable);
-      addBox(x + dir * 0.03 - 0.05, z0 / ZS, x + dir * 0.03 + 0.05, z1 / ZS, EAVE - 0.3, EAVE - 0.02, trimMat, groups.struct, false);
-    }
-
-    // Gable boards facing out along the line at both ends
+    // Same M-shaped roof as the platform shelters, valley on the column line, high enough to
+    // clear a loaded wagon under the lattice girders
+    const pr = roofProfile(s.y0 * ZS, s.y1 * ZS, s.yc * ZS, VALLEY);
+    buildRoofCover({ x0: s.x0, x1: s.x1, pr, group: groups.struct, mats: { sheet: sheetMat, gable: gableMat, trim: trimMat, gutter: gutterMat } });
+    buildRoofSteel({ x0: s.x0, x1: s.x1, pr, start: 3, spacing: 6, colSpacing: 12, beam, web });
+    // Gable boards under the valley tie at both ends, facing out along the line
     for (const [x, dir] of [
       [s.x0, -1],
       [s.x1, 1],
     ]) {
       const face = new THREE.Mesh(new THREE.PlaneGeometry(3.0, 1.17), boardMat);
-      face.position.set(x + dir * 0.14, ridge - 0.95, zr);
+      face.position.set(x + dir * 0.14, pr.valley - 1.25, pr.zc);
       face.rotation.y = dir * (Math.PI / 2);
       groups.struct.add(face);
-      addBox(x + dir * 0.06 - 0.03, (zr - 1.6) / ZS, x + dir * 0.06 + 0.03, (zr + 1.6) / ZS, ridge - 1.6, ridge - 0.3, trimMat, groups.struct, false);
+      addBox(x + dir * 0.06 - 0.03, (pr.zc - 1.6) / ZS, x + dir * 0.06 + 0.03, (pr.zc + 1.6) / ZS, pr.valley - 1.9, pr.valley - 0.6, trimMat, groups.struct, false);
     }
-
-    // Steelwork: triangular trusses with a flat tie every 6 m (Howe web, chords blue, web maroon),
-    // a lattice spine girder under the ties on the column line, purlins, end-bay bracing
-    const u = (z) => under(z) - 0.08;
-    const tie = u(z0);
-    const half = Math.max(3, Math.round((zr - z0) / 1.3));
-    const zs = Array.from({ length: half * 2 + 1 }, (_, i) => z0 + ((z1 - z0) * i) / (half * 2));
-    for (let x = s.x0 + 3; x <= s.x1 - 2; x += 6) {
-      for (let i = 1; i < zs.length; i++) {
-        const a = zs[i - 1];
-        const b = zs[i];
-        beam(x, u(a), a, x, u(b), b, 0.13);
-        beam(x, tie, a, x, tie, b, 0.11);
-        if (i <= half) web(x, tie, a, x, u(b), b, 0.06);
-        else web(x, u(a), a, x, tie, b, 0.06);
-      }
-      for (let i = 1; i < zs.length - 1; i++) web(x, tie, zs[i], x, u(zs[i]), zs[i], 0.065);
-    }
-    beam(s.x0 + 1, tie - 0.1, zc, s.x1 - 1, tie - 0.1, zc, 0.15);
-    beam(s.x0 + 1, tie - 1.1, zc, s.x1 - 1, tie - 1.1, zc, 0.15);
-    for (let x = s.x0 + 1, k = 0; x < s.x1 - 2.5; x += 1.5, k++) web(x, k % 2 ? tie - 0.1 : tie - 1.1, zc, x + 1.5, k % 2 ? tie - 1.1 : tie - 0.1, zc, 0.05);
-    for (const z of zs) beam(s.x0 - 0.2, u(z) + 0.04, z, s.x1 + 0.2, u(z) + 0.04, z, 0.07);
-    for (const xa of [s.x0 + 3, s.x1 - 2 - 6]) {
-      for (const [za, zb] of [
-        [z0, zr],
-        [zr, z1],
-      ]) {
-        beam(xa, u(za) + 0.02, za, xa + 6, u(zb) + 0.02, zb, 0.035);
-        beam(xa, u(zb) + 0.02, zb, xa + 6, u(za) + 0.02, za, 0.035);
-      }
-    }
-    // Columns every 12 m on the platform up to the spine girder, knee braces to it
-    for (let x = s.x0 + 3; x <= s.x1 - 2; x += 12) {
-      cols.push([x, zc, tie - 1.1]);
-      for (const dx of [-1.8, 1.8]) beam(x, tie - 2.5, zc, x + dx, tie - 1.1, zc, 0.08);
-    }
+    // Columns every 12 m on the platform up to the spine girder
+    for (let x = s.x0 + 3; x <= s.x1 - 3; x += 12) cols.push([x, pr.zc, spineLevels(pr).bottom]);
   }
 
   const frames = new THREE.InstancedMesh(unit, frameMat, beams.length);

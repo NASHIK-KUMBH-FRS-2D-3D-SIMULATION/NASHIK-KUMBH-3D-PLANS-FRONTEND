@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { GATES } from '../../../data/gates.js';
 import { MAIN_HALL, POST_PF1, RPF_PF1, shelterSegments, WASHROOM_PF1 } from '../../../data/structures.js';
 import { addBox, PH, ROOF, shelterProfile, toXZ, ZS } from './helpers3d.js';
+import { underSteel } from './roofKit.js';
 
 /**
  * Nashik Road station identity, replicated from site photographs supplied by the user:
@@ -554,12 +555,16 @@ export function buildStationIdentity({ groups, materials, labels }) {
     const pr = shelterProfile(seg);
     for (const key of trackSide[seg.band]) {
       const ze = pr[key];
-      const z = ze + (key === 'z0' ? 0.35 : -0.35);
+      // Just inside the edge lattice drop, hung under the roof steel
+      const z = ze + (key === 'z0' ? 1.2 : -1.2);
+      const steelY = underSteel(pr, z);
+      const y = Math.min(steelY - 0.95, ROOF - 0.85);
       for (let x = seg.x0 + 20; x < seg.x1 - 10; x += 90) {
-        board(hangMat, 2.6, 1.2, x, ROOF - 0.85, z, 0);
+        board(hangMat, 2.6, 1.2, x, y, z, 0);
+        const L = steelY - (y + 0.6);
         for (const dx of [-1, 1]) {
-          const rod = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 0.6, 5), steel);
-          rod.position.set(x + dx, ROOF - 0.0, z);
+          const rod = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, Math.max(0.05, L), 5), steel);
+          rod.position.set(x + dx, y + 0.6 + L / 2, z);
           root.add(rod);
         }
       }

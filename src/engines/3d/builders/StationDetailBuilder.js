@@ -4,7 +4,8 @@ import { PF1_BLOCKS, shelterSegments } from '../../../data/structures.js';
 import { PLAN } from '../../../domain/plan.js';
 import { HAIR, KURTA, SAREE, SHIRT, SHOE, SKIN, TROUSER } from '../simulation/peoplePalette.js';
 import { PLATS } from '../../../data/site.js';
-import { isDeckAt, PH, ROOF, shelterProfile, ZS } from './helpers3d.js';
+import { isDeckAt, PH, shelterProfile, ZS } from './helpers3d.js';
+import { buildRoofSteel, underSteel } from './roofKit.js';
 
 /**
  * Everyday station detail that makes an Indian platform read as real (SIMULATED furniture and
@@ -131,21 +132,18 @@ export function buildStationDetail({ groups, materials }) {
     dummy.quaternion.identity();
   };
 
-  // ---- Shelter roof steelwork: triangular roof trusses with a flat tie ----
-  // Every 7.5 m a full triangular truss spans the shelter: a flat bottom chord (tie) at eave
-  // level from eave to eave, top chords under the sheets rising to the ridge, verticals at every
-  // panel point and Howe diagonals rising towards the centre. Chords blue, web members maroon.
-  // The trusses bear on a lattice spine girder along the column tops (columns every 15 m), with
-  // knee braces from each column; purlins at every top-chord panel point; X-bracing in the roof
-  // plane in the end bays. Member sizes and spacing: ENGINEERING REFERENCE REQUIRED – NOT
-  // VERIFIED (RDSO shelter drawings not obtained).
+  // ---- Shelter roof steelwork, as drawn for the station: lattice girder bents every 7.5 m
+  // following the M-shaped roof (chords parallel to the sheets, verticals and diagonal bracing,
+  // a short lattice drop at each edge), a lattice spine girder under the valley on the column
+  // line (columns every 15 m, knee braces), purlins, end-bay bracing (roofKit.js). Chords blue,
+  // bracing maroon. Member sizes and spacing: ENGINEERING REFERENCE REQUIRED – NOT VERIFIED.
   const segs = shelterSegments();
   const benches = [];
   const stalls = [];
   const battens = [];
   const boards = [];
   const webs = [];
-  /** A web member (vertical / diagonal), drawn in the web colour. */
+  /** A bracing member, drawn in the web colour. */
   const web = (ax, ay, az, bx, by, bz, t) => {
     beam(ax, ay, az, bx, by, bz, t);
     webs.push(beams.pop());
@@ -153,49 +151,7 @@ export function buildStationDetail({ groups, materials }) {
   for (const seg of segs) {
     const pr = shelterProfile(seg);
     const zc = seg.yc * ZS;
-    const u = (z) => pr.underside(z) - 0.08;
-    const tie = u(pr.z0); // flat bottom chord at eave level
-    const spineTop = tie - 0.1;
-    const spineBot = tie - 1.0;
-    // Panel points across the whole span, an even number so the apex is a node
-    const half = Math.max(3, Math.round((pr.zr - pr.z0) / 1.3));
-    const zs = Array.from({ length: half * 2 + 1 }, (_, i) => pr.z0 + ((pr.z1 - pr.z0) * i) / (half * 2));
-    for (let x = seg.x0 + 4; x <= seg.x1 - 3; x += 7.5) {
-      for (let i = 1; i < zs.length; i++) {
-        const za = zs[i - 1];
-        const zb = zs[i];
-        beam(x, u(za), za, x, u(zb), zb, 0.12); // top chord
-        beam(x, tie, za, x, tie, zb, 0.1); // flat tie
-        // Howe diagonal rising towards the apex
-        if (i <= half) web(x, tie, za, x, u(zb), zb, 0.055);
-        else web(x, u(za), za, x, tie, zb, 0.055);
-      }
-      for (let i = 1; i < zs.length - 1; i++) web(x, tie, zs[i], x, u(zs[i]), zs[i], 0.06); // verticals
-    }
-    // Longitudinal lattice spine girder under the ties along the column line
-    beam(seg.x0 + 2, spineTop, zc, seg.x1 - 2, spineTop, zc, 0.14);
-    beam(seg.x0 + 2, spineBot, zc, seg.x1 - 2, spineBot, zc, 0.14);
-    for (let x = seg.x0 + 2, k = 0; x < seg.x1 - 3.5; x += 1.5, k++) {
-      web(x, k % 2 ? spineTop : spineBot, zc, x + 1.5, k % 2 ? spineBot : spineTop, zc, 0.05);
-    }
-    // Knee braces from each column up to the spine girder, both ways along the platform
-    for (let x = seg.x0 + 4; x <= seg.x1 - 3; x += 15) {
-      for (const dx of [-1.8, 1.8]) beam(x, spineBot - 1.3, zc, x + dx, spineBot, zc, 0.07);
-    }
-    // Purlins at every top-chord panel point, under the sheets, end to end
-    for (const z of zs) beam(seg.x0 - 0.2, u(z) + 0.04, z, seg.x1 + 0.2, u(z) + 0.04, z, 0.07);
-    // Roof-plane X-bracing in the two end bays
-    for (const xa of [seg.x0 + 4, Math.max(seg.x0 + 4, seg.x0 + 4 + 7.5 * Math.floor((seg.x1 - 3 - seg.x0 - 4) / 7.5) - 7.5)]) {
-      const xb = xa + 7.5;
-      if (xb > seg.x1 - 2) continue;
-      for (const [za, zb] of [
-        [pr.z0, pr.zr],
-        [pr.zr, pr.z1],
-      ]) {
-        beam(xa, u(za) + 0.02, za, xb, u(zb) + 0.02, zb, 0.035);
-        beam(xa, u(zb) + 0.02, zb, xb, u(za) + 0.02, za, 0.035);
-      }
-    }
+    buildRoofSteel({ x0: seg.x0, x1: seg.x1, pr, start: 4, spacing: 7.5, colSpacing: 15, beam, web });
     // Between the columns: mostly benches, with a stall in some bays
     let slot = 0;
     for (let x = seg.x0 + 11.5; x <= seg.x1 - 6; x += 15, slot++) {
@@ -207,7 +163,7 @@ export function buildStationDetail({ groups, materials }) {
     for (let x = seg.x0 + 7.75; x <= seg.x1 - 3; x += 7.5) {
       for (const k of [-0.5, 0.5]) {
         const z = pr.zr + (pr.z1 - pr.zr) * k * 2 * 0.55;
-        battens.push([x, pr.underside(pr.z0) - 0.32, z]); // hung under the truss tie
+        battens.push([x, underSteel(pr, z) - 0.25, z]); // hung under the roof steel
       }
     }
     for (let x = seg.x0 + 30; x < seg.x1 - 20; x += 120) boards.push({ x, z: zc, band: seg.band, pr });
@@ -348,7 +304,7 @@ export function buildStationDetail({ groups, materials }) {
   const boardMats = {};
   /** Drop rods from a hung item's top up to the roof underside at that point. */
   const hang = (pr, x, z, topY) => {
-    const L = pr.underside(z) - topY;
+    const L = underSteel(pr, z) - topY;
     if (L <= 0.02) return;
     const rod = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, L, 5), rodMat);
     rod.position.set(x, topY + L / 2, z);
@@ -360,16 +316,18 @@ export function buildStationDetail({ groups, materials }) {
       boardMats[n] = boardMats[n] ?? materials.standard(0xffffff, { map: boardTex(n), roughness: 0.6 });
       const off = nums.length > 1 ? (k ? 3.5 : -3.5) : 0;
       const m = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.6, 0.04), boardMats[n]);
-      m.position.set(bd.x, ROOF - 0.9, bd.z + off);
+      const top = underSteel(bd.pr, bd.z + off) - 0.3;
+      m.position.set(bd.x, top - 0.3, bd.z + off);
       m.rotation.y = Math.PI / 2;
       groups.struct.add(m);
-      for (const dz of [-0.22, 0.22]) hang(bd.pr, bd.x, bd.z + off + dz, ROOF - 0.6);
+      for (const dz of [-0.22, 0.22]) hang(bd.pr, bd.x, bd.z + off + dz, top);
     });
     const led = new THREE.Mesh(new THREE.BoxGeometry(2.8, 0.5, 0.12), ledMat);
-    led.position.set(bd.x + 8, ROOF - 0.85, bd.z);
+    const ledTop = Math.min(underSteel(bd.pr, bd.z - 1.1), underSteel(bd.pr, bd.z + 1.1), underSteel(bd.pr, bd.z)) - 0.3;
+    led.position.set(bd.x + 8, ledTop - 0.25, bd.z);
     led.rotation.y = Math.PI / 2;
     groups.struct.add(led);
-    for (const dz of [-1.1, 1.1]) hang(bd.pr, bd.x + 8, bd.z + dz, ROOF - 0.6);
+    for (const dz of [-1.1, 1.1]) hang(bd.pr, bd.x + 8, bd.z + dz, ledTop);
   }
 
   // ---- Passengers seated on the benches (everyone else walks: see CrowdSimulation) ----
