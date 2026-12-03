@@ -20,6 +20,14 @@ const POINTS = [
   ['North-west', ''],
 ];
 
+/** Last crowd-simulation view shown, so going back to 3D later does not jump the view again. */
+let crowdViewSeen = 0;
+function showCrowdView(engine, req) {
+  if (!req || req.seq === crowdViewSeen) return;
+  crowdViewSeen = req.seq;
+  engine.viewCrowd(req.zones, req.kind);
+}
+
 /** Current viewing direction beside the compass. */
 function HeadingLabel({ bearing }) {
   const [dir, place] = POINTS[Math.round(bearing / 45) % 8];
@@ -49,6 +57,7 @@ export function Viewer3D() {
 
   const theme = useAppStore((s) => s.theme);
   const currentRegion = useAppStore((s) => s.currentRegion);
+  const crowdViewReq = useAppStore((s) => s.scenario.viewReq);
   const selectedPointId = useAppStore((s) => s.selectedPointId);
   const layers = useAppStore((s) => s.layers);
   const cameraDirOverrides = useAppStore((s) => s.cameraDirOverrides);
@@ -93,6 +102,7 @@ export function Viewer3D() {
       if (st.currentRegion) engine.focusRegion(st.currentRegion, true);
       if (st.selectedPointId) engine.select(st.selectedPointId);
       if (st.followActive) engine.startFollow(st.followKind);
+      showCrowdView(engine, st.scenario.viewReq);
     };
 
     // Canvas-drawn 3D text (name boards) needs the brand font loaded before it is painted
@@ -124,6 +134,10 @@ export function Viewer3D() {
     if (!e || e.region === currentRegion) return;
     e.focusRegion(currentRegion);
   }, [currentRegion]);
+  // After the region effect above, so the crowd view wins over the plain region fly-to
+  useEffect(() => {
+    if (engineRef.current) showCrowdView(engineRef.current, crowdViewReq);
+  }, [crowdViewReq]);
   useEffect(() => engineRef.current?.select(selectedPointId), [selectedPointId]);
   useEffect(() => {
     const e = engineRef.current;

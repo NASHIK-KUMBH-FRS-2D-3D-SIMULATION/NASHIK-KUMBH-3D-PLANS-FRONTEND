@@ -59,16 +59,18 @@ export class CameraManager {
    * @param {string | null} zoneId
    * @param {boolean} [instant]
    * @param {'top' | 'ang' | 'eye'} [preset]
+   * @param {number[]} [box] plan box to frame instead of the region's own
    */
-  flyToRegion(zoneId, instant = false, preset) {
-    const b = zoneId && ZM[zoneId] ? ZM[zoneId].box : WORLD;
+  flyToRegion(zoneId, instant = false, preset, box) {
+    const b = box ?? (zoneId && ZM[zoneId] ? ZM[zoneId].box : WORLD);
+    const zoned = !!(box || (zoneId && ZM[zoneId]));
     const cx = (b[0] + b[2]) / 2;
     const cz = ((b[1] + b[3]) / 2) * KY;
     const w = b[2] - b[0];
     const d = (b[3] - b[1]) * KY;
     const aspect = (this.container.clientWidth || 1200) / Math.max(1, this.container.clientHeight || 700);
     const th = Math.tan((20 * Math.PI) / 180);
-    const dist = zoneId
+    const dist = zoned
       ? Math.max(w / (2 * th * aspect), d / (2 * th)) * 1.15 + 25
       : (w / (2 * th * aspect)) * 0.86;
 
@@ -84,12 +86,19 @@ export class CameraManager {
       return;
     }
 
-    if (!zoneId && !preset) {
-      // Whole station: try a range of viewing angles; for each, find the closest distance that
+    if (zoned && !preset && w > 2.5 * d) {
+      // Long regions (platforms, several side by side) read best in a three-quarter view down
+      // their length, from above the Manmad end on the road side
+      this.controls.setLookAt(cx - 0.42 * w, 3 + 0.34 * w, cz + 0.42 * w + d / 2, cx + 0.06 * w, 3, cz, !instant);
+      return;
+    }
+
+    if ((box || !zoned) && !preset) {
+      // Whole station (or several regions together): try a range of viewing angles; for each, find the closest distance that
       // keeps every end of the station on screen, and keep the angle whose view the station fills
       // most (largest projected footprint). Wide windows get a flatter, side-on view; narrow ones a
       // more diagonal one — the station runs edge to edge either way.
-      const o = OVERVIEW;
+      const o = box ? { x0: b[0], x1: b[2], z0: b[1] * KY, z1: b[3] * KY, h: 12 } : OVERVIEW;
       const target = new THREE.Vector3((o.x0 + o.x1) / 2, 0, (o.z0 + o.z1) / 2);
       const probe = new THREE.PerspectiveCamera(this.camera.fov, aspect, 1, 20000);
       const corners = [];
@@ -139,13 +148,24 @@ export class CameraManager {
       return;
     }
 
-    const polDeg = preset === 'top' ? 3 : preset === 'ang' ? 58 : zoneId ? 50 : 54;
+    const polDeg = preset === 'top' ? 3 : preset === 'ang' ? 58 : zoned ? 50 : 54;
     const pol = (polDeg * Math.PI) / 180;
-    const ty = zoneId ? 3 : 0;
+    const ty = zoned ? 3 : 0;
     const px = cx;
     const py = ty + dist * Math.cos(pol);
     const pz = cz + dist * Math.sin(pol);
     this.controls.setLookAt(px, py, pz, cx, ty, cz, !instant);
+  }
+
+  /**
+   * Fly to several regions framed together (one region or none: as `flyToRegion`).
+   * @param {string[]} zoneIds
+   */
+  flyToRegions(zoneIds) {
+    const boxes = zoneIds.filter((z) => ZM[z]).map((z) => ZM[z].box);
+    if (boxes.length < 2) return this.flyToRegion(zoneIds.find((z) => ZM[z]) ?? null);
+    const box = [0, 1, 2, 3].map((i) => (i < 2 ? Math.min : Math.max)(...boxes.map((b) => b[i])));
+    return this.flyToRegion(null, false, undefined, box);
   }
 
   /** @param {number} factor */

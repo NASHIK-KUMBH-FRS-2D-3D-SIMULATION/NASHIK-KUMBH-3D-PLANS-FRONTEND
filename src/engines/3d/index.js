@@ -260,6 +260,24 @@ export class Engine {
     this.refreshNetwork();
   }
 
+  /**
+   * Crowd simulation start: take the view to the chosen regions. 'inside' stands at eye level in
+   * the first region (Street View) when it has a walkable floor; otherwise, and for 'outside',
+   * the regions are seen from above, framed together (none = whole station).
+   * @param {string[]} zoneIds
+   * @param {'inside' | 'outside'} kind
+   */
+  viewCrowd(zoneIds, kind) {
+    if (this.follow.active) this.follow.stop();
+    const zone = kind === 'inside' && zoneIds.length ? this.street.zoneFor(zoneIds[0]) : null;
+    if (zone) {
+      this.street.enterZone(zone);
+      return;
+    }
+    this.street.exit();
+    this.cameraMgr.flyToRegions(zoneIds);
+  }
+
   /** @param {'top' | 'angled' | 'eye'} preset */
   setView(preset) {
     this.cameraMgr.flyToRegion(this.region, false, preset === 'angled' ? 'ang' : preset);

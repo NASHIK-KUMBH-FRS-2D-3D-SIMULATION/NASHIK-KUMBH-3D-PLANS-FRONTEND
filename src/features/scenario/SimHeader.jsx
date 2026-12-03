@@ -5,7 +5,7 @@ import { ZM } from '../../data/zones.js';
 import { ASSUMPTIONS, defaultCapacity, PRESETS, TRAIN_PLATFORMS } from '../../domain/crowdScenario.js';
 import { useAppStore } from '../../store/useAppStore.js';
 import { Icon } from '../../ui/icons.jsx';
-import { scenarioRunner } from './scenarioRunner.js';
+import { crowdViewKind, scenarioRunner } from './scenarioRunner.js';
 
 const fmt = (n) => Math.round(n).toLocaleString('en-IN');
 
@@ -99,6 +99,13 @@ const FIELDS = [
   },
 ];
 
+/** Where the 3D view goes when the simulation starts. */
+const VIEWS = [
+  { id: 'auto', label: 'Auto', hint: 'Best view for the chosen area' },
+  { id: 'inside', label: 'Inside', hint: 'Stand at eye level in the area' },
+  { id: 'outside', label: 'From above', hint: 'Look down on the area' },
+];
+
 /** − value + control for a small whole number. */
 function Stepper({ label, value, onChange, min = 0, max = 40 }) {
   const set = (v) => onChange(Math.max(min, Math.min(max, Math.round(Number(v) || 0))));
@@ -132,6 +139,7 @@ function SimMenu() {
   const [arrive, setArrive] = useState(sc.trains.arrive ?? PRESETS[sc.preset].trainsPerHour);
   const [depart, setDepart] = useState(sc.trains.depart ?? PRESETS[sc.preset].trainsPerHour);
   const [surgePf, setSurgePf] = useState('PF1');
+  const [view, setView] = useState(sc.view ?? 'auto');
   const dialog = useRef(null);
 
   useEffect(() => {
@@ -142,11 +150,17 @@ function SimMenu() {
     return () => document.removeEventListener('keydown', onKey);
   }, [open]);
 
+  // Picking a crowd level fills in all its numbers (trains, people, capacity); any can then be changed
   const pickLevel = (key) => {
     setLevel(key);
-    // Trains follow the crowd level unless the user is mid-run with their own numbers
     setArrive(PRESETS[key].trainsPerHour);
     setDepart(PRESETS[key].trainsPerHour);
+    setScenario({ custom: {} });
+    // Same level while running: typed numbers were already live, so put the level's back now
+    if (sc.running && key === sc.preset && Object.keys(sc.custom).length) {
+      const p = { ...PRESETS[key], capacity: defaultCapacity() };
+      scenarioRunner.setParams(Object.fromEntries(FIELDS.map((f) => [f.key, p[f.key]])));
+    }
   };
   const toggleRegion = (z) => setRegions((a) => (a.includes(z) ? a.filter((x) => x !== z) : [...a, z]));
   const toggleGroup = (zones) => setRegions((a) => (zones.every((z) => a.includes(z)) ? a.filter((x) => !zones.includes(x)) : [...new Set([...a, ...zones])]));
@@ -159,11 +173,14 @@ function SimMenu() {
     if (sc.running) scenarioRunner.setParams({ [f.key]: v });
   };
   const start = () => {
-    scenarioRunner.start(level, focus, { arrive, depart }, regions);
+    scenarioRunner.start(level, focus, { arrive, depart }, regions, view);
     setOpen(false);
   };
+  const edited = Object.keys(sc.custom).length > 0 || arrive !== PRESETS[level].trainsPerHour || depart !== PRESETS[level].trainsPerHour;
   const changed =
-    sc.running && (level !== sc.preset || regions.join() !== (sc.regions ?? []).join() || arrive !== sc.trains.arrive || depart !== sc.trains.depart);
+    sc.running &&
+    (level !== sc.preset || regions.join() !== (sc.regions ?? []).join() || arrive !== sc.trains.arrive || depart !== sc.trains.depart || view !== sc.view);
+  const viewKind = crowdViewKind(regions, view);
 
   return (
     <div className="simmenu">
@@ -221,6 +238,27 @@ function SimMenu() {
                   </section>
 
                   <section>
+                    <h4>
+                      View on start{' '}
+                      <small>
+                        {viewKind === 'inside'
+                          ? `eye level on ${ZM[regions[0]]?.name ?? 'the area'}`
+                          : regions.length
+                            ? `from above, ${regions.length > 1 ? 'all chosen areas together' : (ZM[regions[0]]?.name ?? 'the area')}`
+                            : 'from above, whole station'}
+                      </small>
+                    </h4>
+                    <div className="chips" role="radiogroup" aria-label="View on start">
+                      {VIEWS.map((o) => (
+                        <button key={o.id} type="button" role="radio" aria-checked={view === o.id} className={view === o.id ? 'on' : ''} title={o.hint} onClick={() => setView(o.id)}>
+                          {o.label}
+                        </button>
+                      ))}
+                    </div>
+                    <p className="hint">Auto: eye level for one platform or foot over bridge; from above for buildings, open areas and several areas together.</p>
+                  </section>
+
+                  <section>
                     <h4>Crowd</h4>
                     <div className="seg" role="radiogroup" aria-label="Crowd">
                       {Object.entries(PRESETS).map(([key, p]) => (
@@ -240,39 +278,36 @@ function SimMenu() {
                   </section>
 
                   <section>
-                    <h4>Trains per hour</h4>
+                    <h4>
+                      Numbers <small>filled in for {PRESETS[level].label.toLowerCase()} — change any</small>
+                    </h4>
                     <div className="steppers">
-                      <Stepper label="Arriving" value={arrive} onChange={setArrive} />
-                      <Stepper label="Departing" value={depart} onChange={setDepart} />
+                      <Stepper label="Trains arriving / hr" value={arrive} onChange={setArrive} />
+                      <Stepper label="Trains departing / hr" value={depart} onChange={setDepart} />
                     </div>
-                  </section>
-
-                  <details className="nums">
-                    <summary>
-                      <Icon name="chevR" size="sm" />
-                      Adjust numbers
-                    </summary>
-                    {FIELDS.map((f) => (
-                      <label key={f.key} className="num">
-                        <span>{f.label}</span>
-                        <input
-                          type="number"
-                          inputMode="numeric"
-                          min={f.min}
-                          max={f.max}
-                          step={f.step}
-                          value={sc.custom[f.key] ?? base[f.key]}
-                          onChange={(e) => setNum(f, e.target.value)}
-                        />
-                      </label>
-                    ))}
-                    {Object.keys(sc.custom).length ? (
-                      <button type="button" className="link" onClick={() => setScenario({ custom: {} })}>
+                    <div className="nums">
+                      {FIELDS.map((f) => (
+                        <label key={f.key} className="num">
+                          <span>{f.label}</span>
+                          <input
+                            type="number"
+                            inputMode="numeric"
+                            min={f.min}
+                            max={f.max}
+                            step={f.step}
+                            value={sc.custom[f.key] ?? base[f.key]}
+                            onChange={(e) => setNum(f, e.target.value)}
+                          />
+                        </label>
+                      ))}
+                    </div>
+                    {edited ? (
+                      <button type="button" className="link" onClick={() => pickLevel(level)}>
                         Reset to the {PRESETS[level].label.toLowerCase()} numbers
                       </button>
                     ) : null}
                     <p className="hint">Capacity is {ASSUMPTIONS.personsPerM2} person per m² of platforms, FOBs and halls (assumption, not verified).</p>
-                  </details>
+                  </section>
 
                   {sc.running && snap ? (
                     <section className="acts">

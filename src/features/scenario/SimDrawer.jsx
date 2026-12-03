@@ -15,6 +15,8 @@ const TABS = [
 
 const ZONE_OF_AREA = Object.fromEntries(FOCUS_AREAS.map((a) => [a.id, a.zone]));
 const SIDES = ['Station Road side', 'PF-4 side'];
+/** "Over capacity?" cell: a stampede forecast reads "Train due" until its train is in. */
+const YES_NO = { yes: 'Yes', no: 'No', waiting: 'Train due' };
 
 /** Thin bar showing how full something is. */
 const Fill = ({ pct }) => (
@@ -127,10 +129,14 @@ export function SimDrawer() {
                 <tr>
                   <th>Time</th>
                   <th>Alert</th>
-                  <th className="n">People / capacity</th>
+                  <th className="n">People</th>
+                  <th className="n">Capacity</th>
                   <th className="n">Full</th>
-                  <th>Over?</th>
-                  <th>Do now</th>
+                  <th>
+                    Over
+                    <br />
+                    capacity?
+                  </th>
                 </tr>
               </thead>
               <tbody>
@@ -153,13 +159,13 @@ export function SimDrawer() {
                         <b className="ty">{a.type}</b>
                         <small>{a.location}</small>
                       </td>
-                      <td className="n">{a.pct != null ? `${fmt(a.people)} / ${fmt(a.cap)}` : '—'}</td>
-                      <td className="n pc">{a.pct == null ? '—' : a.projected ? `${a.pct}→${a.projected}%` : `${a.pct}%`}</td>
-                      <td className={`yn yn-${a.crossed ?? 'none'}`}>{a.crossed === 'yes' ? 'Yes' : a.crossed === 'no' ? 'No' : a.crossed === 'waiting' ? 'Wait' : '—'}</td>
-                      <td>
-                        {a.action}
-                        {a.note ? <small>{a.note}</small> : null}
+                      <td className="n">{a.pct != null ? fmt(a.people) : '—'}</td>
+                      <td className="n muted">{a.pct != null ? fmt(a.cap) : '—'}</td>
+                      <td className="n pc">
+                        {a.pct == null ? '—' : `${a.pct}%`}
+                        {a.projected ? <small>→ {a.projected}%</small> : null}
                       </td>
+                      <td className={`yn yn-${a.crossed ?? 'none'}`}>{YES_NO[a.crossed] ?? '—'}</td>
                     </tr>
                   );
                 })}
@@ -246,40 +252,38 @@ export function SimDrawer() {
                 </span>
               ))}
             </div>
-            <ol className="tl-trains">
-              {[...v.trainList].reverse().map((t) => (
-                <li key={t.k} className={`st-${t.state.replace(' ', '-')}`} style={{ '--tc': t.color }}>
-                  <time>{t.clock}</time>
-                  <span className="node" aria-hidden="true">
-                    <Icon name="train" size="sm" />
-                  </span>
-                  <div className="body">
-                    <div className="top">
-                      <b>{t.train}</b>
-                      <code>{t.code}</code>
-                      <span className={`state st-${t.state.replace(' ', '-')}`}>{t.state === 'due' ? `in ${t.inMin} min` : t.state}</span>
-                    </div>
-                    <small>
-                      {t.name} · {t.from} · {t.coaches} coaches
-                    </small>
-                    <dl>
-                      <div>
-                        <dt>On board</dt>
-                        <dd>{fmt(t.onboard)}</dd>
-                      </div>
-                      <div>
-                        <dt>Getting off</dt>
-                        <dd>{fmt(t.off)}</dd>
-                      </div>
-                      <div>
-                        <dt>Boarding</dt>
-                        <dd>{t.state === 'at platform' || t.state === 'departed' ? fmt(t.on) : '—'}</dd>
-                      </div>
-                    </dl>
-                  </div>
-                </li>
-              ))}
-            </ol>
+            <table className="dt trains-t">
+              <thead>
+                <tr>
+                  <th>Time</th>
+                  <th>Train</th>
+                  <th>Status</th>
+                  <th className="n">On board</th>
+                  <th className="n">Getting off</th>
+                  <th className="n">Boarding</th>
+                </tr>
+              </thead>
+              <tbody>
+                {[...v.trainList].reverse().map((t) => (
+                  <tr key={t.k} className={`st-${t.state.replace(' ', '-')}`} style={{ '--tc': t.color }}>
+                    <td className="tm">{t.clock}</td>
+                    <td>
+                      <b>
+                        <i className="kd" aria-hidden="true" />
+                        {t.train}
+                      </b>
+                      <small>
+                        {t.code} · {t.name} · {t.from} · {t.coaches} coaches
+                      </small>
+                    </td>
+                    <td className={`state st-${t.state.replace(' ', '-')}`}>{t.state === 'due' ? `in ${t.inMin} min` : t.state}</td>
+                    <td className="n">{fmt(t.onboard)}</td>
+                    <td className="n">{fmt(t.off)}</td>
+                    <td className="n">{t.state === 'at platform' || t.state === 'departed' ? fmt(t.on) : '—'}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
             <p className="dr-foot">Train types and run codes are simulated, not the real timetable.</p>
           </>
         ) : null}

@@ -24,6 +24,16 @@ let sim = null;
 let level = 'moderate';
 /** Share of each area the 3D crowd covers at each level. */
 const COVER = { light: 0.3, moderate: 0.5, heavy: 0.76 };
+/**
+ * Regions best felt from inside at eye level: platforms and bridge decks, whose canopies and roofs
+ * hide the crowd from above. Buildings, entries, parking and holding areas read better from above
+ * (the crowd there is in the forecourts and open areas).
+ */
+const INSIDE_BEST = new Set(['PF1', 'PF23', 'PF4', 'FOB1', 'FOB2', 'FOB3', 'FOB4', 'FOB5']);
+/** Inside or outside for the chosen regions: 'auto' goes inside for a single platform or bridge. */
+export const crowdViewKind = (regions, view) =>
+  view === 'auto' ? (regions.length === 1 && INSIDE_BEST.has(regions[0]) ? 'inside' : 'outside') : view;
+let viewSeq = 0;
 let raf = 0;
 let last = 0;
 let lastPush = 0;
@@ -53,14 +63,22 @@ export const scenarioRunner = {
    * arriving / departing per hour, and any numbers the user typed. The view goes to a single
    * chosen area, otherwise the whole station.
    */
-  start(lv, focus = [], trains = {}, regions = []) {
+  start(lv, focus = [], trains = {}, regions = [], view = 'auto') {
     const st = useAppStore.getState();
+    const was = st.scenario;
+    // The view moves on a new run, or when the area or the view choice changed (not for numbers only)
+    const move = !was.running || regions.join() !== (was.regions ?? []).join() || view !== was.view;
     level = lv;
     sim = createScenario({ ...PRESETS[lv], ...st.scenario.custom, focus, trainsArrive: trains.arrive, trainsDepart: trains.depart });
-    st.setScenario({ running: true, paused: false, preset: lv, focus, regions, trains, seenAlerts: 0 });
+    const viewReq = move ? { zones: regions, kind: crowdViewKind(regions, view), seq: ++viewSeq } : was.viewReq;
+    st.setScenario({ running: true, paused: false, preset: lv, focus, regions, trains, seenAlerts: 0, view, viewReq });
     if (st.mode !== '3d') st.setMode('3d');
     st.setSelectedPointId(null);
-    st.setCurrentRegion(regions.length === 1 ? regions[0] : null);
+    if (move) {
+      // The simulation takes the view: the fly-through stops
+      if (useAppStore.getState().followActive) useAppStore.setState({ followActive: false });
+      st.setCurrentRegion(regions.length === 1 ? regions[0] : null);
+    }
     // The crowd is the point of the scenario: make sure people are shown
     if (!st.layers.walk) st.toggleLayer('walk');
     push();

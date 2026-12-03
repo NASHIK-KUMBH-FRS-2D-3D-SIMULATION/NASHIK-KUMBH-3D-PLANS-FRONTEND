@@ -144,7 +144,8 @@ export const useAppStore = create((set) => ({
   togglePostProcessing: () => set((s) => ({ postProcessing: !s.postProcessing })),
   toggleRapierEnabled: () => set((s) => ({ rapierEnabled: !s.rapierEnabled })),
   /** Crowd scenario (SIMULATED): panel open, running state, user's numbers, latest snapshot. */
-  scenario: { running: false, paused: false, preset: 'moderate', focus: [], trains: {}, custom: {}, drawer: null, seenAlerts: 0 },
+  // view: where the 3D view goes on start ('auto' | 'inside' | 'outside'); viewReq: that request for the 3D viewer
+  scenario: { running: false, paused: false, preset: 'moderate', focus: [], trains: {}, custom: {}, drawer: null, seenAlerts: 0, view: 'auto', viewReq: null },
   /** @type {any} */
   scenarioSnap: null,
   setScenario: (patch) => set((s) => ({ scenario: { ...s.scenario, ...patch } })),

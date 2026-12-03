@@ -306,6 +306,17 @@ export class StreetViewMode {
     return true;
   }
 
+  /**
+   * Walkable zone standing for a plan region: its platform, bridge deck, open area or largest
+   * building floor (null when the region has none).
+   * @param {string} regionId
+   */
+  zoneFor(regionId) {
+    const ids = [`PF:${regionId}`, `FOB:${regionId}`, `AREA:${regionId}`];
+    const own = this.zones.filter((z) => ids.includes(z.id) || z.id.startsWith(`BLD:${regionId}:`));
+    return own.sort((x, y) => y.area - x.area)[0] ?? null;
+  }
+
   enterZone(zone) {
     this.enter(new THREE.Vector3(zone.entry[0], zone.h, zone.entry[1]), zone, zone.yaw);
   }
