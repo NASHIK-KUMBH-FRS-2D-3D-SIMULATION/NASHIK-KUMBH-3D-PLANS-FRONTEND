@@ -2,15 +2,21 @@
  * Pure camera ID and point assignment functions.
  */
 
+import { STATION_ID } from '../data/station.js';
+
+/** Ends and far side in each station's words (Nashik Road: Devlali end, PF-4 side). */
+const NK = STATION_ID === 'nashik';
+const UP = NK ? 'Devlali' : 'Mumbai';
+const FAR = NK ? 'PF-4 side' : 'far side';
 const DIR_LABELS = Object.freeze({
-  0: 'towards Devlali',
+  0: `towards ${UP}`,
   180: 'towards Manmad',
   90: 'towards station side',
-  270: 'towards PF-4 side',
-  45: 'Devlali / station side',
+  270: `towards ${FAR}`,
+  45: `${UP} / station side`,
   135: 'Manmad / station side',
-  225: 'Manmad / PF-4 side',
-  315: 'Devlali / PF-4 side',
+  225: `Manmad / ${FAR}`,
+  315: `${UP} / ${FAR}`,
 });
 
 /**

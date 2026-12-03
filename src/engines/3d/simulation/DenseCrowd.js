@@ -3,6 +3,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { FOBS } from '../../../data/fobs.js';
 import { AREAS } from '../../../data/site.js';
 import { PF1_BLOCKS, shelterSegments } from '../../../data/structures.js';
+import { FACES } from './platformLanes.js';
 import { DT, PH, ZS } from '../builders/helpers3d.js';
 import { HAIR, KURTA, SAREE, SHIRT, SHOE, SKIN, TROUSER } from './peoplePalette.js';
 
@@ -173,7 +174,7 @@ export function buildDenseCrowd({ groups, materials }) {
   const along = (r() < 0.5 ? 1 : -1) * Math.PI / 2;
 
   // Platforms: most wait facing the nearest track; some pace up and down the platform
-  const faces = { PF4: [104], ISL: [140, 200], PF1: [236] };
+  const faces = FACES;
   for (const seg of shelterSegments()) {
     for (let x = seg.x0 + 1; x <= seg.x1 - 1; x += STEP) {
       for (let y = seg.y0 + 1; y <= seg.y1 - 1; y += stepY) {

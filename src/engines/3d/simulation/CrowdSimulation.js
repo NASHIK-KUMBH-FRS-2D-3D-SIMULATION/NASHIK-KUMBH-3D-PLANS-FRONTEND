@@ -4,6 +4,7 @@ import { AREAS } from '../../../data/site.js';
 import { PF1_BLOCKS, shelterSegments } from '../../../data/structures.js';
 import { PH, ZS } from '../builders/helpers3d.js';
 import { buildStationJourneys, sampleJourney } from './PedestrianSimulation.js';
+import { FACES, LANES, WAITING } from './platformLanes.js';
 import { HAIR, KURTA, SAREE, SHIRT, SHOE, SKIN, TROUSER } from './peoplePalette.js';
 
 /**
@@ -20,14 +21,8 @@ import { HAIR, KURTA, SAREE, SHIRT, SHOE, SKIN, TROUSER } from './peoplePalette.
  * the platform fills); crowded platforms slow everyone down.
  */
 
-/** Platform walking lanes (plan y ranges) clear of the column / bench line and the yellow edge. */
-const LANES = { PF4: [[84, 98]], ISL: [[146, 162], [178, 194]], PF1: [[242, 254]] };
 /** Scenario area of each shelter band. */
 const BAND_AREA = { PF4: 'PF4', ISL: 'PF23', PF1: 'PF1' };
-/** Passengers who can stand waiting on each platform at full load. */
-const WAITING = { PF1: 320, PF23: 520, PF4: 320 };
-/** Track side of each platform band (plan y of the nearest platform faces). */
-const FACES = { PF4: [104], ISL: [140, 200], PF1: [236] };
 const STRIDE = 1.45;
 
 function rng(seed) {
@@ -111,7 +106,7 @@ export function buildCrowd({ groups, materials, fobJourneys }) {
   }
   // Two-way lanes under every shelter segment, turning back at the stairs and platform ends
   for (const seg of shelterSegments()) {
-    for (const [a, b] of LANES[seg.band]) {
+    for (const [a, b] of LANES[seg.band] ?? []) {
       const rt = route(
         [
           [seg.x0 + 2, (a + b) / 2, PH],
@@ -168,6 +163,7 @@ export function buildCrowd({ groups, materials, fobJourneys }) {
   const segs = shelterSegments();
   for (const [band, area] of Object.entries(BAND_AREA)) {
     const mine = segs.filter((g) => g.band === band);
+    if (!mine.length) continue;
     const len = mine.reduce((a, g) => a + g.x1 - g.x0, 0);
     for (let k = 0; k < WAITING[area]; ) {
       let u = r() * len;

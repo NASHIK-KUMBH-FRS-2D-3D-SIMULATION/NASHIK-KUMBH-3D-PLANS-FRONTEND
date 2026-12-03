@@ -1,5 +1,11 @@
 import * as THREE from 'three';
 import { EYE, DT, PH, ZS } from '../builders/helpers3d.js';
+import { LCS, TRACK_BAND, WORLD, X_LIMITS } from '../../../data/frame.js';
+import { FOBS } from '../../../data/fobs.js';
+import { BLDS, PLATS, WALKS } from '../../../data/site.js';
+import { STATION_ID } from '../../../data/station.js';
+import { MAIN_HALL } from '../../../data/structures.js';
+import { LANES } from '../simulation/platformLanes.js';
 import { avoidObstacles } from './walkAvoid.js';
 
 export const FOLLOW_SPEEDS = [0.25, 0.5, 1, 1.5, 2];
@@ -117,6 +123,132 @@ function buildFollowSegments() {
   ];
 }
 
+/** Platforms from the station side outwards, each with its walking line (plan y) and band. */
+function platformOrder() {
+  const order = [
+    ['PF1', 'PF1'],
+    ['PF23', 'ISL'],
+    ['PF4', 'PF4'],
+  ];
+  return order
+    .map(([z, band]) => {
+      const p = PLATS.find((q) => q.z === z);
+      if (!p) return null;
+      const lanes = LANES[band] ?? [];
+      // Walk on the lane nearest the station side
+      const ln = lanes.length ? lanes[lanes.length - 1] : [p.y0, p.y1];
+      return { p, band, y: (ln[0] + ln[1]) / 2 };
+    })
+    .filter(Boolean);
+}
+
+/**
+ * Inside walk for the stations other than Nashik Road: forecourt → main entrance → concourse →
+ * onto the first platform, then over each FOB (stairs up, deck, stairs down) or across each foot
+ * crossing to the next platform, and along the last one.
+ */
+function genericInside(links) {
+  const V = (x, y, h) => new THREE.Vector3(x, h + EYE, y * ZS);
+  const walk = { curve: 'centripetal', lookAhead: 9 };
+  const bld = BLDS.find((b) => b.n === 'Main station building');
+  const plats = platformOrder();
+  if (!bld || !MAIN_HALL || !plats.length) return [];
+  const cx = (MAIN_HALL.door0 + MAIN_HALL.door1) / 2;
+  const first = plats[0];
+  const segs = [];
+  const inPts = [V(cx, bld.y1 + 50, 0.1), V(cx, bld.y1 + 24, 0.1), V(cx, bld.y1 + 6, 0.1), V(cx, bld.y1, 0.05), V(cx, (bld.y0 + bld.y1) / 2, 0.05), V(cx, bld.y0, 0.05)];
+  let at; // current [x, y] on a platform
+  if (first.band === 'PF1' && first.p.y1 > bld.y0 - 12) {
+    inPts.push(V(cx, bld.y0 - 2.4, 0.07), V(cx, first.p.y1 - 1, PH), V(cx - 4, first.y, PH));
+    at = [cx - 4, first.y];
+    segs.push({ n: `Main entrance → concourse → ${first.p.lab.split(' · ')[0].toLowerCase().replace(/^\w/, (c) => c.toUpperCase())}`, p: inPts, sp: 2.2, ...walk });
+  } else {
+    // Building set back from the platforms: out of the concourse onto the ground in front of the tracks
+    inPts.push(V(cx, bld.y0 - 6, 0.1));
+    segs.push({ n: 'Main entrance → concourse → platform side', p: inPts, sp: 2.2, ...walk });
+    at = [cx, bld.y0 - 6];
+  }
+  const name = (q) => q.p.lab.split(' · ')[0].toLowerCase().replace(/(^|\s)\w/g, (c) => c.toUpperCase());
+  let onGround = !(first.band === 'PF1' && first.p.y1 > bld.y0 - 12);
+  for (let i = onGround ? 0 : 1; i < plats.length; i++) {
+    const to = plats[i];
+    const from = onGround ? null : plats[i - 1];
+    const fobLink = (q) => links.find((l) => l.kind === 'Stairs' && l.foot[1] >= q.p.y0 && l.foot[1] <= q.p.y1);
+    const a = from && fobLink(from);
+    const b = a && links.find((l) => l.fob === a.fob && l.kind === 'Stairs' && l.foot[1] >= to.p.y0 && l.foot[1] <= to.p.y1);
+    if (a && b) {
+      const f = FOBS.find((q) => q.id === a.fob);
+      const P = (l, end) => V(l[end][0], l[end][1], l[end][2]);
+      segs.push({ n: `${name(from)} towards ${f.id.replace('FOB', 'FOB-')}`, p: [V(at[0], at[1], PH), V((at[0] + a.foot[0]) / 2, from.y, PH), P(a, 'foot')], sp: 3, ...walk });
+      segs.push({ n: `Up ${f.id.replace('FOB', 'FOB-')}, across the bridge, down to ${name(to)}`, p: [P(a, 'foot'), P(a, 'top'), V(f.x, a.top[1], DT), V(f.x, b.top[1], DT), P(b, 'top'), P(b, 'foot')], sp: 2.4, ...walk });
+      at = [b.foot[0], b.foot[1]];
+    } else {
+      // Foot crossing at track level between the platforms (or from the ground to the first one)
+      const w = WALKS.find((q) => q.pts.some(([, y]) => y >= to.p.y0 - 2 && y <= to.p.y1 + 2)) ?? null;
+      const x = w ? w.pts[0][0] : at[0];
+      const pts = from ? [V(at[0], at[1], PH), V(x, from.y, PH), V(x, from.p.y0 + 1, PH), V(x, from.p.y0 - 3, 0.3)] : [V(at[0], at[1], 0.1), V(x, at[1], 0.1)];
+      pts.push(V(x, to.p.y1 + 3, 0.3), V(x, to.p.y1 - 1, PH), V(x, to.y, PH));
+      segs.push({ n: `${from ? name(from) : 'Ground'} → foot crossing → ${name(to)}`, p: pts, sp: 2.2, ...walk });
+      at = [x, to.y];
+    }
+    onGround = false;
+  }
+  const last = plats[plats.length - 1];
+  segs.push({ n: `${name(last)} to the Mumbai end`, p: [V(at[0], at[1], PH), V((at[0] + last.p.x1) / 2, last.y, PH), V(last.p.x1 - 15, last.y, PH)], sp: 3.4, ...walk });
+  return segs;
+}
+
+/** Outside fly-through for the stations other than Nashik Road, from their own layout. */
+function genericFollow() {
+  const V = (x, y, h) => new THREE.Vector3(x, h, y * ZS);
+  const [x0, x1] = X_LIMITS;
+  const mid = (TRACK_BAND[0] + TRACK_BAND[1]) / 2;
+  const near = WORLD[3] + 20;
+  const far = TRACK_BAND[0] - 60;
+  const px0 = Math.min(...PLATS.map((p) => p.x0));
+  const px1 = Math.max(...PLATS.map((p) => p.x1));
+  const segs = [
+    {
+      n: 'Whole station, Manmad end → Mumbai end',
+      p: [V(x0 + 20, near, 70), V(px0, near, 60), V((px0 + px1) / 2, near, 55), V(px1, near, 60), V(x1 - 20, near, 70)],
+      t: [V(x0 + 140, mid, 0), V(px0 + 40, mid, 0), V((px0 + px1) / 2 + 40, mid, 0), V(px1 + 40, mid, 0), V(x1 - 60, mid, 0)],
+      sp: 16,
+    },
+    {
+      n: 'Back along the far side',
+      p: [V(px1 + 120, far, 26), V(px1, far, 22), V((px0 + px1) / 2, far, 20), V(px0, far, 22), V(px0 - 120, far, 26)],
+      t: [V(px1 + 40, mid, 2), V(px1 - 80, mid, 2), V((px0 + px1) / 2 - 80, mid, 2), V(px0 - 80, mid, 2), V(px0 - 160, mid, 2)],
+      sp: 14,
+    },
+  ];
+  for (const q of platformOrder()) {
+    const y = q.y;
+    segs.push({
+      n: `${q.p.lab.split(' · ')[0].toLowerCase().replace(/(^|\s)\w/g, (c) => c.toUpperCase())} at eye level (Manmad → Mumbai)`,
+      p: [V(q.p.x0 + 10, y, PH + EYE), V(q.p.x0 + (q.p.x1 - q.p.x0) * 0.35, y, PH + EYE), V(q.p.x0 + (q.p.x1 - q.p.x0) * 0.7, y, PH + EYE), V(q.p.x1 - 10, y, PH + EYE)],
+      t: [V(q.p.x0 + 50, y - 4, PH + EYE), V(q.p.x0 + (q.p.x1 - q.p.x0) * 0.35 + 40, y - 4, PH + EYE), V(q.p.x0 + (q.p.x1 - q.p.x0) * 0.7 + 40, y - 4, PH + EYE), V(q.p.x1 + 30, y - 4, PH + EYE)],
+      sp: 5.5,
+    });
+  }
+  for (const f of FOBS) {
+    segs.push({
+      n: `Across ${f.id.replace('FOB', 'FOB-')} deck`,
+      p: [V(f.x - 30, f.bot + 10, DT + 6), V(f.x, f.bot - 4, DT + EYE), V(f.x, (f.top + f.bot) / 2, DT + EYE), V(f.x, f.top + 4, DT + EYE)],
+      t: [V(f.x, f.bot - 4, DT), V(f.x, (f.top + f.bot) / 2, DT + EYE), V(f.x, f.top + 4, DT + EYE), V(f.x, f.top - 30, DT)],
+      sp: 3,
+    });
+  }
+  for (const l of LCS) {
+    segs.push({
+      n: `${l.name}`,
+      p: [V(l.x - 80, near, 30), V(l.x - 30, TRACK_BAND[1] + 40, 18), V(l.x + 30, TRACK_BAND[1] + 30, 14)],
+      t: [V(l.x - 20, mid, 0), V(l.x, mid, 0), V(l.x + 10, mid, 0)],
+      sp: 10,
+    });
+  }
+  return segs;
+}
+
 /** Height of the arc for a glide of `hop` metres onto the route (short steps stay level). */
 const liftFor = (hop) => (hop > 12 ? THREE.MathUtils.clamp(hop * 0.25, 6, 40) : 0);
 
@@ -164,7 +296,8 @@ export class FollowMode {
   /** @param {'inside' | 'outside'} [kind] */
   start(kind = 'outside') {
     if (this.state) return;
-    let route = kind === 'inside' ? buildInsideSegments(this.links) : buildFollowSegments();
+    const NK = STATION_ID === 'nashik';
+    let route = kind === 'inside' ? (NK ? buildInsideSegments(this.links) : genericInside(this.links)) : NK ? buildFollowSegments() : genericFollow();
     if (!route.length) return;
     if (kind === 'inside') {
       // Walk round whatever stands in the way, like a person: never through walls, poles or kiosks

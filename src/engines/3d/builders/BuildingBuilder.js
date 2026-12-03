@@ -156,7 +156,7 @@ export function buildBuildings({ groups, materials, labels }) {
       t.repeat.set(Math.max(1, rep / 9), Math.max(1, Math.round(h / 3.6)));
       return t;
     };
-    const glass = !!b.indoor;
+    const glass = !!b.indoor && b.n !== 'Main station building';
     const matOpts = {
       transparent: glass,
       opacity: glass ? 0.5 : 1,
@@ -234,8 +234,11 @@ export function buildBuildings({ groups, materials, labels }) {
   const rackMat = materials.standard(0x0f172a, { metalness: 0.6, roughness: 0.35 });
   const ledCyan = materials.standard(0x06b6d4, { emissive: 0x06b6d4, emissiveIntensity: 0.7 });
   const busbarMat = materials.standard(0xea580c, { metalness: 0.4, roughness: 0.4 });
-  for (let i = 0; i < 4; i++) {
-    const rx = CR.x + 4 + i * 5;
+  // Up to four racks, 5 m apart where the room allows (Nashik Road), closer in smaller rooms
+  const nRacks = Math.max(1, Math.min(4, Math.floor((CR.w - 3.5) / 2.7)));
+  const rackStep = Math.min(5, (CR.w - 6.2) / Math.max(1, nRacks - 1));
+  for (let i = 0; i < nRacks; i++) {
+    const rx = CR.x + (CR.w >= 26 ? 4 : 1.5) + i * rackStep;
     addBox(rx, CR.y + 4, rx + 2.2, CR.y + 8, 0.2, 2.5, rackMat, groups.mep, false);
     addBox(rx + 0.2, CR.y + 8.05, rx + 2.0, CR.y + 8.15, 0.8, 2.3, ledCyan, groups.mep, false);
   }

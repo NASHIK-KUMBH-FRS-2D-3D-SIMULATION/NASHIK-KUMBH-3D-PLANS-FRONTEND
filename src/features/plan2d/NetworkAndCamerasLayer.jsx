@@ -1,5 +1,6 @@
 import { memo, useMemo } from 'react';
-import { PIN, ZM } from '../../data/zones.js';
+import { STATION_ID } from '../../data/station.js';
+import { PIN, ZM, ZONES } from '../../data/zones.js';
 import { computeCameraCoveragePolygon, getObstructionBoxes } from '../../domain/coverageEngine.js';
 import { OFC_JOINTS } from '../../domain/ofcJoints.js';
 import { PLAN } from '../../domain/plan.js';
@@ -220,7 +221,7 @@ export function NetworkAndCamerasLayer({
     return out;
   }, [cur, k, layers.labels, scalePxPerUnit]);
 
-  const zoneTitles = [
+  const zoneTitles = STATION_ID !== 'nashik' ? ZONES.filter((z) => !/^(PF|FOB)/.test(z.id)).map((z) => [z.id, (z.box[0] + z.box[2]) / 2, z.box[1] - 3, 'middle']) : [
     ['PF4B', -250, 7, 'start'],
     ['HA1', 301, 467, 'middle'],
     ['HA2', 398, 467, 'middle'],

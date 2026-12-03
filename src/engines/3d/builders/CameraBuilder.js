@@ -328,7 +328,7 @@ export function buildCameras({ groups, materials }) {
     );
     // Under a shelter cameras hang from the roof steel (the lattice girders / spine girder)
     if (seg) return underSteel(shelterProfile(seg), y * ZS);
-    return x >= c.x0 && x <= c.x1 && y >= c.y0 && y <= c.y1 ? c.z0 : null;
+    return c && x >= c.x0 && x <= c.x1 && y >= c.y0 && y <= c.y1 ? c.z0 : null;
   };
 
   /** Camera head positions (night lens glow). */

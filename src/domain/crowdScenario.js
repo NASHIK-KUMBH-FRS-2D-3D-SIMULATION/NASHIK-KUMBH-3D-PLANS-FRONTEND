@@ -1,7 +1,8 @@
 import { FOBS } from '../data/fobs.js';
 import { GATES } from '../data/gates.js';
-import { KY, PLAT } from '../data/frame.js';
+import { BAND_NAMES, KY, PLAT, TRAIN_RUNS } from '../data/frame.js';
 import { AREAS, BLDS, PLATS } from '../data/site.js';
+import { STATION_ID } from '../data/station.js';
 import { FOB_DECK_HALF_WIDTH_M } from '../data/structures.js';
 
 /**
@@ -38,12 +39,19 @@ export const TRAIN_DWELL_S = 120;
 export const TRAIN_DEPART_S = 120;
 
 /** Platforms that receive trains, in rotation, and the walkable area each one's passengers use. */
-export const TRAIN_PLATFORMS = Object.freeze([
-  { id: 'PF1', name: 'Platform 1', area: 'PF1' },
-  { id: 'PF2', name: 'Platform 2', area: 'PF23' },
-  { id: 'PF4', name: 'Platform 4', area: 'PF4' },
-  { id: 'PF3', name: 'Platform 3', area: 'PF23' },
-]);
+/** Platform area (slot) each platform face belongs to. */
+const AREA_OF_FACE = { PF1: 'PF1', PF2: 'PF23', PF3: 'PF23', PF4: 'PF4' };
+export const TRAIN_PLATFORMS = Object.freeze(
+  STATION_ID === 'nashik'
+    ? [
+        { id: 'PF1', name: 'Platform 1', area: 'PF1' },
+        { id: 'PF2', name: 'Platform 2', area: 'PF23' },
+        { id: 'PF4', name: 'Platform 4', area: 'PF4' },
+        { id: 'PF3', name: 'Platform 3', area: 'PF23' },
+      ]
+    : // Every platform face a passenger run of the station serves, alternating the two sides
+      [...new Set(TRAIN_RUNS.filter((r) => r.pf).map((r) => r.pf))].map((id) => ({ id, name: BAND_NAMES[id]?.en ?? id, area: AREA_OF_FACE[id] }))
+);
 
 /**
  * Crowd level (pick one), tuned to Nashik Road conditions: an everyday crowd, a festival / Kumbh
@@ -51,7 +59,7 @@ export const TRAIN_PLATFORMS = Object.freeze([
  * arriving and departing per hour can be set separately (Kumbh specials come in full and often
  * leave empty, return trains the other way round).
  */
-export const PRESETS = Object.freeze({
+const BASE_PRESETS = Object.freeze({
   light: { label: 'Light', hint: 'Everyday', startPct: 8, kumbhShare: 0, entryPerMin: 15, alightPerTrain: 250, trainsPerHour: 6, boardShare: 0.85 },
   moderate: { label: 'Moderate', hint: 'Festival / Kumbh day', startPct: 45, kumbhShare: 0.3, entryPerMin: 160, alightPerTrain: 1600, trainsPerHour: 10, boardShare: 0.4 },
   heavy: { label: 'Heavy', hint: 'Kumbh peak, Amrit Snan', startPct: 75, kumbhShare: 0.7, entryPerMin: 300, alightPerTrain: 3000, trainsPerHour: 14, boardShare: 0.3 },
@@ -59,12 +67,21 @@ export const PRESETS = Object.freeze({
 
 
 /** Things that can happen on top of the day (pick any). */
-export const EVENTS = Object.freeze([
-  { id: 'delay', label: 'A train runs 45 min late', hint: 'Its passengers keep collecting on the platform, then it comes in packed', platform: true },
-  { id: 'bunch', label: 'Two crowded trains arrive together', hint: 'Platforms 2 and 3 at the same time, in about 10 minutes' },
-  { id: 'fobClosed', label: 'One foot over bridge closed', hint: 'Under maintenance — the other bridges take its load' },
-  { id: 'autoHold', label: 'Crowd control at the gates', hint: 'Entry is held whenever the station passes 80% full' },
-]);
+/** The two platforms that get trains together in the 'bunch' event (the island's faces where there is one). */
+export const BUNCH_PLATFORMS = Object.freeze(
+  TRAIN_PLATFORMS.some((t) => t.id === 'PF2') && TRAIN_PLATFORMS.some((t) => t.id === 'PF3') ? ['PF2', 'PF3'] : TRAIN_PLATFORMS.slice(0, 2).map((t) => t.id)
+);
+const bunchNames = BUNCH_PLATFORMS.map((id) => TRAIN_PLATFORMS.find((t) => t.id === id)?.name ?? id);
+
+/** Things that can happen on top of the day (pick any; FOB closure only where there are two or more FOBs). */
+export const EVENTS = Object.freeze(
+  [
+    { id: 'delay', label: 'A train runs 45 min late', hint: 'Its passengers keep collecting on the platform, then it comes in packed', platform: true },
+    { id: 'bunch', label: 'Two crowded trains arrive together', hint: `${bunchNames.join(' and ')} at the same time, in about 10 minutes` },
+    { id: 'fobClosed', label: 'One foot over bridge closed', hint: 'Under maintenance — the other bridges take its load' },
+    { id: 'autoHold', label: 'Crowd control at the gates', hint: 'Entry is held whenever the station passes 80% full' },
+  ].filter((e) => e.id !== 'fobClosed' || FOBS.length > 1)
+);
 
 
 /**
@@ -90,35 +107,63 @@ function kindFor(k, share) {
 }
 
 const plat = (z) => PLATS.find((p) => p.z === z);
+/** Display name of a platform area (Nashik Road keeps its own names). */
+const areaName = (z, band) => (STATION_ID === 'nashik' ? { PF1: 'Platform 1', PF23: 'Platform 2 / 3', PF4: 'Platform 4' }[z] : (BAND_NAMES[band]?.en ?? z));
+const FOB_NAME = FOBS.length ? 'Foot over bridges' : 'Foot crossing';
 const platArea = (z) => {
   const p = plat(z);
-  return (PLAT[z][1] - PLAT[z][0]) * (p.y1 - p.y0) * KY;
+  return p ? (PLAT[z][1] - PLAT[z][0]) * (p.y1 - p.y0) * KY : 0;
 };
+/**
+ * Stations without a FOB cross the lines at a level foot crossing at the platform ends: modelled as
+ * one crossing CROSSING_W m wide and CROSSING_L m long (ENGINEERING REFERENCE REQUIRED – NOT VERIFIED).
+ */
+const CROSSING_W = 4;
+const CROSSING_L = 40;
+const PLATFORM_AREAS = [
+  ['PF1', 'PF1'],
+  ['PF23', 'ISL'],
+  ['PF4', 'PF4'],
+].filter(([z]) => plat(z));
 const boxArea = (x0, y0, x1, y1) => (x1 - x0) * (y1 - y0) * KY;
 
 /** Walkable areas (m²) of the station, measured from the plan. */
 export function stationAreas() {
-  const fobM2 = FOBS.reduce((s, f) => s + (f.bot - f.top) * KY * 2 * FOB_DECK_HALF_WIDTH_M, 0);
+  const fobM2 = FOBS.length ? FOBS.reduce((s, f) => s + (f.bot - f.top) * KY * 2 * FOB_DECK_HALF_WIDTH_M, 0) : CROSSING_W * CROSSING_L;
   const halls =
     BLDS.filter((b) => b.indoor).reduce((s, b) => s + boxArea(b.x0, b.y0, b.x1, b.y1), 0) +
     AREAS.filter((a) => a[0] === 'ENT1' || a[0] === 'ENT2').reduce((s, a) => s + boxArea(a[1], a[2], a[3], a[4]), 0);
   return [
     { id: 'HALL', name: 'Entrance & halls', m2: Math.round(halls) },
-    { id: 'FOB', name: 'Foot over bridges', m2: Math.round(fobM2) },
-    { id: 'PF1', name: 'Platform 1', m2: Math.round(platArea('PF1')) },
-    { id: 'PF23', name: 'Platform 2 / 3', m2: Math.round(platArea('PF23')) },
-    { id: 'PF4', name: 'Platform 4', m2: Math.round(platArea('PF4')) },
+    { id: 'FOB', name: FOB_NAME, m2: Math.round(fobM2) },
+    ...PLATFORM_AREAS.map(([z, band]) => ({ id: z, name: areaName(z, band), m2: Math.round(platArea(z)) })),
   ];
 }
 
 /** Areas a simulation can be focused on, and the plan region the view goes to for each. */
 export const FOCUS_AREAS = Object.freeze([
   { id: 'HALL', name: 'Entrance & halls', zone: 'STN' },
-  { id: 'FOB', name: 'Foot over bridges', zone: 'FOB3' },
-  { id: 'PF1', name: 'Platform 1', zone: 'PF1' },
-  { id: 'PF23', name: 'Platform 2 / 3', zone: 'PF23' },
-  { id: 'PF4', name: 'Platform 4', zone: 'PF4' },
+  { id: 'FOB', name: FOB_NAME, zone: STATION_ID === 'nashik' ? 'FOB3' : (FOBS[0]?.id ?? PLATFORM_AREAS[PLATFORM_AREAS.length - 1][0]) },
+  ...PLATFORM_AREAS.map(([z, band]) => ({ id: z, name: areaName(z, band), zone: z })),
 ]);
+
+/** Nashik Road's walkable area (m², from its plan), the scale the crowd levels were tuned at. */
+const NASHIK_M2 = 44905;
+/** Station size relative to Nashik Road (1 there; 0.12–1 elsewhere). */
+const SIZE = STATION_ID === 'nashik' ? 1 : Math.min(1, Math.max(0.12, stationAreas().reduce((a, b) => a + b.m2, 0) / NASHIK_M2));
+
+/**
+ * Crowd levels for this station: Nashik Road's figures, with the flows (people coming in, people
+ * getting off each train) in proportion to the station's walkable area elsewhere.
+ */
+export const PRESETS = Object.freeze(
+  Object.fromEntries(
+    Object.entries(BASE_PRESETS).map(([k, p]) => [
+      k,
+      Object.freeze({ ...p, entryPerMin: Math.max(5, Math.round((p.entryPerMin * SIZE) / 5) * 5), alightPerTrain: Math.max(20, Math.round((p.alightPerTrain * SIZE) / 10) * 10) }),
+    ])
+  )
+);
 
 /** Default station capacity (persons) from the walkable area and the assumed density. */
 export function defaultCapacity(areas = stationAreas()) {
@@ -127,7 +172,7 @@ export function defaultCapacity(areas = stationAreas()) {
 
 /** FOB walking capacity, persons per simulated second (all FOBs together). */
 export function fobFlowPerS() {
-  return (FOBS.length * 2 * FOB_DECK_HALF_WIDTH_M * ASSUMPTIONS.fobFlowPerMinPerM) / 60;
+  return ((FOBS.length ? FOBS.length * 2 * FOB_DECK_HALF_WIDTH_M : CROSSING_W) * ASSUMPTIONS.fobFlowPerMinPerM) / 60;
 }
 
 /**
@@ -233,8 +278,17 @@ function applyEvents(s) {
     alert(s, 'busy', 'Train running late', nameOf(pf), `Expected about 45 minutes late (${clockText(DELAY_S)}). Its passengers will keep waiting on the platform; it will arrive with around ${fmtN(t.alight)} to get off.`, areaOf(pf), { note: `Due ${clockText(DELAY_S)} · ${fmtN(t.alight)} off` });
   }
   if (ev.bunch) {
-    for (const p2 of ['PF2', 'PF3']) s.trains.push(makeTrain(s, p2, 600, 'KMS', true));
-    alert(s, 'busy', 'Two trains together', 'Platform 2 / 3', `Two crowded trains are due at Platforms 2 and 3 at ${clockText(600)}, both on the island platform at once.`, 'PF23', { note: `Both due ${clockText(600)}` });
+    for (const p2 of BUNCH_PLATFORMS) s.trains.push(makeTrain(s, p2, 600, 'KMS', true));
+    const island = BUNCH_PLATFORMS.every((id) => areaOf(id) === 'PF23');
+    alert(
+      s,
+      'busy',
+      'Two trains together',
+      island ? areaName('PF23', 'ISL') : bunchNames.join(' / '),
+      `Two crowded trains are due at ${bunchNames.join(' and ')} at ${clockText(600)}${island ? ', both on the island platform at once' : ' at the same time'}.`,
+      areaOf(BUNCH_PLATFORMS[0]),
+      { note: `Both due ${clockText(600)}` }
+    );
   }
   s.trains.sort((x, y) => x.tArr - y.tArr);
 }

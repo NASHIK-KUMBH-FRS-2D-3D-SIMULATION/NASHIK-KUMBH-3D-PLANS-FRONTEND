@@ -5,16 +5,18 @@ import { scenarioRunner } from '../scenario/scenarioRunner.js';
 import { useAppStore } from '../../store/useAppStore.js';
 import { SceneSkeleton } from '../../ui/SceneSkeleton.jsx';
 import { CameraCard } from '../plan2d/CameraCard.jsx';
+import { STATION_ID } from '../../data/station.js';
 import { NavControls3D } from './NavControls3D.jsx';
 import { StreetView3D } from './StreetView3D.jsx';
 
 /** Compass points in the survey plan convention: north = Manmad end, east = PF-4 side. */
+const NK = STATION_ID === 'nashik';
 const POINTS = [
   ['North', 'Manmad end'],
   ['North-east', ''],
-  ['East', 'PF-4 side'],
+  ['East', NK ? 'PF-4 side' : 'Far side'],
   ['South-east', ''],
-  ['South', 'Devlali end'],
+  ['South', NK ? 'Devlali end' : 'Mumbai end'],
   ['South-west', ''],
   ['West', 'Station building side'],
   ['North-west', ''],

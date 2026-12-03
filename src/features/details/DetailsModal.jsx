@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { buildCameraCsv, SURVEY_NOTE } from '../../domain/bom.js';
+import { STATION } from '../../data/station.js';
 import { PLAN } from '../../domain/plan.js';
 import { useAppStore } from '../../store/useAppStore.js';
 import { BRAND } from '../../resources/brand.js';
@@ -36,7 +37,7 @@ export function DetailsModal() {
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = 'Nashik_Road_CCTV_camera_schedule.csv';
+    a.download = `${STATION.en.replace(/\s+/g, '_')}_CCTV_camera_schedule.csv`;
     a.click();
     URL.revokeObjectURL(url);
   };
@@ -98,7 +99,7 @@ export function DetailsModal() {
             <Brand variant="print" />
             <div>
               <b>{BRAND.company}</b>
-              <span>Nasik Road Railway Station</span>
+              <span>{STATION.en} Railway Station</span>
             </div>
           </div>
           <Note title={SURVEY_NOTE.title} text={SURVEY_NOTE.text} />

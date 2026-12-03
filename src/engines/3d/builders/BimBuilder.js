@@ -90,6 +90,11 @@ class Batch {
  */
 export function buildBim({ groups, materials, labels }) {
   const src = BLDS.find((b) => b.z === 'NBLD');
+  // Only Nashik Road has the new station building: elsewhere an empty BIM layer
+  if (!src) {
+    const root = new THREE.Group();
+    return { root, setOptions() {}, update() {}, viewpoint: () => null, floors: [], extent: null };
+  }
   const X0 = src.x0;
   const X1 = src.x1;
   const Z0 = src.y0 * ZS; // platform side

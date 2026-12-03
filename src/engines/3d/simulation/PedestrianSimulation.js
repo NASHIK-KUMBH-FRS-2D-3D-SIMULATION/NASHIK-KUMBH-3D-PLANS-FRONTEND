@@ -1,5 +1,7 @@
 import * as THREE from 'three';
-import { HAX, WALKS } from '../../../data/site.js';
+import { GATES } from '../../../data/gates.js';
+import { BLDS, HAX, PLATS, WALKS } from '../../../data/site.js';
+import { MAIN_HALL } from '../../../data/structures.js';
 import { PH, ZS } from '../builders/helpers3d.js';
 
 const AREA_COLORS = {
@@ -18,7 +20,44 @@ const AREA_COLORS = {
  */
 export function buildStationJourneys(fobJourneys) {
   const journeys = [...fobJourneys];
+  if (!Object.keys(HAX).length) genericJourneys(journeys);
+  else nashikJourneys(journeys);
+  return measure(journeys);
+}
 
+/**
+ * Stations other than Nashik Road: from each station-side gate across the forecourt to the main
+ * entrance, through the concourse and out onto Platform 1; along each far-side gate's approach;
+ * over each foot crossing between the platforms (down to the tracks and up again).
+ */
+function genericJourneys(journeys) {
+  const bld = BLDS.find((b) => b.n === 'Main station building');
+  const pf1 = PLATS.find((p) => p.z === 'PF1');
+  if (bld && MAIN_HALL) {
+    const cx = (MAIN_HALL.door0 + MAIN_HALL.door1) / 2;
+    for (const g of GATES.filter((q) => q.side === 'Station side')) {
+      const pts = [
+        [g.x, g.y + 6, 0.1],
+        [g.x, g.y, 0.1],
+        [cx, bld.y1 + 4, 0.1],
+        [cx, (bld.y0 + bld.y1) / 2, 0.1],
+      ];
+      if (pf1) pts.push([cx, bld.y0 - 1, PH], [cx + (g.x < cx ? -20 : 20), (pf1.y0 + pf1.y1) / 2, PH]);
+      journeys.push({ pts, col: AREA_COLORS.FRONT, n: 3, back: 1 });
+    }
+  }
+  for (const g of GATES.filter((q) => q.side !== 'Station side')) {
+    journeys.push({ pts: [[g.x - 12, g.y, 0.1], [g.x + 12, g.y, 0.1]], col: AREA_COLORS.WALK, n: 1, back: 1 });
+  }
+  for (const w of WALKS) {
+    const onPlat = (x, y) => PLATS.some((p) => x >= p.x0 && x <= p.x1 && y >= p.y0 - 1 && y <= p.y1 + 1);
+    const pts = w.pts.map(([x, y]) => [x, y, onPlat(x, y) ? PH : 0.1]);
+    journeys.push({ pts, col: AREA_COLORS.WALK, n: 2, back: 1 });
+  }
+}
+
+/** Nashik Road: holding areas, exit walkway to PF-1, forecourt crossings and circuits. */
+function nashikJourneys(journeys) {
   const exitPts = WALKS[0].pts;
   for (const [z, ex, xx] of [
     ['HA1', 280, 325],
@@ -91,7 +130,10 @@ export function buildStationJourneys(fobJourneys) {
       back: 0,
     });
   }
+}
 
+/** Measure each journey once (cumulative arc length) for sampling. */
+function measure(journeys) {
   return journeys.map((j) => {
     const fullPts = j.back ? [...j.pts, ...j.pts.slice(1, -1).reverse()] : j.pts;
     const vectors = fullPts.map(([x, y, h]) => new THREE.Vector3(x, h, y * ZS));

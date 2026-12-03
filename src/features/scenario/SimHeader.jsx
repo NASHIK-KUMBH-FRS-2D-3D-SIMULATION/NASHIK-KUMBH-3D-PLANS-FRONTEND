@@ -145,7 +145,7 @@ function SimMenu() {
   const [level, setLevel] = useState(sc.preset);
   const [arrive, setArrive] = useState(sc.trains.arrive ?? PRESETS[sc.preset].trainsPerHour);
   const [depart, setDepart] = useState(sc.trains.depart ?? PRESETS[sc.preset].trainsPerHour);
-  const [surgePf, setSurgePf] = useState('PF1');
+  const [surgePf, setSurgePf] = useState(TRAIN_PLATFORMS[0].id);
   const [view, setView] = useState(sc.view ?? 'auto');
   const walk = sc.walk ?? 'normal';
   const dialog = useRef(null);

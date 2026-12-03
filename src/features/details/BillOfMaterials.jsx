@@ -4,7 +4,7 @@ import { PLAN } from '../../domain/plan.js';
 const fmt = (n) => n.toLocaleString('en-IN');
 
 /**
- * Materials tab: every material and its quantity for Nashik Road, nothing else.
+ * Materials tab: every material and its quantity for the station shown, nothing else.
  */
 export function BillOfMaterials() {
   const items = buildBomItems(PLAN);

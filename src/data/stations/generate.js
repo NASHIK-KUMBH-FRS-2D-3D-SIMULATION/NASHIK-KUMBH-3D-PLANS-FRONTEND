@@ -1,0 +1,368 @@
+import { segLen } from './nashik/ofc.js';
+import { RLEN, rampGeo as nkRampGeo } from './nashik/fobs.js';
+import { turnoutCurve } from './nashik/site.js';
+
+/**
+ * Station data generator for the stations other than Nashik Road (Devlali, Odha, Kherwadi,
+ * Kasbe Sukene). A compact spec — tracks, platforms, foot over bridges, buildings, areas, roads,
+ * level crossings, entries — measured from OpenStreetMap and Esri World Imagery (2026-12-03) is
+ * expanded into exactly the exports the Nashik Road data modules have, so every plan, 2D and 3D
+ * module works unchanged on any station.
+ *
+ * Frame (same as Nashik Road): x = chainage in metres from the station building, + towards
+ * Devlali / Mumbai; across the line the spec gives `v` metres (+ towards the station building),
+ * stored as plan y = 250 + v / 0.4 (true scale; 1 plan unit = 0.4 m).
+ *
+ * Platform slots (so the shared builders know each platform's role): PF1 = the platform on the
+ * station-building side, PF23 = an island platform (band ISL, faces PF3 / PF2), PF4 = the
+ * platform on the far side. Display names come from the spec.
+ *
+ * Cameras are a PLANNED DESIGN (no station-wise allocation exists in the LOA / tender, and no site
+ * survey yet): bullets back-to-back along each platform, PTZ at platform ends and station limits,
+ * domes at FOB landings and in the halls, 4K face-recognition cameras at entries / exits and FOBs,
+ * all inside the LOA quantities left after Nashik Road.
+ */
+
+const KY = 0.4;
+const Y0 = 250;
+/** Plan y for a distance across the line (m, + towards the station building). */
+export const yv = (v) => Math.round((Y0 + v / KY) * 100) / 100;
+
+const freeze = (o) => Object.freeze(o);
+/** Track centre to platform coping (m), IRSOD BG 2022 Ch II item 3(i): 1670–1680 mm. */
+const COPING = 1.675;
+
+/** Make the pack for one station spec. */
+export function makePack(S) {
+  // Every track centre (m across): running lines and yard / loop lines
+  const trackVs = [...S.tracks.map((t) => t.v), ...(S.yard ?? []).map((t) => t.v)];
+  /** Platform face snapped to 1.675 m from the line it serves (IRSOD Ch II item 3(i)), if one is within 5 m. */
+  const snap = (v, out) => {
+    const near = trackVs.filter((t) => (out > 0 ? t > v - 1 : t < v + 1) && Math.abs(t - v) < 5).sort((a, b) => Math.abs(a - v) - Math.abs(b - v))[0];
+    return near == null ? v : Math.round((near - out * COPING) * 1000) / 1000;
+  };
+  const plats = S.platforms.map((p) => {
+    const v0 = snap(p.v0, -1);
+    const v1 = snap(p.v1, 1);
+    return { ...p, v0, v1, y0: yv(v0), y1: yv(v1) };
+  });
+  const slot = Object.fromEntries(plats.map((p) => [p.slot, p]));
+  const fobs = (S.fobs ?? []).map((f) => ({ ...f, top: yv(f.vTop), bot: yv(f.vBot) }));
+  const bld = (b) => ({ ...b, y0: yv(b.v0), y1: yv(b.v1) });
+  const blds = S.buildings.map(bld);
+  const stn = blds.find((b) => b.z === 'STN');
+  const [WX0, WX1] = S.world;
+
+  // ---- frame: platform bands and camera / cable lanes per slot ----
+  const BAND = {};
+  const LANE = { ofc4: 0, cam4: 0, ofc23: 0, cam3: 0, cam2: 0, cam1: 0, ofc1: 0 };
+  const BAND_NAMES = { END: { en: 'Exit', hi: 'निकास' } };
+  for (const p of plats) {
+    const w = p.y1 - p.y0;
+    if (p.slot === 'PF1') {
+      BAND.PF1 = [p.y0 + 0.15 * w, p.y0 + 0.55 * w];
+      LANE.cam1 = p.y1 - 0.27 * w;
+      LANE.ofc1 = p.y1 - 0.1 * w;
+      BAND_NAMES.PF1 = { en: p.name, hi: p.nameHi };
+    } else if (p.slot === 'PF4') {
+      BAND.PF4 = [p.y0 + 0.45 * w, p.y0 + 0.85 * w];
+      LANE.cam4 = p.y0 + 0.24 * w;
+      LANE.ofc4 = p.y0 + 0.08 * w;
+      BAND_NAMES.PF4 = { en: p.name, hi: p.nameHi };
+    } else {
+      BAND.PF3 = [p.y0 + 0.2 * w, p.y0 + 0.45 * w];
+      BAND.PF2 = [p.y0 + 0.55 * w, p.y0 + 0.8 * w];
+      BAND.ISL = [p.y0 + 0.2 * w, p.y0 + 0.8 * w];
+      LANE.cam3 = p.y0 + 0.1 * w;
+      LANE.cam2 = p.y1 - 0.1 * w;
+      LANE.ofc23 = (p.y0 + p.y1) / 2;
+      BAND_NAMES.ISL = { en: p.name, hi: p.nameHi };
+      BAND_NAMES.PF3 = { en: p.faceNames?.[0] ?? p.name, hi: p.nameHi };
+      BAND_NAMES.PF2 = { en: p.faceNames?.[1] ?? p.name, hi: p.nameHi };
+    }
+  }
+  const cy = (b) => (BAND[b][0] + BAND[b][1]) / 2;
+  // Running lines end to end; loops with their own extents are drawn with the yard tracks
+  const lines = S.tracks.filter((t) => t.main && t.x0 == null).map((t) => yv(t.v));
+  const loops = S.tracks.filter((t) => t.x0 != null);
+  const PLAT = Object.fromEntries(plats.map((p) => [p.slot, [p.x0, p.x1]]));
+  const LCS = (S.lcs ?? []).map((l) => freeze({ x: l.x, km: '', name: l.name, z: l.z }));
+  const allY = [...plats.flatMap((p) => [p.y0, p.y1]), ...lines];
+  const runY = [...lines, ...loops.map((t) => yv(t.v))];
+  const TRACK_BAND = [Math.min(...runY) - 12, Math.max(...runY) + 12];
+  const allTrackY = trackVs.map(yv);
+  /** A mast position is clear if it is off every platform and ≥ 2 m from every other track. */
+  const mastOk = (y, own) => plats.every((p) => y < p.y0 - 1 || y > p.y1 + 1) && allTrackY.every((t) => t === own || Math.abs(t - y) * KY >= 2);
+  const OHE_LINES = S.tracks
+    .filter((t) => t.main || t.ohe)
+    .map((t) => {
+      const y = yv(t.v);
+      // Masts 2.4 m off the track centre, on whichever side is clear (away from the building first)
+      const mastY = [y - 6, y + 6].find((m) => mastOk(m, y)) ?? y - 6;
+      return freeze({ y, mastY, x0: t.x0 ?? WX0 + 10, x1: t.x1 ?? WX1 - 10 });
+    });
+  /** Train runs; a run on a loop crosses over from its main line (`via`) at the loop's ends. */
+  const TRAIN_RUNS = (S.trains ?? []).map((t) => {
+    const lp = t.via != null ? loops.find((l) => l.v === t.v) : null;
+    return freeze({ ...t, y: yv(t.v), ...(lp ? { loop: freeze({ y: yv(t.via), x0: lp.x0, x1: lp.x1 }) } : {}) });
+  });
+  const frame = {
+    Y: freeze({ pf4: slot.PF4 ? [slot.PF4.y0, slot.PF4.y1] : null, isl: slot.PF23 ? [slot.PF23.y0, slot.PF23.y1] : null, pf1: slot.PF1 ? [slot.PF1.y0, slot.PF1.y1] : null, bld: stn ? [stn.y0, stn.y1] : null }),
+    LANE: freeze(LANE),
+    BAND: freeze(BAND),
+    BAND_NAMES: freeze(BAND_NAMES),
+    cy,
+    MAIN_LINES_Y: freeze(lines),
+    KY,
+    PLAT: freeze(PLAT),
+    LC: LCS[1] ?? LCS[0] ?? null,
+    LCM: LCS[0] ?? null,
+    LCS: freeze(LCS),
+    WORLD: freeze([WX0, Math.min(...allY, ...S.roads.map((r) => yv(r.v0))) - 20, WX1, Math.max(...allY, ...S.roads.map((r) => yv(r.v1))) + 20]),
+    TRACK_BAND: freeze(TRACK_BAND),
+    OHE_LINES: freeze(OHE_LINES),
+    TRAIN_RUNS: freeze(TRAIN_RUNS),
+    X_LIMITS: freeze([WX0, WX1]),
+    ENDS: freeze(S.ends ?? ['← MANMAD', 'MUMBAI →']),
+    LINE_NAMES: freeze(S.tracks.filter((t) => t.main && t.x0 == null).map((t) => t.name ?? '')),
+  };
+
+  // ---- site ----
+  const PLATS = plats.map((p) => freeze({ z: p.slot, x0: p.x0, y0: p.y0, x1: p.x1, y1: p.y1, lab: `${p.name.toUpperCase()} · ${Math.round(p.x1 - p.x0)} m` }));
+  // The station building is drawn like Nashik Road's main building (wings either side of the concourse)
+  const BLDS = blds.map((b) => freeze({ z: b.z, x0: b.x0, x1: b.x1, y0: b.y0, y1: b.y1, n: b === stn ? 'Main station building' : b.n, h: b.h, ...(b.indoor ? { indoor: 1 } : {}) }));
+  const AREAS = S.areas.map((a) => freeze([a.id, a.x0, yv(a.v0), a.x1, yv(a.v1), a.kind, a.label ?? '']));
+  const ROADS = S.roads.map((r) => freeze([r.x0, yv(r.v0), r.x1, yv(r.v1), r.name ?? '']));
+  const WALKS = (S.walks ?? []).map((w) => freeze({ z: w.z, k: w.k ?? 'two', pts: w.pts.map(([x, v]) => [x, yv(v)]), lab: w.lab }));
+  const YARD_TRACKS = [...loops.map((t) => ({ ...t, z: t.z ?? 'PF1' })), ...(S.yard ?? [])].map((t) => freeze({ z: t.z, y: yv(t.v), x0: t.x0, x1: t.x1, stop0: !!t.stop0, stop1: !!t.stop1 }));
+  const YARD_LINKS = (S.links ?? []).map((l) => freeze({ z: l.z, pts: l.pts ? l.pts.map(([x, v]) => [x, yv(v)]) : turnoutCurve([l.from[0], yv(l.from[1])], [l.to[0], yv(l.to[1])]) }));
+  const site = {
+    PLATS: freeze(PLATS),
+    BLDS: freeze(BLDS),
+    AREAS: freeze(AREAS),
+    ROADS: freeze(ROADS),
+    GATES: freeze([]),
+    WALKS: freeze(WALKS),
+    YTRK: freeze({}),
+    YARD_TRACKS: freeze(YARD_TRACKS),
+    YARD_LINKS: freeze(YARD_LINKS),
+    // Goods platforms beside a siding, and roofed goods sheds over platform and siding (column line yc)
+    GOODS_PLATFORMS: freeze((S.goods?.platforms ?? []).map((g) => freeze({ z: g.z, x0: g.x0, x1: g.x1, y0: yv(g.v0), y1: yv(g.v1) }))),
+    GOODS_SHEDS: freeze((S.goods?.sheds ?? []).map((g) => freeze({ z: g.z, x0: g.x0, x1: g.x1, y0: yv(g.v0), y1: yv(g.v1), yc: yv(g.vc) }))),
+    GOODS_START: freeze({}),
+    PARCEL_SIDING: freeze([]),
+    PARCEL_BUFFER_X: null,
+    PARCEL_PASSAGE: null,
+    HAX: freeze({}),
+  };
+
+  // ---- foot over bridges ----
+  const FOBS = fobs.map((f) =>
+    freeze({
+      id: f.id,
+      x: f.x,
+      top: f.top,
+      bot: f.bot,
+      ends: f.ends,
+      connectors: freeze(f.connectors.map(([kind, band, side, v0, v1]) => freeze({ kind, band, side, ...(v0 != null ? { y0: yv(v0), y1: yv(v1) } : {}) }))),
+      kind: f.kind,
+      ofc: f.ofc,
+    })
+  );
+  const decks = FOBS.map((f) => f.x);
+  const clear = (x) => {
+    for (const d of decks) if (Math.abs(x - d) < 12) return x < d ? d - 12 : d + 12;
+    return x;
+  };
+  const rampGeo = (f, b, s) => {
+    const [a0, a1] = BAND[b];
+    const m = (a0 + a1) / 2;
+    const xs = s > 0 ? f.x + 4 : f.x - 4;
+    return { xs, xe: xs + s * RLEN, l1: [a0 + 0.6, m - 0.4], l2: [m + 0.4, a1 - 0.6], c1: (a0 + m) / 2, c2: (m + a1) / 2 };
+  };
+  const fobMod = { decks: freeze(decks), clear, FOBS: freeze(FOBS), FB: freeze(Object.fromEntries(FOBS.map((f) => [f.id, f]))), RLEN, rampGeo: FOBS.length ? rampGeo : nkRampGeo };
+
+  // ---- zones (regions), in tour order Manmad → Devlali ----
+  const pad = (b, px, py) => [b[0] - px, b[1] - py, b[2] + px, b[3] + py];
+  const ZONES = S.zones.map((z) => freeze({ ...z, box: freeze(z.box ? [z.box[0], yv(z.box[1]), z.box[2], yv(z.box[3])] : pad(boxOf(z.id), 6, 6)) }));
+  function boxOf(id) {
+    const p = plats.find((q) => q.slot === id);
+    if (p) return [p.x0, p.y0, p.x1, p.y1];
+    const f = fobs.find((q) => q.id === id);
+    if (f) return [f.x - 8, f.top, f.x + 8, f.bot];
+    // Buildings and areas of the zone together
+    const rs = [...blds.filter((b) => b.z === id).map((b) => [b.x0, b.y0, b.x1, b.y1]), ...S.areas.filter((a) => a.id === id).map((a) => [a.x0, yv(a.v0), a.x1, yv(a.v1)])];
+    if (rs.length) return [Math.min(...rs.map((r) => r[0])), Math.min(...rs.map((r) => r[1])), Math.max(...rs.map((r) => r[2])), Math.max(...rs.map((r) => r[3]))];
+    throw new Error(`zone ${id}: give it a box`);
+  }
+  const ZM = Object.fromEntries(ZONES.map((z) => [z.id, z]));
+  const regionAt = (x, y) => {
+    let best = null;
+    let ba = 1e12;
+    for (const z of ZONES) {
+      const b = z.box;
+      if (x >= b[0] && x <= b[2] && y >= b[1] && y <= b[3]) {
+        const a = (b[2] - b[0]) * (b[3] - b[1]);
+        if (a < ba) {
+          ba = a;
+          best = z.id;
+        }
+      }
+    }
+    return best;
+  };
+  const PIN = Object.fromEntries(ZONES.filter((z) => !z.id.startsWith('FOB')).map((z) => [z.id, [(z.box[0] + z.box[2]) / 2, (z.box[1] + z.box[3]) / 2]]));
+  const zones = { ZONES: freeze(ZONES), ZM: freeze(ZM), regionAt, PIN: freeze(PIN) };
+
+  // ---- shelters (roof segments over each platform, gapped at FOB stairs) ----
+  const shelterSegments = () => {
+    const out = [];
+    for (const p of plats) {
+      const band = p.slot === 'PF23' ? 'ISL' : p.slot;
+      const w = p.y1 - p.y0;
+      const [sx0, sx1] = p.shelter ?? [p.x0 + 20, p.x1 - 20];
+      let segs = [[sx0, sx1]];
+      for (const f of fobs) segs = segs.flatMap(([s, e]) => (f.x + 9 <= s || f.x - 9 >= e ? [[s, e]] : [[s, f.x - 9], [f.x + 9, e]].filter(([a, b]) => b - a > 12)));
+      const yc = p.slot === 'PF1' ? p.y1 - 0.27 * w : p.slot === 'PF4' ? p.y0 + 0.24 * w : (p.y0 + p.y1) / 2;
+      for (const [s, e] of segs) out.push({ band, x0: s, x1: e, y0: p.y0 + 0.05 * w + 1.5, y1: p.y1 - 0.05 * w - 1.5, yc });
+    }
+    return out;
+  };
+  // Concourse through the middle of the station building, doorways on the forecourt and platform sides
+  const MAIN_HALL = stn
+    ? (() => {
+        const cx = Math.round((stn.x0 + stn.x1) / 2);
+        // Concourse up to 20 m wide, leaving wings of at least 6 m (control room, booking office)
+        const hh = Math.min(10, Math.round((stn.x1 - stn.x0) * 0.3), Math.floor((stn.x1 - stn.x0 - 12) / 2));
+        const dh = Math.round(hh * 0.6);
+        return freeze({ x0: cx - hh, x1: cx + hh, door0: cx - dh, door1: cx + dh, doorH: Math.min(4.2, stn.h - 1.2) });
+      })()
+    : null;
+  const structures = {
+    shelterSegments,
+    MAIN_HALL,
+    WASHROOM_PF1: null,
+    RPF_PF1: null,
+    POST_PF1: null,
+    PF1_BLOCKS: freeze([]),
+    FRONTAGE_CANOPY: null,
+  };
+
+  // ---- cameras (PLANNED DESIGN) ----
+  const pts = [];
+  const P = (z, line, x, y, label, c, o = {}) => {
+    const pole = !!o.pole;
+    pts.push({ zone: z, line, x, y, label, bullets: c.b ? [...c.b] : [], domes: c.d || 0, ptz: c.p || 0, frs: c.f ? [...c.f] : [], pole, mount: o.mount || (pole ? 'GI pole, 5 m' : 'Column / wall bracket'), note: o.note || '' });
+  };
+  const L = (n) => 'P' + String(n).padStart(2, '0');
+  let ln = 0;
+  for (const p of plats) {
+    const z = p.slot;
+    const lanes = p.slot === 'PF23' ? [[LANE.cam3, p.faceNames?.[0] ?? p.name], [LANE.cam2, p.faceNames?.[1] ?? p.name]] : [[p.slot === 'PF1' ? LANE.cam1 : LANE.cam4, p.name]];
+    ln++;
+    const len = p.x1 - p.x0;
+    const n = Math.max(2, Math.round(len / 75) + 1);
+    for (const [lane, nm] of lanes) {
+      for (let i = 0; i < n; i++) {
+        const x = Math.round(clear(p.x0 + 25 + ((len - 50) * i) / (n - 1)));
+        P(z, L(ln), x, lane, `${nm} column ${i + 1}`, { b: [0, 180] }, { note: 'Back-to-back along the platform (planned).' });
+      }
+      P(z, L(ln), p.x0 + 6, lane, `${nm} Manmad end`, { p: 1 }, { pole: true, mount: 'Platform-end pole' });
+      P(z, L(ln), p.x1 - 6, lane, `${nm} Devlali / Mumbai end`, { p: 1 }, { pole: true, mount: 'Platform-end pole' });
+    }
+  }
+  ln++;
+  for (const f of fobs) {
+    const fid = f.id.replace('FOB', 'FOB-');
+    P(f.id, L(ln), f.x, f.bot - 6, `${fid} deck: station-side end`, { b: [270] }, { mount: 'FOB roof truss' });
+    P(f.id, L(ln), f.x, f.top + 6, `${fid} deck: far end`, { b: [90] }, { mount: 'FOB roof truss' });
+    P(f.id, L(ln), f.x, (f.top + f.bot) / 2, `${fid} deck: over the running lines`, { b: [90, 270] }, { mount: 'FOB roof truss' });
+    for (const [kind, band] of f.connectors) {
+      if (kind === 'stair' && band !== 'END' && BAND[band]) P(f.id, L(ln), f.x - 8, cy(band), `${fid} stair foot (${BAND_NAMES[band]?.en ?? band})`, { d: 1 }, { mount: 'Column beside the stair foot' });
+    }
+  }
+  ln++;
+  if (stn) {
+    const mx = (stn.x0 + stn.x1) / 2;
+    // Small stations: one dome covers the combined booking & waiting hall
+    if (S.halls === 1) P('STN', L(ln), mx, (stn.y0 + stn.y1) / 2, 'Booking & waiting hall', { d: 1 }, { mount: 'Ceiling (indoor)' });
+    else {
+      P('STN', L(ln), stn.x0 + (stn.x1 - stn.x0) * 0.3, (stn.y0 + stn.y1) / 2, 'Booking hall', { d: 1 }, { mount: 'Ceiling (indoor)' });
+      P('STN', L(ln), stn.x0 + (stn.x1 - stn.x0) * 0.72, (stn.y0 + stn.y1) / 2, 'Waiting hall', { d: 1 }, { mount: 'Ceiling (indoor)' });
+    }
+    P('STN', L(ln), mx, stn.y1 + 3, 'Station entrance (forecourt side)', { b: [0, 180] }, { mount: 'Entrance canopy' });
+    P('STN', L(ln), mx, stn.y0 - 3, 'Platform doorway', { b: [0, 180] }, { mount: 'Platform canopy column' });
+  }
+  ln++;
+  for (const a of S.areas.filter((q) => q.cams)) {
+    const y = yv((a.v0 + a.v1) / 2);
+    const n = Math.max(1, Math.round((a.x1 - a.x0) / 35));
+    for (let i = 0; i < n; i++) P(a.id, L(ln), Math.round(a.x0 + ((a.x1 - a.x0) * (i + 0.5)) / n), y, `${a.label || a.id} pole ${i + 1}`, { b: [0, 180] }, { pole: true });
+    if (a.cams === 'ptz') P(a.id, L(ln), Math.round((a.x0 + a.x1) / 2), y + 6, `${a.label || a.id} (PTZ)`, { p: 1 }, { pole: true });
+  }
+  ln++;
+  for (const ap of S.approaches ?? []) {
+    const y = yv(ap.v);
+    const dir = ap.x1 > ap.x0 ? 1 : -1;
+    for (let x = ap.x0, i = 1; dir > 0 ? x <= ap.x1 : x >= ap.x1; x += dir * 100, i++) {
+      const last = Math.abs(x - ap.x1) < 100;
+      P(ap.z, L(ln), x, y, `${ap.label} pole ${i}${last ? ' (station limit)' : ''}`, { b: [0, 180], p: last ? 1 : 0 }, { pole: true });
+    }
+  }
+  ln++;
+  for (const l of S.lcs ?? []) P(l.z[0], L(ln), l.x + 8, yv(l.camV ?? 30), `${l.name}`, { b: [90, 270], p: 1 }, { pole: true, note: 'Covers both LC gates and the road crossing.' });
+  // 4K UHD face-recognition cameras (LOA Sch-A 31): entries / exits, FOB exits and decks
+  let fr = 0;
+  const FR = (z, x, v, label, f, mount) => P(z, 'F' + String(++fr).padStart(2, '0'), x, typeof v === 'number' ? v : yv(v[0]), label, { f }, { mount, note: 'Faces the people walking towards it (planned).' });
+  for (const e of S.entries ?? []) FR(e.z, e.x, [e.v], `${e.name} (face capture)`, e.dirs ?? [90, 270], e.mount ?? 'Entry portal frame');
+  for (const f of fobs) {
+    const fid = f.id.replace('FOB', 'FOB-');
+    FR(f.id, f.x + 2.5, (f.top + f.bot) / 2 + 6, `${fid} mid-deck (face capture)`, [90, 270], 'FOB roof truss');
+  }
+  const buildPoints = () => pts.map((p) => ({ ...p, bullets: [...p.bullets], frs: [...p.frs] }));
+
+  // ---- cable routes: control room in the station building, a trench per platform, risers ----
+  // CCTV control room in the wider wing of the station building, beside the concourse
+  const CR = (() => {
+    if (!stn || !MAIN_HALL) return freeze({ x: stn ? stn.x0 + 4 : 0, y: stn ? stn.y0 + 4 : yv(15), w: 10, h: 10 });
+    const [a, b] = MAIN_HALL.x0 - stn.x0 >= stn.x1 - MAIN_HALL.x1 ? [stn.x0, MAIN_HALL.x0] : [MAIN_HALL.x1, stn.x1];
+    return freeze({ x: a + 0.6, y: stn.y0 + 2, w: b - a - 1.2, h: Math.min(26, stn.y1 - stn.y0 - 4) });
+  })();
+  const raw = S.ofc(LANE, CR, yv);
+  const OFC = raw.map((r) => {
+    const segs = r.segs.map((seg) => seg.map(([x, y]) => [x, y]));
+    const drawnM = segs.reduce((a, s) => a + segLen(s), 0);
+    return freeze({ id: r.id, name: r.name, zones: freeze([...r.z]), lengthM: Math.ceil((drawnM * 1.15 + 30) / 10) * 10, drawnM, basis: 'estimated', segments: freeze(segs.map((s) => freeze(s.map((q) => freeze(q))))) });
+  });
+  const ZROUTE = OFC.reduce((acc, route) => {
+    for (const z of route.zones) (acc[z] ??= []).push(route);
+    return acc;
+  }, {});
+  const ofc = { CR, segLen, OFC: freeze(OFC), ZROUTE: freeze(ZROUTE) };
+
+  // ---- entries / exits for the crowd model ----
+  const GATES = (S.gates ?? []).map((g) => freeze({ ...g, y: yv(g.v) }));
+  const gates = { GATES: freeze(GATES), ENTRIES: freeze(GATES.filter((g) => g.use !== 'out')), EXITS: freeze(GATES.filter((g) => g.use !== 'in')) };
+
+  // ---- groups, simulation areas, budget ----
+  const hd = pts.reduce((a, p) => a + p.bullets.length + p.domes + p.ptz, 0);
+  const regionGroups = {
+    REGION_GROUPS: freeze(S.groups.map((g) => freeze({ ...g, zones: g.zones.filter((z) => ZM[z]) })).filter((g) => g.zones.length)),
+    SIM_AREA_OF_ZONE: freeze(S.simAreas),
+  };
+  const survey = { SV: freeze([]), SVM: freeze({}), BUDGET: freeze([hd, hd]) };
+
+  return freeze({
+    frame: freeze(frame),
+    site: freeze(site),
+    zones: freeze(zones),
+    fobs: freeze(fobMod),
+    ofc: freeze(ofc),
+    gates: freeze(gates),
+    structures: freeze(structures),
+    survey: freeze(survey),
+    points: freeze({ buildPoints }),
+    regionGroups: freeze(regionGroups),
+    meta: freeze({ id: S.id, sources: S.sources }),
+  });
+}

@@ -1,5 +1,7 @@
 import * as THREE from 'three';
+import { BOARD } from '../../../data/station.js';
 import { GATES } from '../../../data/gates.js';
+import { BLDS, PLATS } from '../../../data/site.js';
 import { MAIN_HALL, POST_PF1, RPF_PF1, shelterSegments, WASHROOM_PF1 } from '../../../data/structures.js';
 import { addBox, PH, ROOF, shelterProfile, toXZ, ZS } from './helpers3d.js';
 import { underSteel } from './roofKit.js';
@@ -21,8 +23,13 @@ import { underSteel } from './roofKit.js';
 const DEV = '"Noto Sans Devanagari", "Mangal", "Nirmala UI", sans-serif';
 const LAT = '"Plus Jakarta Sans", "Segoe UI", Arial, sans-serif';
 
-/** Main entrance on the Main Station Building (x −59…32), forecourt face at plan y 330. */
-const ENTRY = { x0: -30, x1: 4, face: 330 };
+const NK = BOARD.id === 'nashik';
+/** The station building the entrance belongs to (Nashik Road: x −59…32, forecourt face at plan y 330). */
+const MAIN_BLD = BLDS.find((b) => b.n === 'Main station building');
+/** Main entrance: Nashik Road as photographed; elsewhere the same design across the concourse. */
+const ENTRY = NK ? { x0: -30, x1: 4, face: 330 } : { x0: MAIN_HALL.x0 - 2, x1: MAIN_HALL.x1 + 2, face: MAIN_BLD.y1 };
+/** Station-side platform (steps up to it at the platform doorway). */
+const PF1 = PLATS.find((p) => p.z === 'PF1');
 /** Post office footprint (plan) and bus stand footprint (plan). */
 const POST = POST_PF1;
 const RPF = RPF_PF1;
@@ -145,7 +152,8 @@ export function buildStationIdentity({ groups, materials, labels }) {
     g.fillText('CR', w / 2, h * 0.08 + 7);
   });
   const stoneMat = mat(stoneTex, { roughness: 0.85 });
-  const frontH = 13.5;
+  // Frontispiece height: Nashik Road's 13.5 m, or the building's own height plus the parapet band
+  const frontH = NK ? 13.5 : MAIN_BLD.h + 2.6;
   // Frontispiece proud of the facade, with the window row and emblem; two fins carry the rooftop board
   // Open doorway (MAIN_HALL.door0…door1) into the concourse: piers either side, the block above it
   const frontMat = materials.standard(0xd9d9d3, { roughness: 0.9 });
@@ -161,15 +169,17 @@ export function buildStationIdentity({ groups, materials, labels }) {
   const faceTex = new THREE.Mesh(new THREE.PlaneGeometry(W, frontH - 5.4), stoneMat);
   faceTex.position.set((fx0 + fx1) / 2, 5.4 + (frontH - 5.4) / 2, zFace + 0.62);
   root.add(faceTex);
-  for (const x of [fx0 + 9, fx1 - 9]) addBox(x - 0.7, ENTRY.face - 1.2 / ZS, x + 0.7, ENTRY.face + 1.4 / ZS, 0, frontH + 2.4, materials.standard(0xe2e2dc, { roughness: 0.9 }), root);
+  for (const x of NK ? [fx0 + 9, fx1 - 9] : [fx0 + W * 0.22, fx1 - W * 0.22]) addBox(x - 0.7, ENTRY.face - 1.2 / ZS, x + 0.7, ENTRY.face + 1.4 / ZS, 0, frontH + 2.4, materials.standard(0xe2e2dc, { roughness: 0.9 }), root);
   // Doorway soffit and reveals, and steps up from the frontage to Platform 1 at the platform doorway
   addBox(MAIN_HALL.door0, fy0, MAIN_HALL.door1, fy1, MAIN_HALL.doorH, MAIN_HALL.doorH + 0.2, materials.standard(0x5b4a3f, { roughness: 0.7 }), root, false);
   const stepMat = materials.standard(0xc9c6c0, { roughness: 0.9 });
   const nSteps = 7;
-  for (let k = 1; k <= nSteps; k++) {
-    // Step k: top at frontage level + k risers, running from the platform edge (y 270) out to y_k
-    const yk = 279 - ((k - 1) * 8) / nSteps;
-    addBox(MAIN_HALL.door0, 270, MAIN_HALL.door1, yk, 0, 0.07 + ((PH - 0.07) * k) / nSteps, stepMat, root);
+  // From the platform's back edge out towards the building (Nashik Road: y 270 → 279)
+  const [sy0, sy1] = NK ? [270, 279] : PF1 ? [PF1.y1, Math.min(PF1.y1 + 0.3 / ZS * nSteps, MAIN_BLD.y0 - 0.2)] : [0, 0];
+  for (let k = 1; sy1 > sy0 && k <= nSteps; k++) {
+    // Step k: top at frontage level + k risers, running from the platform edge out to y_k
+    const yk = sy1 - ((k - 1) * (sy1 - sy0 - 1)) / nSteps;
+    addBox(MAIN_HALL.door0, sy0, MAIN_HALL.door1, yk, 0, 0.07 + ((PH - 0.07) * k) / nSteps, stepMat, root);
   }
 
   // Rooftop name board: white with blue lettering
@@ -180,10 +190,10 @@ export function buildStationIdentity({ groups, materials, labels }) {
     g.textBaseline = 'middle';
     g.font = `bold 122px ${DEV}`;
     g.textAlign = 'left';
-    g.fillText('नाशिक रोड  नासिक रोड', 40, h / 2 + 6);
+    g.fillText(BOARD.pair, 40, h / 2 + 6, w * 0.56);
     g.font = `800 118px ${LAT}`;
     g.textAlign = 'right';
-    g.fillText('NASIK ROAD', w - 40, h / 2 + 4);
+    g.fillText(BOARD.en, w - 40, h / 2 + 4, w * 0.38);
   });
   board(mat(roofBoard), W - 4, 2.3, (fx0 + fx1) / 2, frontH + 1.3, zFace + 1.45, 0, false);
   // Indian Railways roundel and Central Railway board above it
@@ -240,8 +250,8 @@ export function buildStationIdentity({ groups, materials, labels }) {
   // Vaulted canopy: segmental arch across the entrance, navy lettered fascia, dark soffit
   const cx0 = fx0 - 1.5;
   const cx1 = fx1 + 1.5;
-  const top = arc(cx0, cx1, 6.2, 1.6);
-  const zOut = zFace + 7.4;
+  const top = arc(cx0, cx1, NK ? 6.2 : Math.min(6.2, frontH - 2.4), NK ? 1.6 : 1.2);
+  const zOut = zFace + (NK ? 7.4 : 5.6);
   const fasciaTex = tex(2048, 256, (g, w, h) => {
     g.fillStyle = '#16233a';
     g.fillRect(0, 0, w, h);
@@ -260,9 +270,9 @@ export function buildStationIdentity({ groups, materials, labels }) {
     g.fill();
     g.fillStyle = '#e8c35a';
     g.font = `bold 72px ${DEV}`;
-    g.fillText('नासिक रोड', w / 2 - 260, 190);
+    g.fillText(BOARD.hi, w / 2 - 260, 190, 480);
     g.font = `800 68px ${LAT}`;
-    g.fillText('NASIK ROAD', w / 2 + 300, 190);
+    g.fillText(BOARD.en, w / 2 + 300, 190, 560);
   });
   const band = 2.5;
   const fascia = new THREE.Mesh(
@@ -331,10 +341,10 @@ export function buildStationIdentity({ groups, materials, labels }) {
     g.textAlign = 'center';
     g.textBaseline = 'middle';
     g.font = `bold 92px ${DEV}`;
-    g.fillText('नाशिक रोड', w / 2, 84);
-    g.fillText('नाशिक रोड', w / 2, 184);
+    g.fillText(BOARD.mr, w / 2, 84, w - 40);
+    g.fillText(BOARD.id === 'nashik' ? BOARD.mr : BOARD.hi, w / 2, 184, w - 40);
     g.font = `800 84px ${LAT}`;
-    g.fillText('NASHIK ROAD', w / 2, 284);
+    g.fillText(BOARD.enAlt, w / 2, 284, w - 40);
   });
   const endMat = mat(endTex, { roughness: 0.6 });
   const sheetTex = tex(128, 32, (g, w, h) => {
@@ -465,14 +475,24 @@ export function buildStationIdentity({ groups, materials, labels }) {
   };
   // Near both ends of each platform, clear of the FOB stairs / lifts / escalators, the shelters
   // and the PF-1 buildings (plan x m, plan y, width m)
-  for (const [x, y, w] of [
-    [-84, 87, 8],
-    [465, 87, 8],
-    [-228, 170, 8],
-    [366, 170, 8],
-    [-317, 253, 8],
-    [197, 246, 6],
-  ]) {
+  const ends = NK
+    ? [
+        [-84, 87, 8],
+        [465, 87, 8],
+        [-228, 170, 8],
+        [366, 170, 8],
+        [-317, 253, 8],
+        [197, 246, 6],
+      ]
+    : PLATS.flatMap((p) => {
+        const w = Math.min(8, (p.y1 - p.y0) * ZS - 2.5);
+        const y = (p.y0 + p.y1) / 2;
+        return [
+          [p.x0 + 8, y, w],
+          [p.x1 - 8, y, w],
+        ];
+      });
+  for (const [x, y, w] of ends) {
     endCanopy(x, y, w);
   }
 
@@ -503,7 +523,7 @@ export function buildStationIdentity({ groups, materials, labels }) {
     g.textAlign = 'center';
     g.textBaseline = 'middle';
     g.font = `bold 50px ${DEV}`;
-    g.fillText('नासिक रोड', w / 2, h / 2 + 4);
+    g.fillText(BOARD.hi, w / 2, h / 2 + 4, w - 40);
     g.fillStyle = '#1f2937';
     g.font = `bold 24px ${DEV}`;
     g.fillText('मध्य रेल', w / 2, h / 2 - 64);
@@ -511,9 +531,9 @@ export function buildStationIdentity({ groups, materials, labels }) {
     g.fillText('CENTRAL RAILWAY', w / 2, h / 2 + 62);
     g.fillStyle = '#1f4fa3';
     g.font = `bold 34px ${DEV}`;
-    g.fillText('नाशिक रोड', w / 2, 112);
+    g.fillText(BOARD.mr, w / 2, 112, w - 40);
     g.font = `800 32px ${LAT}`;
-    g.fillText('NASIK ROAD', w / 2, 404);
+    g.fillText(BOARD.en, w / 2, 404, w - 40);
   });
   const diamondMat = materials.standard(0xffffff, { map: diamondTex, transparent: true, alphaTest: 0.4, roughness: 0.6 });
   const plinthMat = materials.standard(0xd9d6cf, { roughness: 0.9 });
@@ -544,10 +564,10 @@ export function buildStationIdentity({ groups, materials, labels }) {
     g.textAlign = 'center';
     g.textBaseline = 'middle';
     g.font = `bold 58px ${DEV}`;
-    g.fillText('नाशिक रोड', w / 2, 56);
-    g.fillText('नासिक रोड', w / 2, 122);
+    g.fillText(BOARD.mr, w / 2, 56, w - 40);
+    g.fillText(BOARD.hi, w / 2, 122, w - 40);
     g.font = `800 52px ${LAT}`;
-    g.fillText('NASHIK ROAD', w / 2, 192);
+    g.fillText(BOARD.enAlt, w / 2, 192, w - 40);
   });
   const hangMat = mat(hangTex, { roughness: 0.6 });
   const trackSide = { PF4: ['z1'], ISL: ['z0', 'z1'], PF1: ['z0'] };
@@ -570,6 +590,9 @@ export function buildStationIdentity({ groups, materials, labels }) {
       }
     }
   }
+
+  // The platform buildings and the bus stand below are Nashik Road's own
+  if (!NK) return { zones: [] };
 
   // ---------------- India Post Transit Mail Office on Platform 1 (Devlali end), facing the tracks ----------------
   const pb = PH; // stands on the platform deck

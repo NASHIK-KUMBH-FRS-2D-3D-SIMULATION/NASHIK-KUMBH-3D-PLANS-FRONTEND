@@ -4,9 +4,18 @@ import { FOBS } from '../../../data/fobs.js';
 import { AREAS, BLDS, PLATS, WALKS } from '../../../data/site.js';
 import { DT, EYE, PH, ZS } from '../builders/helpers3d.js';
 import { titleCase } from '../builders/LabelBuilder.js';
+import { STATION_ID } from '../../../data/station.js';
+import { LANES } from '../simulation/platformLanes.js';
 
 /** Plan-y of the walking lane used as the entry point on each platform. */
-const PF_ENTRY_Y = { PF4: 92, PF23: 152, PF1: 248 };
+const PF_ENTRY_Y =
+  STATION_ID === 'nashik'
+    ? { PF4: 92, PF23: 152, PF1: 248 }
+    : Object.fromEntries(
+        Object.entries({ PF4: 'PF4', PF23: 'ISL', PF1: 'PF1' })
+          .filter(([, b]) => LANES[b]?.length)
+          .map(([z, b]) => [z, (LANES[b][0][0] + LANES[b][0][1]) / 2])
+      );
 const AREA_NAMES = { HA1: 'Holding Area 1', HA2: 'Holding Area 2' };
 /** Camera yaw that looks along +x (towards the Devlali end) and along +z. */
 const YAW_X = -Math.PI / 2;

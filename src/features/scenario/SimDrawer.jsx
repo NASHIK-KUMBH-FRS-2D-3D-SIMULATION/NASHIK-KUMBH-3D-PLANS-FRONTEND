@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { GATES } from '../../data/gates.js';
 import { ASSUMPTIONS, FOCUS_AREAS, LEVEL_TEXT, levelOf, TRAIN_KINDS } from '../../domain/crowdScenario.js';
 import { useAppStore } from '../../store/useAppStore.js';
 import { Icon } from '../../ui/icons.jsx';
@@ -14,7 +15,8 @@ const TABS = [
 ];
 
 const ZONE_OF_AREA = Object.fromEntries(FOCUS_AREAS.map((a) => [a.id, a.zone]));
-const SIDES = ['Station Road side', 'PF-4 side'];
+/** Sides of the station the entries / exits are on, in the station's own words. */
+const SIDES = [...new Set(GATES.map((g) => g.side))];
 /** Occupancy in plain words, under the percentage. */
 const STATE = { normal: 'Normal', busy: 'Busy', crowded: 'Near full', critical: 'Over capacity' };
 

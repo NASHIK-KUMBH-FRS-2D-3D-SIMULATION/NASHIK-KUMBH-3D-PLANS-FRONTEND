@@ -1,6 +1,8 @@
 import * as THREE from 'three';
-import { cy } from '../../../data/frame.js';
+import { BAND_NAMES, cy, MAIN_LINES_Y } from '../../../data/frame.js';
 import { FOBS } from '../../../data/fobs.js';
+import { PLATS, YARD_TRACKS } from '../../../data/site.js';
+import { STATION_ID } from '../../../data/station.js';
 import { addBox, addMesh, addSlope, baseAt, DECK_D, DT, mergeStatic, PH, ZS } from './helpers3d.js';
 
 /**
@@ -152,10 +154,8 @@ export function buildFobs({ groups, materials, labels }) {
   };
 
   /** Where a connector meets the deck: deck side (−1 west / +1 east), plan-y span, kind, destination. */
-  const DEST = { PF4: 'Platform 4', PF3: 'Platform 3', PF2: 'Platform 2', ISL: 'Platforms 2 / 3', PF1: 'Platform 1', END: 'Exit' };
-  const DEST_HI = { PF4: 'प्लेटफार्म 4', PF3: 'प्लेटफार्म 3', PF2: 'प्लेटफार्म 2', ISL: 'प्लेटफार्म 2 / 3', PF1: 'प्लेटफार्म 1', END: 'निकास' };
   const accessOf = (c) => {
-    const dest = { en: DEST[c.band] ?? 'Exit', hi: DEST_HI[c.band] ?? 'निकास' };
+    const dest = BAND_NAMES[c.band] ?? BAND_NAMES.END;
     if (c.kind === 'framp') return { side: c.side, a0: cy(c.band) - 4, a1: cy(c.band) + 4, kind: 'Stairs', dest };
     if (c.kind === 'stair') {
       const [a0, a1] = c.y0 != null ? [c.y0, c.y1] : [cy(c.band) - 4, cy(c.band) + 4];
@@ -340,9 +340,13 @@ export function buildFobs({ groups, materials, labels }) {
       }
     }
 
-    const colYs = [f.top + 2, f.bot - 2, 102, 170, 238, 30, 60, 290].filter(
-      (y) => y >= f.top && y <= f.bot && !(y > 106 && y < 138) && !(y > 202 && y < 234)
-    );
+    // Piers clear of every track (≥ 4 m from its centre): Nashik Road's surveyed spacing, or at each
+    // platform's middle and the deck ends elsewhere
+    const trackYs = [...MAIN_LINES_Y, ...YARD_TRACKS.map((t) => t.y)];
+    const colYs =
+      STATION_ID === 'nashik'
+        ? [f.top + 2, f.bot - 2, 102, 170, 238, 30, 60, 290].filter((y) => y >= f.top && y <= f.bot && !(y > 106 && y < 138) && !(y > 202 && y < 234))
+        : [f.top + 2, f.bot - 2, ...PLATS.map((p) => (p.y0 + p.y1) / 2)].filter((y) => y >= f.top && y <= f.bot && trackYs.every((t) => Math.abs(t - y) > 10));
     // Piers: concrete pedestal, steel column, cap plate under the girder (foundation not modelled)
     for (const y of colYs) {
       for (const x of [x0 + 0.6, x1 - 0.6]) {

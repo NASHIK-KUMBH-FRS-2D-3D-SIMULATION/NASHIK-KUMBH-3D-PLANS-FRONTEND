@@ -132,6 +132,7 @@ export function buildGoodsSheds({ groups, materials }) {
  */
 export function buildParcelPassage({ groups, materials }) {
   const P = PARCEL_PASSAGE;
+  if (!P) return;
   const floorMat = materials.standard(0xd9d6cf, { roughness: 0.9 });
   const colMat = materials.standard(0x2f5d8a, { metalness: 0.5, roughness: 0.45 });
   const bandMat = materials.standard(0xf2c230, { roughness: 0.6 });

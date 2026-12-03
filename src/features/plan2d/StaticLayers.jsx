@@ -1,9 +1,14 @@
 import { memo, useMemo } from 'react';
-import { cy, LCS } from '../../data/frame.js';
+import { cy, ENDS, LCS, LINE_NAMES, MAIN_LINES_Y, TRACK_BAND, X_LIMITS } from '../../data/frame.js';
 import { FOBS, rampGeo, RLEN } from '../../data/fobs.js';
 import { CR } from '../../data/ofc.js';
 import { AREAS, BLDS, GATES, GOODS_PLATFORMS, GOODS_SHEDS, PARCEL_PASSAGE, PARCEL_SIDING, PLATS, ROADS, WALKS, YARD_LINKS, YARD_TRACKS } from '../../data/site.js';
+import { STATION_ID } from '../../data/station.js';
 import { ZM } from '../../data/zones.js';
+
+/** Nashik Road keeps its hand-drawn details; the other stations draw from their data only. */
+const NK = STATION_ID === 'nashik';
+const [TB0, TB1] = TRACK_BAND;
 
 const NSS = { vectorEffect: 'non-scaling-stroke' };
 
@@ -34,7 +39,7 @@ function wrapBuildingName(b) {
 export const GroundLayer = memo(function GroundLayer({ cur, near }) {
   const ticks = useMemo(() => {
     const arr = [];
-    for (let m = -600; m <= 1300; m += 50) arr.push(m);
+    for (let m = Math.ceil((X_LIMITS[0] + 40) / 50) * 50; m <= X_LIMITS[1]; m += 50) arr.push(m);
     return arr;
   }, []);
 
@@ -43,7 +48,7 @@ export const GroundLayer = memo(function GroundLayer({ cur, near }) {
 
   return (
     <g id="L-ground">
-      <line x1={-600} y1={-14} x2={1300} y2={-14} stroke="var(--ink2)" strokeWidth={1} {...NSS} />
+      <line x1={ticks[0]} y1={-14} x2={X_LIMITS[1]} y2={-14} stroke="var(--ink2)" strokeWidth={1} {...NSS} />
       {ticks.map((m) => (
         <g key={m}>
           <line
@@ -62,20 +67,20 @@ export const GroundLayer = memo(function GroundLayer({ cur, near }) {
           ) : null}
         </g>
       ))}
-      <text x={-300} y={-28} fontSize={6.5} className="lab2 fade">
-        Chainage from the station building (OSM / Esri) — left: towards Manmad · right: towards Devlali
+      <text x={NK ? -300 : X_LIMITS[0] + 40} y={-28} fontSize={6.5} className="lab2 fade">
+        Chainage from the station building (OSM / Esri) — left: towards Manmad · right: towards {NK ? 'Devlali' : 'Mumbai'}
       </text>
-      <text x={-640} y={-40} fontSize={12} className="zl fade">
-        ← MANMAD (north)
+      <text x={X_LIMITS[0]} y={-40} fontSize={12} className="zl fade">
+        {ENDS[0]}
       </text>
-      <text x={1300} y={-40} fontSize={12} className="zl fade" textAnchor="end">
-        DEVLALI / MUMBAI (LTT) (south) →
+      <text x={X_LIMITS[1]} y={-40} fontSize={12} className="zl fade" textAnchor="end">
+        {ENDS[1]}
       </text>
-      <text x={-636} y={112} fontSize={6} className="lab2 fade">
-        PF-4 side (east)
+      <text x={X_LIMITS[0] + 4} y={NK ? 112 : TB0 + 4} fontSize={6} className="lab2 fade">
+        {NK ? 'PF-4 side (east)' : 'Far side'}
       </text>
-      <text x={-636} y={234} fontSize={6} className="lab2 fade">
-        PF-1 / station side (west)
+      <text x={X_LIMITS[0] + 4} y={NK ? 234 : TB1 - 2} fontSize={6} className="lab2 fade">
+        {NK ? 'PF-1 / station side (west)' : 'Station side'}
       </text>
 
       {ROADS.map(([x0, y0, x1, y1, name], idx) => (
@@ -113,14 +118,14 @@ export const GroundLayer = memo(function GroundLayer({ cur, near }) {
           <g key={l.name}>
             <rect
               x={l.x - 6}
-              y={108}
+              y={TB0 + 4}
               width={12}
-              height={124}
+              height={TB1 - TB0 - 8}
               fill="var(--plat)"
               opacity={0.9}
               className={fc}
             />
-            {[107, 233].map((y) => (
+            {[TB0 + 3, TB1 - 3].map((y) => (
               <g key={y} className={fc}>
                 <rect x={l.x - 8} y={y - 1.1} width={13.5} height={2.2} fill="#dc2626" />
                 {bars.map((bx) => (
@@ -131,8 +136,8 @@ export const GroundLayer = memo(function GroundLayer({ cur, near }) {
             ))}
             {showTag ? (
               <g className={fc}>
-                <rect x={l.x - w / 2} y={93} width={w} height={10} fill="#0f172a" rx={2} className="lctag rl" />
-                <text x={l.x} y={99.6} fontSize={6} textAnchor="middle" fill="#fde68a" fontWeight={700} className="rl">
+                <rect x={l.x - w / 2} y={TB0 - 11} width={w} height={10} fill="#0f172a" rx={2} className="lctag rl" />
+                <text x={l.x} y={TB0 - 4.4} fontSize={6} textAnchor="middle" fill="#fde68a" fontWeight={700} className="rl">
                   {l.name}
                 </text>
               </g>
@@ -193,10 +198,9 @@ function Track({ pts, z, lab, cur }) {
 export const TracksLayer = memo(function TracksLayer({ cur }) {
   return (
     <g id="L-rail">
-      <Track pts={[[-640, 116], [1300, 116]]} lab="PF-4 line" cur={cur} />
-      <Track pts={[[-640, 128], [1300, 128]]} lab="PF-3 line" cur={cur} />
-      <Track pts={[[-640, 212], [1300, 212]]} lab="PF-2 line" cur={cur} />
-      <Track pts={[[-640, 224], [1300, 224]]} lab="PF-1 line" cur={cur} />
+      {MAIN_LINES_Y.map((y, i) => (
+        <Track key={y} pts={[[X_LIMITS[0], y], [X_LIMITS[1], y]]} lab={LINE_NAMES[i]} cur={cur} />
+      ))}
       {/* Yard tracks (OSM positions) with buffer stops at their dead ends */}
       {YARD_TRACKS.map((t, i) => (
         <g key={`yt-${i}`}>
@@ -223,12 +227,13 @@ export const TracksLayer = memo(function TracksLayer({ cur }) {
       {YARD_LINKS.map((l, i) => (
         <Track key={`yl-${i}`} pts={l.pts} z={l.z} cur={cur} />
       ))}
-      {cur === 'GDS' ? (
+      {NK && cur === 'GDS' ? (
         <text x={1262} y={242} fontSize={4.5} textAnchor="end" className="lab2 rl fade on">
           END SHUNT
         </text>
       ) : null}
       {/* Covered passage: parcel office ⇄ parcel parking */}
+      {PARCEL_PASSAGE ? (
       <rect
         x={PARCEL_PASSAGE.x0}
         y={PARCEL_PASSAGE.y0}
@@ -240,14 +245,19 @@ export const TracksLayer = memo(function TracksLayer({ cur }) {
         strokeWidth={0.6}
         className={fadeClass('PCL', cur)}
       />
-      {cur === 'PCL' ? (
+      ) : null}
+      {PARCEL_PASSAGE && cur === 'PCL' ? (
         <text x={PARCEL_PASSAGE.x0 - 2} y={(PARCEL_PASSAGE.y0 + PARCEL_PASSAGE.y1) / 2} fontSize={4} textAnchor="end" className="lab2 rl fade on">
           COVERED PASSAGE → PARCEL PARKING
         </text>
       ) : null}
-      <Track pts={PARCEL_SIDING} z="PCL" cur={cur} />
-      <rect x={-337} y={268} width={4} height={8} fill="#dc2626" />
-      {cur === 'PCL' ? (
+      {PARCEL_SIDING.length ? (
+        <>
+          <Track pts={PARCEL_SIDING} z="PCL" cur={cur} />
+          <rect x={-337} y={268} width={4} height={8} fill="#dc2626" />
+        </>
+      ) : null}
+      {PARCEL_SIDING.length && cur === 'PCL' ? (
         <text x={-436} y={280} fontSize={4.5} className="lab2 rl fade on">
           PARCEL SIDING · buffer stop at the parcel office
         </text>
@@ -277,6 +287,8 @@ export const StructLayer = memo(function StructLayer({ cur }) {
           {...NSS}
         />
       ))}
+      {NK ? (
+        <>
       <text x={180} y={101} fontSize={6.5} textAnchor="middle" className={`zl ${fadeClass('PF4', cur)}`} opacity={0.7} letterSpacing=".25em">
         PLATFORM 4 · 610 m
       </text>
@@ -319,6 +331,17 @@ export const StructLayer = memo(function StructLayer({ cur }) {
         </text>
       ) : null}
 
+        </>
+      ) : (
+        PLATS.map((p) => (
+          <g key={`pl-${p.z}`} className={fadeClass(p.z, cur)}>
+            <text x={(p.x0 + p.x1) / 2} y={(p.y0 + p.y1) / 2 + 2.2} fontSize={6.5} textAnchor="middle" className="zl" opacity={0.7} letterSpacing=".25em">
+              {p.lab}
+            </text>
+          </g>
+        ))
+      )}
+
       {BLDS.map((b) => {
         const w = b.x1 - b.x0;
         const sz = Math.min(5, Math.max(3.4, w / 9));
@@ -353,8 +376,8 @@ export const StructLayer = memo(function StructLayer({ cur }) {
         );
       })}
 
-      <rect x={118} y={282} width={18} height={48} fill="var(--paper)" stroke="var(--bld-edge)" strokeWidth={1} className={fadeClass('EXPK', cur)} {...NSS} />
-      {showName('EXPK') ? (
+      {NK ? <rect x={118} y={282} width={18} height={48} fill="var(--paper)" stroke="var(--bld-edge)" strokeWidth={1} className={fadeClass('EXPK', cur)} {...NSS} /> : null}
+      {NK && showName('EXPK') ? (
         <text x={127} y={289} fontSize={4} textAnchor="middle" fill="var(--ink2)" className="rl fade on">
           PF-1 EXIT
         </text>
@@ -405,8 +428,14 @@ export const WalkwaysLayer = memo(function WalkwaysLayer({ cur }) {
         const mk = w.k === 'in' ? 'url(#arwi)' : 'url(#arw)';
         const pts = w.pts.map((q) => q.join(',')).join(' ');
         const fc = fadeClass(w.z, cur);
+        const last = w.pts[w.pts.length - 1];
         const mid =
-          w.lab && (w.k === 'in' ? [w.pts[0][0], w.pts[0][1] + 5] : [(w.pts[1][0] + w.pts[2][0]) / 2, w.pts[1][1] - 2.5]);
+          w.lab &&
+          (w.k === 'in'
+            ? [w.pts[0][0], w.pts[0][1] + 5]
+            : w.pts.length > 2
+              ? [(w.pts[1][0] + w.pts[2][0]) / 2, w.pts[1][1] - 2.5]
+              : [(w.pts[0][0] + last[0]) / 2 + 3, (w.pts[0][1] + last[1]) / 2]);
         return (
           <g key={idx}>
             <polyline

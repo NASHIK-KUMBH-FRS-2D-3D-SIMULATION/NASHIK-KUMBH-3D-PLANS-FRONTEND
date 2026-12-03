@@ -2,12 +2,14 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { ZS } from './helpers3d.js';
 import { PARCEL_BUFFER_X, PARCEL_SIDING } from '../../../data/site.js';
+import { TRAIN_RUNS as RUNS, X_LIMITS } from '../../../data/frame.js';
 import { CONTACT_H, RAIL_OFFSET, RAIL_TOP } from './TrackBuilder.js';
 
 /**
  * Moving trains for context (SIMULATED — not a timetable): passenger rakes that brake into the
  * platform, dwell, and pull out, plus a freight train passing through on the PF-4 line.
- * Motion is along the straight main lines only (plan y = 116, 128, 212, 224).
+ * Motion is along the straight lines of the station's TRAIN_RUNS; a run on a loop crosses over
+ * from its main line at the loop's ends.
  *
  * Rolling stock to published dimensions (Indian Railways):
  *  - WAP-7 locomotive: 20.56 m long, 3.15 m wide, Co-Co on two 3-axle Flexicoil bogies (axles
@@ -33,17 +35,6 @@ const BOXN = { L: 10.0, pitch: 10.71, W: 3.2, bc: 3.26, ax: 1.0, wr: 0.5 };
 const MAIL_ORDER = ['power', 'general', 'general', 'sleeper', 'sleeper', 'sleeper', 'sleeper', 'ac', 'ac', 'ac', 'pantry', 'ac', 'ac', 'sleeper', 'general', 'power'];
 const EXPRESS_ORDER = ['power', 'general', 'sleeper', 'sleeper', 'sleeper', 'ac', 'ac', 'pantry', 'ac', 'ac', 'sleeper', 'general', 'power', 'general'];
 
-/** Train runs: line (plan y), direction, coaches, platform stop chainage, timing offset (s). */
-/** `pf`: the platform this run serves when the crowd scenario drives the trains. */
-const RUNS = [
-  { y: 224, dir: 1, coaches: 16, stopX: -60, kind: 'mail', phase: 0, pf: 'PF1' },
-  { y: 212, dir: -1, coaches: 14, stopX: 40, kind: 'express', phase: 55, pf: 'PF2' },
-  { y: 128, dir: 1, coaches: 12, stopX: 70, kind: 'emu', phase: 105, pf: 'PF3' },
-  { y: 116, dir: -1, coaches: 40, stopX: null, kind: 'freight', phase: 30 },
-  // Scenario only: passenger train at Platform 4 (the freight is held while a scenario runs)
-  { y: 116, dir: -1, coaches: 16, stopX: 170, kind: 'mail', phase: 0, pf: 'PF4', scenarioOnly: true },
-];
-
 const APPROACH_M = 700; // braking distance shown on screen
 const APPROACH_S = 55;
 const DWELL_S = 22;
@@ -51,7 +42,7 @@ const DEPART_S = 50;
 const REST_S = 18;
 const CYCLE_S = APPROACH_S + DWELL_S + DEPART_S + REST_S;
 const FREIGHT_SPEED = 14; // m/s
-const SPAN = [-900, 1500];
+const SPAN = [X_LIMITS[0] - 260, X_LIMITS[1] + 200];
 const COUPLER_Y = 1.105;
 
 /**
@@ -297,7 +288,7 @@ export function buildTrains({ groups, materials }) {
   const newParts = () => ({ body: [], loco: [], roof: [], dark: [], steel: [], glass: [], lamp: [], red: [], band: [], white: [], yellow: [], insul: [], wagon: [], violet: [] });
 
   // Two parcel vans standing on the parcel siding, their front at the buffer stop by the office
-  {
+  if (PARCEL_SIDING.length) {
     const g = new THREE.Group();
     g.position.set(0, RAIL_TOP, PARCEL_SIDING[0][1] * ZS);
     const P = newParts();
@@ -364,6 +355,16 @@ export function buildTrains({ groups, materials }) {
    * @param {Record<string, { stage: 'approach' | 'dwell' | 'depart', u: number }> | null} [scripted]
    *   crowd scenario trains per platform (SIMULATED); null for the ambient loop
    */
+  /** Across-track position: a loop run eases over from its main line as it passes the loop's turnouts. */
+  const laneZ = (run, head, length) => {
+    if (!run.loop) return run.y * ZS;
+    const mid = head - (run.dir * length) / 2;
+    const out = Math.max(run.loop.x0 - mid, mid - run.loop.x1, 0);
+    const f = Math.max(0, 1 - out / 60);
+    const k = f * f * (3 - 2 * f);
+    return (run.loop.y + (run.y - run.loop.y) * k) * ZS;
+  };
+
   const update = (elapsed, scripted = null) => {
     for (const { run, g, length } of trains) {
       const d = run.dir;
@@ -371,6 +372,7 @@ export function buildTrains({ groups, materials }) {
         const st = run.pf && scripted[run.pf];
         g.visible = !!st;
         if (st) g.position.x = headAt(run, length, st.stage, st.u);
+        if (st) g.position.z = laneZ(run, g.position.x, length);
         continue;
       }
       if (run.scenarioOnly) {
@@ -397,6 +399,7 @@ export function buildTrains({ groups, materials }) {
       }
       g.visible = true;
       g.position.x = head;
+      g.position.z = laneZ(run, head, length);
     }
   };
   update(0);

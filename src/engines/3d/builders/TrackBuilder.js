@@ -1,9 +1,9 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { LCS, MAIN_LINES_Y } from '../../../data/frame.js';
+import { LCS, MAIN_LINES_Y, OHE_LINES, X_LIMITS } from '../../../data/frame.js';
 import { CONTACT_WIRE_HEIGHT_M } from '../../../data/structures.js';
 import { decks } from '../../../data/fobs.js';
-import { PARCEL_SIDING, YARD_LINKS, YARD_TRACKS } from '../../../data/site.js';
+import { PARCEL_BUFFER_X, PARCEL_SIDING, YARD_LINKS, YARD_TRACKS } from '../../../data/site.js';
 import { addBox, RL, toXZ } from './helpers3d.js';
 
 /** Vertical layout of the permanent way (m above ground); rail top is the model's rail level. */
@@ -18,13 +18,6 @@ export const BALLAST_TOP = RL - 0.26;
 export const GAUGE = 1.676;
 export const RAIL_OFFSET = GAUGE / 2 + 0.036;
 
-/** Main lines (plan y) that carry 25 kV overhead equipment, with the side the masts stand on. */
-const OHE_LINES = [
-  { y: 116, mastY: 110 },
-  { y: 128, mastY: 134 },
-  { y: 212, mastY: 206 },
-  { y: 224, mastY: 230 },
-];
 /** Contact wire above rail level (IRSOD BG 2022 Ch V-A item 2(ii) / item 5; VERIFIED). */
 export const CONTACT_H = RL + CONTACT_WIRE_HEIGHT_M;
 /** Catenary (messenger) height — system height 0.85 m: ENGINEERING REFERENCE REQUIRED – NOT VERIFIED. */
@@ -118,7 +111,7 @@ export function buildTracks({ groups, materials }) {
     }
   };
 
-  for (const y of MAIN_LINES_Y) track([[-640, y], [1300, y]]);
+  for (const y of MAIN_LINES_Y) track([[X_LIMITS[0], y], [X_LIMITS[1], y]]);
   // Yard tracks and their turnouts (OSM positions), buffer stops at the dead ends
   for (const t of YARD_TRACKS) {
     track([[t.x0, t.y], [t.x1, t.y]]);
@@ -126,9 +119,12 @@ export function buildTracks({ groups, materials }) {
     if (t.stop1) addBox(t.x1, t.y - 4, t.x1 + 3, t.y + 4, 0, 1.2, red, groups.rail);
   }
   for (const l of YARD_LINKS) track(l.pts);
-  // Parcel siding with its buffer stop at the parcel office end
-  track(PARCEL_SIDING);
-  addBox(-337, 268, -334, 276, 0, 1.2, red, groups.rail);
+  // Parcel siding with its buffer stop at the parcel office end (Nashik Road)
+  if (PARCEL_SIDING.length) {
+    const yb = PARCEL_SIDING[0][1];
+    track(PARCEL_SIDING);
+    addBox(PARCEL_BUFFER_X - 1, yb - 4, PARCEL_BUFFER_X + 2, yb + 4, 0, 1.2, red, groups.rail);
+  }
 
   const beds = new THREE.Mesh(mergeGeometries(bedGeos), ballastMat);
   beds.receiveShadow = true;
@@ -152,7 +148,7 @@ export function buildTracks({ groups, materials }) {
   const clear = (x) =>
     decks.every((d) => Math.abs(x - d) > 10) && LCS.every((l) => Math.abs(x - l.x) > 9);
   const spanXs = [];
-  for (let x = -610; x <= 1280; x += 54) if (clear(x)) spanXs.push(x);
+  for (let x = X_LIMITS[0] + 30; x <= X_LIMITS[1] - 20; x += 54) if (clear(x)) spanXs.push(x);
 
   const footGeo = new THREE.BoxGeometry(0.9, 0.5, 0.9);
   const unit = new THREE.BoxGeometry(1, 1, 1);
@@ -178,10 +174,11 @@ export function buildTracks({ groups, materials }) {
   const insulators = [];
 
   for (const line of OHE_LINES) {
+    const xs = spanXs.filter((x) => x >= line.x0 && x <= line.x1);
     const zT = line.y * 0.4;
     const zM = line.mastY * 0.4;
     const s = Math.sign(zT - zM); // from the mast towards the track
-    spanXs.forEach((x, i) => {
+    xs.forEach((x, i) => {
       const st = (i % 2 ? 1 : -1) * STAGGER;
       // Lattice mast: two channel uprights laced with zig-zag bracing, as on Indian main lines
       for (const dx of [-0.17, 0.17]) pushBeam(masts, x + dx, 0.5, zM, x + dx, MAST_H, zM, 0.1);
@@ -207,9 +204,9 @@ export function buildTracks({ groups, materials }) {
       pushBeam(arms, x, MESSENGER_H + 0.15, zT + s * 0.3, x, MESSENGER_H, zT, 0.03); // messenger support
     });
     // Contact wire (straight) and messenger (sagging between masts) with droppers
-    for (let i = 1; i < spanXs.length; i++) {
-      const xa = spanXs[i - 1];
-      const xb = spanXs[i];
+    for (let i = 1; i < xs.length; i++) {
+      const xa = xs[i - 1];
+      const xb = xs[i];
       const sa = (i - 1) % 2 ? STAGGER : -STAGGER;
       pushBeam(wires, xa, CONTACT_H, zT + sa, xb, CONTACT_H, zT - sa, 0.014);
       // Earth wire along the mast tops, on the field side

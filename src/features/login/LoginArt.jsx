@@ -1,3 +1,4 @@
+import { STATION } from '../../data/station.js';
 import { BRAND } from '../../resources/brand.js';
 import { snrSMlogo } from '../../resources/images.js';
 
@@ -12,7 +13,7 @@ const YEAR = new Date().getFullYear();
  */
 export function LoginArt() {
   return (
-    <section className="login-art" aria-label="Nasik Road Railway Station">
+    <section className="login-art" aria-label={`${STATION.en} Railway Station`}>
       <svg className="login-scene" viewBox="0 0 800 1000" preserveAspectRatio="xMaxYMax slice" aria-hidden="true">
         <defs>
           <linearGradient id="la-bg" x1="0" y1="0" x2="1" y2="1">
@@ -46,7 +47,7 @@ export function LoginArt() {
           <h2>
             Welcome to
             <br />
-            Nasik Road Railway Station
+            {STATION.en} Railway Station
           </h2>
           <p>
             CCTV surveillance and network plan for the station: every camera, junction box and fibre

@@ -1,10 +1,21 @@
+import { STATION_ID } from '../data/station.js';
 import { dirName } from './cameras.js';
 
-/** Highlighted preliminary-survey note shown on every Details tab and print-out. */
-export const SURVEY_NOTE = Object.freeze({
-  title: 'Note: quantities are based on the preliminary survey.',
-  text: "All camera counts, poles, junction boxes and cable lengths in this plan come from the preliminary site survey. During execution they may vary depending on actual site conditions (final pole positions, obstructions, cable routes and the railway's approvals). Final quantities will be confirmed by a joint measurement at site.",
-});
+/**
+ * Highlighted note shown on every Details tab and print-out: Nashik Road's quantities come from
+ * the preliminary survey; the other stations' are a planned design (no site survey yet).
+ */
+export const SURVEY_NOTE = Object.freeze(
+  STATION_ID === 'nashik'
+    ? {
+        title: 'Note: quantities are based on the preliminary survey.',
+        text: "All camera counts, poles, junction boxes and cable lengths in this plan come from the preliminary site survey. During execution they may vary depending on actual site conditions (final pole positions, obstructions, cable routes and the railway's approvals). Final quantities will be confirmed by a joint measurement at site.",
+      }
+    : {
+        title: 'Note: quantities are a planned design, not yet surveyed.',
+        text: "Camera positions, poles, junction boxes and cable lengths for this station are a planned design laid on the track layout from OpenStreetMap and satellite imagery, within the LOA quantities left after Nashik Road (the LOA gives no station-wise split). A site survey will fix final positions; final quantities will be confirmed by a joint measurement at site.",
+      }
+);
 
 /** Face Recognition servers needed: LOA Sch-A 33 serves a minimum of 8 cameras per server. */
 export const frServers = (cams) => Math.ceil(cams / 8);
@@ -87,7 +98,7 @@ export function sumRegionRows(regionRows) {
 }
 
 const CAM_TYPE_LABEL = { B: 'Bullet', D: 'Dome', P: 'PTZ', F: '4K face recognition' };
-const SOURCE_LABEL = { S: 'Survey', A: 'Added', F: 'Face recognition (LOA Sch-A 31)' };
+const SOURCE_LABEL = { S: 'Survey', A: 'Added', P: 'Planned design', F: 'Face recognition (LOA Sch-A 31)' };
 
 /**
  * Build CSV rows (one row per camera + 1 header row).

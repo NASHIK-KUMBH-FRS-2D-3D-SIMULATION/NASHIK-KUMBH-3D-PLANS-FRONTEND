@@ -611,3 +611,46 @@
   knee braces), purlins and end-bay bracing.
 - Lights, platform number / LED boards, trilingual hanging signs and roof-hung CCTV cameras hang
   under the roof steel (`underSteel`); name boards hang under the valley at the gable ends.
+
+## 2026-12-03 — Devlali, Odha, Kherwadi and Kasbe Sukene; station switch in the header
+
+- Station switch in the header, in place of the "Nasik Road Railway Station" title: lists the five
+  tender stations in line order (Mumbai end → Manmad end) with their Marathi names and codes.
+  Choosing one reloads the app on that station, staying in 2D or 3D; the choice is kept in the URL
+  (`?station=odha`) and the browser session. Page title, login screen, print-out header, CSV name
+  and every name board (rooftop, entrance canopy, platform-end canopies, eave and gable boards,
+  platform boards) follow the station.
+- Nashik Road's data moved to `src/data/stations/nashik/`; `src/data/<module>.js` now pass on the
+  shown station's data. The other four stations are compact specs (`src/data/stations/specs.js`)
+  measured from OpenStreetMap rail ways and level crossings and Esri imagery, expanded by
+  `generate.js` into the same data as Nashik Road, so the plan, 2D, 3D, BOM, simulation and Follow
+  all run unchanged on them:
+  - Devlali: PF-1 on the Up main, island PF-2/3 (PF-3 on the loop), yard line, FOB-1 across all
+    lines with an east exit, military siding to the cantonment, Lam Road forecourt and parking.
+  - Odha: PF-1 on the loop (trains cross over from the Up main), Up main through line, PF-2 on the
+    Down main, FOB-1, siding south from the Mumbai end.
+  - Kherwadi: island platform between the mains reached by a foot crossing, north loop, goods
+    siding with two roofed goods sheds (same M roof as the yards), level crossing.
+  - Kasbe Sukene: PF-1 and PF-2 on the mains with a foot crossing, south loop, MDR 42 level crossing.
+  Platform faces sit 1.675 m from the line they serve (IRSOD Ch II item 3(i)); OHE masts on the
+  clear side of each line; platform and building positions are visual placements (confirm at site).
+- Entrances look and work like Nashik Road's: the station building has a concourse through its
+  middle (doorways on the forecourt and platform sides, steps up to PF-1), the same stone
+  frontispiece, rooftop name board, roundel / Central Railway boards and vaulted navy canopy,
+  sized to each building; CCTV control room in a wing.
+- Cameras for the four stations are a planned design (marked "Planned design" in the camera
+  schedule; no station-wise split exists in the LOA): bullets back to back along the platforms, PTZ
+  at the platform ends, station limits and level crossings, domes at FOB stair feet and in the
+  halls, 4K face-recognition cameras at every entry and FOB deck. Together: 234 bullet, 9 dome,
+  33 PTZ, 24 4K — inside what the LOA leaves after Nashik Road (273 / 9 / 143 / 43).
+- Shared code now reads the station's data instead of Nashik Road values: track and OHE extents,
+  train runs (`TRAIN_RUNS`), level-crossing decks, FOB direction signs and pier positions,
+  platform-number boards, lamp lines, walking lanes and waiting areas of both crowds, passenger
+  journeys, the crowd scenario's platforms, areas and events (foot crossing where there is no
+  FOB; crowd levels scaled to the station's size), simulation drawer sides, street-view entry
+  points, compass and direction words, and Follow › Inside / Outside routes (entrance →
+  concourse → platforms over the FOB or the foot crossing). Nashik-only pieces (parcel siding and
+  passage, holding areas, BIM new building, PF-1 buildings, bus stand) are drawn only there.
+- Tests: `src/data/stations/packs.test.js` checks each station's points, regions, platform
+  coping, references and concourse, the four stations' total against the LOA remainder, and builds
+  the whole plan and crowd model for each station.

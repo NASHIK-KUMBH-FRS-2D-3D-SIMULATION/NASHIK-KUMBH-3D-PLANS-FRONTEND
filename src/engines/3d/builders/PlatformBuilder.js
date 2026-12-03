@@ -1,5 +1,6 @@
 import * as THREE from 'three';
-import { shelterSegments } from '../../../data/structures.js';
+import { BOARD } from '../../../data/station.js';
+import { FRONTAGE_CANOPY, shelterSegments } from '../../../data/structures.js';
 import { PLATS } from '../../../data/site.js';
 import { FONT_SANS } from '../../../resources/fonts.js';
 import { addBox, addSlope, PH, shelterProfile, toXZ, ZS } from './helpers3d.js';
@@ -161,10 +162,10 @@ export function buildPlatforms({ groups, materials }) {
     g.fillStyle = '#111827';
     g.textAlign = 'center';
     g.font = 'bold 58px "Noto Sans Devanagari", "Mangal", sans-serif';
-    g.fillText('नाशिक रोड', w / 2, 70);
-    g.fillText('नासिक रोड', w / 2, 136);
+    g.fillText(BOARD.mr, w / 2, 70, w - 40);
+    g.fillText(BOARD.hi, w / 2, 136, w - 40);
     g.font = `800 50px ${FONT_SANS}`;
-    g.fillText('NASHIK ROAD', w / 2, 200);
+    g.fillText(BOARD.enAlt, w / 2, 200, w - 40);
   });
   const nameMat = materials.trackMaterial(new THREE.MeshStandardMaterial({ map: nameTex, roughness: 0.6 }));
   const nameGeo = new THREE.PlaneGeometry(3.2, 1.44);
@@ -247,8 +248,11 @@ export function buildPlatforms({ groups, materials }) {
     metalness: 0.45,
     roughness: 0.45,
   });
-  addBox(-330, 271, 110, 282, 4.4, 4.6, canopyMat, groups.struct, false);
-  for (let x = -326; x <= 106; x += 18) {
-    addBox(x - 0.15, 280.6, x + 0.15, 281.4, 0, 4.4, colMat, groups.struct);
+  if (FRONTAGE_CANOPY) {
+    const C = FRONTAGE_CANOPY;
+    addBox(C.x0, C.y0, C.x1, C.y1, C.z0, C.z1, canopyMat, groups.struct, false);
+    for (let x = C.x0 + 4; x <= C.x1 - 4; x += 18) {
+      addBox(x - 0.15, C.y1 - 1.4, x + 0.15, C.y1 - 0.6, 0, C.z0, colMat, groups.struct);
+    }
   }
 }

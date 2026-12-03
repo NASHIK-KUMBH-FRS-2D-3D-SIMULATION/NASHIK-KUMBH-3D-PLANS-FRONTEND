@@ -4,6 +4,7 @@ import { RegionBar } from '../features/navigation/RegionBar.jsx';
 import { MapFooter } from '../features/navigation/MapFooter.jsx';
 import { ProfileMenu } from '../features/navigation/ProfileMenu.jsx';
 import { SideMenu } from '../features/navigation/SideMenu.jsx';
+import { StationSwitch } from '../features/navigation/StationSwitch.jsx';
 import { Plan2D } from '../features/plan2d/Plan2D.jsx';
 import { SimDrawer } from '../features/scenario/SimDrawer.jsx';
 import { AlertsBell, SimStats } from '../features/scenario/SimHeader.jsx';
@@ -19,7 +20,7 @@ const Viewer3D = lazy(() =>
 );
 
 /**
- * Root Nashik Road CCTV Plan & Digital Twin Application.
+ * Root CCTV Plan & Digital Twin Application (Nashik Road and the tender's other stations).
  */
 export function App() {
   const [jumpRequest, setJumpRequest] = useState(null);
@@ -92,7 +93,7 @@ export function App() {
       </button>
       <Brand />
       <span className="brand-sep" aria-hidden="true" />
-      <h1>Nasik Road Railway Station</h1>
+      <StationSwitch />
       {/* Crowd simulation lives in the 3D view only */}
       <div className="hdr-center">{mode === '3d' ? <SimStats /> : null}</div>
       {/* View controls in one bordered group of cells: Follow (3D only) · 2D / 3D · light / dark */}

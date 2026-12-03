@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { BAND_NAMES, LANE } from '../../../data/frame.js';
 import { PF1_BLOCKS, shelterSegments } from '../../../data/structures.js';
 import { PLAN } from '../../../domain/plan.js';
 import { HAIR, KURTA, SAREE, SHIRT, SHOE, SKIN, TROUSER } from '../simulation/peoplePalette.js';
@@ -249,7 +250,7 @@ export function buildStationDetail({ groups, materials }) {
   const lampPts = [];
   for (const p of PLATS.filter((q) => !q.ext)) {
     const band = p.z === 'PF23' ? 'ISL' : p.z;
-    const yc = { PF4: 78, ISL: 170, PF1: 261 }[band];
+    const yc = { PF4: LANE.cam4, ISL: LANE.ofc23, PF1: LANE.cam1 }[band];
     const covered = (x) => segs.some((g) => g.band === band && x >= g.x0 - 4 && x <= g.x1 + 4);
     for (let x = p.x0 + 14; x <= p.x1 - 14; x += 25) {
       const onBlock = p.z === 'PF1' && PF1_BLOCKS.some((b) => x > b.x0 - 2 && x < b.x1 + 2);
@@ -300,7 +301,9 @@ export function buildStationDetail({ groups, materials }) {
   });
   const ledMat = materials.standard(0x222222, { map: ledTex, emissive: 0xffffff, emissiveMap: ledTex, emissiveIntensity: 0.6 });
   const rodMat = materials.standard(0x4b5563, { metalness: 0.6, roughness: 0.4 });
-  const labelFor = { PF4: ['4'], ISL: ['2', '3'], PF1: ['1'] };
+  // Platform numbers from the station's platform names ("Platform 2" → "2")
+  const num = (b) => (BAND_NAMES[b]?.en.match(/\d+/) ?? [''])[0];
+  const labelFor = { PF4: [num('PF4')], ISL: [num('PF2'), num('PF3')], PF1: [num('PF1')] };
   const boardMats = {};
   /** Drop rods from a hung item's top up to the roof underside at that point. */
   const hang = (pr, x, z, topY) => {

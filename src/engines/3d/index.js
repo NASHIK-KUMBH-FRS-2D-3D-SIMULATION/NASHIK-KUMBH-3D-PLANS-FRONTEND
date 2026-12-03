@@ -468,8 +468,10 @@ export class Engine {
 
   /** Fly to the reference-style elevated corner view of the BIM building. */
   focusBim() {
+    const vp = this.bim.viewpoint();
+    if (!vp) return;
     this.region = 'NBLD';
-    const { position: p, target: t } = this.bim.viewpoint();
+    const { position: p, target: t } = vp;
     this.cameraMgr.controls.setLookAt(p[0], p[1], p[2], t[0], t[1], t[2], true);
     this.refreshNetwork();
   }
