@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { CR } from '../../../data/ofc.js';
 import { BLDS } from '../../../data/site.js';
+import { MAIN_HALL } from '../../../data/structures.js';
 import { addBox, ZS } from './helpers3d.js';
 import { titleCase } from './LabelBuilder.js';
 
@@ -34,9 +35,15 @@ export function buildBuildings({ groups, materials, labels }) {
   /** Box in world metres from plan extents (x m, y plan units) and heights. */
   const box = (x0, y0, x1, y1, h0, h1) =>
     new THREE.BoxGeometry(x1 - x0, h1 - h0, (y1 - y0) * ZS).translate((x0 + x1) / 2, (h0 + h1) / 2, ((y0 + y1) / 2) * ZS);
-  const buildingDetails = (x0, y0, x1, y1, h) => {
+  const buildingDetails = (x0, y0, x1, y1, h, doors = []) => {
     const u = 1 / ZS; // metres → plan units across track
-    const plinth = [box(x0 - 0.08, y0 - 0.08 * u, x1 + 0.08, y1 + 0.08 * u, 0, 0.6)];
+    // Plinth band round the outside (interior floors stay clear), open at doorways
+    const along = (a, b) => doors.reduce((iv, [g0, g1]) => iv.flatMap(([s, e]) => (g1 <= s || g0 >= e ? [[s, e]] : [[s, g0], [g1, e]].filter(([m, n]) => n - m > 0.05))), [[a, b]]);
+    const plinth = [
+      ...along(x0 - 0.08, x1 + 0.08).flatMap(([s, e]) => [box(s, y0 - 0.08 * u, e, y0 + 0.25 * u, 0, 0.6), box(s, y1 - 0.25 * u, e, y1 + 0.08 * u, 0, 0.6)]),
+      box(x0 - 0.08, y0, x0 + 0.25, y1, 0, 0.6),
+      box(x1 - 0.25, y0, x1 + 0.08, y1, 0, 0.6),
+    ];
     const floor = [box(x0 + 0.05, y0 + 0.05 * u, x1 - 0.05, y1 - 0.05 * u, 0.01, 0.04)];
     const trim = [];
     // Parapet 0.9 m high, 0.2 m thick, with a projecting coping
@@ -85,6 +92,57 @@ export function buildBuildings({ groups, materials, labels }) {
     })
   );
 
+  /**
+   * Concourse inside the Main Station Building: plastered shell with the entrance doorway (forecourt
+   * side) and the platform doorway (PF-1 side), roof slab, floor, columns, benches, ceiling lights and
+   * a train indicator board over the platform doorway (no invented text).
+   */
+  const buildConcourse = (b, h, roofMat) => {
+    const H = MAIN_HALL;
+    const t = 0.3 / ZS; // wall thickness in plan units
+    const plaster = materials.standard(0xece6da, { roughness: 0.9, side: THREE.DoubleSide });
+    const out = [];
+    const piece = (x0, y0, x1, y1, h0, h1, mat = plaster) => {
+      const m = addBox(x0, y0, x1, y1, h0, h1, mat, groups.struct);
+      out.push(m);
+      return m;
+    };
+    for (const [y0, y1] of [
+      [b.y0, b.y0 + t],
+      [b.y1 - t, b.y1],
+    ]) {
+      piece(H.x0, y0, H.door0, y1, 0, h);
+      piece(H.door1, y0, H.x1, y1, 0, h);
+      piece(H.door0, y0, H.door1, y1, H.doorH, h);
+    }
+    piece(H.x0, b.y0, H.x1, b.y1, h - 0.3, h, roofMat);
+    // Columns, benches along the side walls, ceiling lights
+    const colMat = materials.standard(0xd8d2c6, { roughness: 0.8 });
+    for (const x of [H.x0 + 6, H.x1 - 6]) {
+      for (const y of [b.y0 + 14, b.y1 - 14]) piece(x - 0.35, y - 0.35 / ZS, x + 0.35, y + 0.35 / ZS, 0, h - 0.3, colMat);
+    }
+    const benchMat = materials.standard(0x8e2a2a, { roughness: 0.6 });
+    for (const x of [H.x0 + 1.2, H.x1 - 1.6]) {
+      for (let y = b.y0 + 8; y < b.y1 - 8; y += 9) piece(x, y, x + 0.45, y + 2 / ZS, 0.42, 0.48, benchMat);
+    }
+    const lampMat = materials.standard(0xf8fafc, { emissive: 0xfff8e1, emissiveIntensity: 0.7 });
+    for (let x = H.x0 + 4; x < H.x1 - 2; x += 6) {
+      for (const y of [b.y0 + 12, (b.y0 + b.y1) / 2, b.y1 - 12]) piece(x - 0.6, y - 0.15 / ZS, x + 0.6, y + 0.15 / ZS, h - 0.38, h - 0.32, lampMat);
+    }
+    const ledTex = materials.canvasTexture(512, 96, (g, w, hh) => {
+      g.fillStyle = '#0b0f14';
+      g.fillRect(0, 0, w, hh);
+      g.fillStyle = '#ffb020';
+      for (let row = 0; row < 3; row++) for (let x = 14; x < w - 14; x += 6) if (Math.sin(x * 12.9 + row * 78.2) > 0.1) g.fillRect(x, 16 + row * 26, 4, 14);
+    });
+    const board = new THREE.Mesh(new THREE.BoxGeometry(6, 1.1, 0.12), materials.standard(0x222222, { map: ledTex, emissive: 0xffffff, emissiveMap: ledTex, emissiveIntensity: 0.6 }));
+    board.position.set((H.door0 + H.door1) / 2, H.doorH + 1.1, (b.y0 + t) * ZS + 0.12);
+    groups.struct.add(board);
+    out.push(board);
+    labels.add('Concourse', (H.x0 + H.x1) / 2, (b.y0 + b.y1) / 2, 3.2, 'lk', 'STN');
+    return out;
+  };
+
   for (const b of BLDS) {
     // The New Station Building is drawn by BimBuilder as a multi-storey cutaway
     if (b.z === 'NBLD') continue;
@@ -119,10 +177,23 @@ export function buildBuildings({ groups, materials, labels }) {
       materials.trackMaterial(new THREE.MeshStandardMaterial({ map: mk(w), ...matOpts })),
     ];
 
-    const m = addBox(b.x0, b.y0, x1, b.y1, 0, h, mats, groups.struct);
-    if (glass) m.castShadow = false;
-    buildingMeshes.push({ mesh: m, isIndoor: glass });
-    if (!glass) for (const dm of buildingDetails(b.x0, b.y0, x1, b.y1, h)) buildingMeshes.push({ mesh: dm, isIndoor: false });
+    if (b.n === 'Main station building') {
+      // Wings either side of a hollow concourse that the main entrance opens into
+      for (const [a, c] of [
+        [b.x0, MAIN_HALL.x0],
+        [MAIN_HALL.x1, x1],
+      ]) {
+        const wing = addBox(a, b.y0, c, b.y1, 0, h, mats, groups.struct);
+        buildingMeshes.push({ mesh: wing, isIndoor: false });
+      }
+      for (const mesh of buildConcourse(b, h, roofMat)) buildingMeshes.push({ mesh, isIndoor: false });
+      for (const dm of buildingDetails(b.x0, b.y0, x1, b.y1, h, [[MAIN_HALL.door0, MAIN_HALL.door1]])) buildingMeshes.push({ mesh: dm, isIndoor: false });
+    } else {
+      const m = addBox(b.x0, b.y0, x1, b.y1, 0, h, mats, groups.struct);
+      if (glass) m.castShadow = false;
+      buildingMeshes.push({ mesh: m, isIndoor: glass });
+      if (!glass) for (const dm of buildingDetails(b.x0, b.y0, x1, b.y1, h)) buildingMeshes.push({ mesh: dm, isIndoor: false });
+    }
 
     if (b.rooms) {
       for (let i = 1; i < b.rooms; i++) {

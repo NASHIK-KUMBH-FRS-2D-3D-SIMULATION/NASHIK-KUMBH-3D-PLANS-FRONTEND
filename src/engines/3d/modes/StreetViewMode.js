@@ -89,7 +89,9 @@ export class StreetViewMode {
    *   links: Array<{ fob: string, kind: string, foot: number[], top: number[] }>,
    *   buildings: { setInside?: (on: boolean) => void }, onChange: (state: object) => void }} deps
    */
-  constructor({ scene, camera, cameraMgr, dom, links, buildings, onChange, extraZones = [] }) {
+  constructor({ scene, camera, cameraMgr, dom, links, buildings, onChange, extraZones = [], cameraAt = () => false }) {
+    /** True when a camera device is under the pointer (the click selects it instead of walking). */
+    this.cameraAt = cameraAt;
     this.scene = scene;
     this.camera = camera;
     this.cameraMgr = cameraMgr;
@@ -364,6 +366,7 @@ export class StreetViewMode {
 
   /** Click in Street View: arrows walk one step; the floor walks to that point. */
   clickAt(clientX, clientY) {
+    if (this.cameraAt(clientX, clientY)) return;
     const r = this.dom.getBoundingClientRect();
     this.ndc.set(((clientX - r.left) / r.width) * 2 - 1, -((clientY - r.top) / r.height) * 2 + 1);
     this.raycaster.setFromCamera(this.ndc, this.camera);

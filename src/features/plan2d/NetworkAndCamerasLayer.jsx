@@ -1,6 +1,7 @@
 import { memo, useMemo } from 'react';
 import { PIN, ZM } from '../../data/zones.js';
 import { computeCameraCoveragePolygon, getObstructionBoxes } from '../../domain/coverageEngine.js';
+import { OFC_JOINTS } from '../../domain/ofcJoints.js';
 import { PLAN } from '../../domain/plan.js';
 
 const NSS = { vectorEffect: 'non-scaling-stroke' };
@@ -71,6 +72,48 @@ export const OfcLayer = memo(function OfcLayer({ cur, selectedRouteId }) {
           ) : null}
         </>
       ) : null}
+    </g>
+  );
+});
+
+/**
+ * OFC joints on the 2D plan: small diamonds on the cable whenever the OFC layer is on; with the
+ * "OFC joints" chip they are highlighted (bigger, amber halo, ID labels) and JB splices are ringed.
+ */
+export const JointsLayer = memo(function JointsLayer({ highlight, scalePxPerUnit }) {
+  const k = Math.max(0.35, Math.min(1.6, 2.6 / Math.max(0.1, scalePxPerUnit)));
+  const fs = 10 / Math.max(0.1, scalePxPerUnit);
+  return (
+    <g id="L-joints" aria-label="OFC joints">
+      {OFC_JOINTS.map((j) => {
+        if (j.kind === 'splice') {
+          return highlight ? (
+            <circle key={j.id} cx={j.x} cy={j.y} r={2.6 * k} fill="none" stroke="#f59e0b" strokeWidth={1.4} {...NSS}>
+              <title>{j.label}</title>
+            </circle>
+          ) : null;
+        }
+        const s = (highlight ? 3.4 : 2) * k;
+        return (
+          <g key={j.id} className="joint">
+            {highlight ? <circle cx={j.x} cy={j.y} r={s * 2} fill="#f59e0b" fillOpacity={0.18} stroke="#f59e0b" strokeWidth={1} {...NSS} /> : null}
+            <path
+              d={`M${j.x} ${j.y - s} L${j.x + s} ${j.y} L${j.x} ${j.y + s} L${j.x - s} ${j.y} Z`}
+              fill={j.kind === 'through' ? '#ffffff' : '#ea580c'}
+              stroke={j.kind === 'through' ? '#ea580c' : '#ffffff'}
+              strokeWidth={1.4}
+              {...NSS}
+            >
+              <title>{`${j.id} · ${j.label}`}</title>
+            </path>
+            {highlight ? (
+              <text x={j.x + s * 1.6} y={j.y - s * 1.2} fontSize={fs} fontWeight={700} fill="#b45309" paintOrder="stroke" stroke="var(--paper)" strokeWidth={fs * 0.35}>
+                {j.id}
+              </text>
+            ) : null}
+          </g>
+        );
+      })}
     </g>
   );
 });

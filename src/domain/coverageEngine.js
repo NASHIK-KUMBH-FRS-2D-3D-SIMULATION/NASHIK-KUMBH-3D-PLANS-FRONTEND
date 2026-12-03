@@ -21,6 +21,7 @@ export function getObstructionBoxes() {
     x1: b.x1,
     y1: b.y1,
     indoor: !!b.indoor,
+    rooms: b.rooms ?? 1,
   }));
   boxes.push({
     id: 'CCTV Control Room',
@@ -75,6 +76,20 @@ function rayBoxHit(ax, ay, bx, by, box) {
 }
 
 /**
+ * Fraction along A→B at which a ray starting inside `box` leaves it (1 when B is still inside).
+ */
+function rayBoxExit(ax, ay, bx, by, box) {
+  let t = 1;
+  const dx = bx - ax;
+  const dy = by - ay;
+  if (dx > 1e-9) t = Math.min(t, (box.x1 - ax) / dx);
+  if (dx < -1e-9) t = Math.min(t, (box.x0 - ax) / dx);
+  if (dy > 1e-9) t = Math.min(t, (box.y1 - ay) / dy);
+  if (dy < -1e-9) t = Math.min(t, (box.y0 - ay) / dy);
+  return Math.max(0, t);
+}
+
+/**
  * Check if line of sight from camera (cx, cy) to target (tx, ty) is unobstructed by buildings.
  * @param {number} cx
  * @param {number} cy
@@ -86,7 +101,17 @@ function rayBoxHit(ax, ay, bx, by, box) {
 export function castSightRay(cx, cy, tx, ty, boxes) {
   let best = 1;
   for (const box of boxes) {
-    // Skip box if camera is physically mounted inside it (e.g. indoor waiting hall domes)
+    // Camera mounted inside this building: its own walls (or its room's partitions, for halls
+    // divided into rooms) stop the view; it does not see through them to the outside
+    if (cx > box.x0 && cx < box.x1 && cy > box.y0 && cy < box.y1) {
+      const n = box.rooms ?? 1;
+      const w = (box.x1 - box.x0) / n;
+      const k = Math.min(n - 1, Math.floor((cx - box.x0) / w));
+      const exit = rayBoxExit(cx, cy, tx, ty, { x0: box.x0 + k * w, x1: box.x0 + (k + 1) * w, y0: box.y0, y1: box.y1 });
+      if (exit < best) best = exit;
+      continue;
+    }
+    // Camera on the wall face just outside (within 0.5): the wall does not block its own view
     if (cx >= box.x0 - 0.5 && cx <= box.x1 + 0.5 && cy >= box.y0 - 0.5 && cy <= box.y1 + 0.5) {
       continue;
     }

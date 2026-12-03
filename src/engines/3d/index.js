@@ -102,6 +102,12 @@ export class Engine {
       dom: this.renderer.domElement,
       links: this.fobs.links,
       extraZones: this.identity.zones,
+      cameraAt: (cx, cy) => {
+        const rect = this.renderer.domElement.getBoundingClientRect();
+        this.pointer.set(((cx - rect.left) / rect.width) * 2 - 1, -((cy - rect.top) / rect.height) * 2 + 1);
+        this.raycaster.setFromCamera(this.pointer, this.camera);
+        return this.raycaster.intersectObjects(this.cams.picks, false).length > 0;
+      },
       buildings: this.buildings,
       onChange: (st) => this.events.onStreet?.(st),
     });
@@ -130,6 +136,8 @@ export class Engine {
       this.pointer.set(((e.clientX - rect.left) / rect.width) * 2 - 1, -((e.clientY - rect.top) / rect.height) * 2 + 1);
       this.raycaster.setFromCamera(this.pointer, this.camera);
       const hit = this.raycaster.intersectObjects(this.cams.picks, false)[0];
+      // In Street View a click on the floor walks; it keeps the selected camera's coverage shown
+      if (!hit && this.street?.active) return;
       this.events.onSelect?.(hit ? hit.object.userData.pt.id : null);
     };
     this.renderer.domElement.addEventListener('pointerdown', this.onPointerDown);
@@ -238,6 +246,7 @@ export class Engine {
     if (this.follow.active) this.follow.stop();
     this.street.exit();
     this.region = zoneId;
+    this.cams.setCoverageZone(zoneId);
     this.cameraMgr.flyToRegion(zoneId, instant);
     this.refreshNetwork();
   }
@@ -251,6 +260,7 @@ export class Engine {
   setLayers(layers) {
     const g = this.sceneMgr.groups;
     if (layers.fov !== undefined) g.fov.visible = layers.fov;
+    if (layers.joints !== undefined) this.net.setJointsVisible(layers.joints);
     if (layers.ofc !== undefined) g.ofc.visible = layers.ofc;
     if (layers.jb !== undefined) g.jb.visible = layers.jb;
     if (layers.walk !== undefined) {
@@ -264,6 +274,7 @@ export class Engine {
   /** @param {string | null} pointId */
   select(pointId) {
     this.selectedPointId = pointId;
+    this.cams.showCoverageFor(pointId);
     const ring = this.cams.markRing;
     const pos = pointId ? this.cams.ptPos.get(pointId) : null;
     if (pos) {
@@ -291,6 +302,9 @@ export class Engine {
     this.sceneMgr.setTheme(dark);
     this.lighting.setTheme(dark);
     this.sky.setTheme(dark);
+    this.cams.setNight(dark);
+    // Ground blends into the background in both themes (white by day, navy at night)
+    this.site.groundMat.color.setHex(dark ? 0x0f172a : 0xffffff);
     this.scene.environmentIntensity = dark ? 0.35 : 0.75;
     this.container.classList.toggle('dk', dark);
   }

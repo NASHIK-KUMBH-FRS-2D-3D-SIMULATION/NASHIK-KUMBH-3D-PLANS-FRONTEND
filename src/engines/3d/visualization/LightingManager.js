@@ -28,9 +28,14 @@ export class LightingManager {
 
   /** @param {boolean} dark */
   setTheme(dark) {
-    this.hemi.intensity = dark ? 0.5 : 0.35;
-    this.hemi.groundColor.setHex(dark ? 0xb7bfae : 0xa89a7c);
-    this.sun.intensity = dark ? 0.55 : 2.4;
+    // Dark theme is a night scene: cool moonlight and sky, so lit cameras stand out
+    this.hemi.intensity = dark ? 0.45 : 0.35;
+    if (this.daySky === undefined) this.daySky = this.hemi.color.getHex();
+    this.hemi.color.setHex(dark ? 0x6b7fa8 : this.daySky);
+    this.hemi.groundColor.setHex(dark ? 0x1e293b : 0xa89a7c);
+    this.sun.intensity = dark ? 0.4 : 2.4;
+    if (this.dayColor === undefined) this.dayColor = this.sun.color.getHex();
+    this.sun.color.setHex(dark ? 0xa9bce0 : this.dayColor);
   }
 
   dispose() {

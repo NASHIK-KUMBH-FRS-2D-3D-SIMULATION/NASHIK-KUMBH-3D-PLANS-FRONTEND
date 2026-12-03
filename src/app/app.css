@@ -1723,6 +1723,38 @@ table.t tr.grp td {
   color: var(--muted);
 }
 
+/* Layer toggles: one grouped control, thin dividers between groups */
+.ft-seg {
+  display: inline-flex;
+  align-items: center;
+  height: 30px;
+  padding: 2px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--panel);
+}
+.ft-seg-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 0 3px;
+}
+.ft-seg-group + .ft-seg-group {
+  border-left: 1px solid var(--line);
+}
+.ft-seg .lchip {
+  height: 24px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+}
+.ft-seg .lchip:hover {
+  background: var(--accent-soft);
+}
+.ft-seg .lchip.on {
+  background: var(--accent-soft);
+}
+
 .lchip {
   display: inline-flex;
   align-items: center;
@@ -2870,4 +2902,22 @@ table.t-mat .unit {
   .sv-tip {
     display: none !important;
   }
+}
+
+/* OFC joint ID chip in 3D */
+.l3.jchip {
+  padding: 2px 8px;
+  border-radius: 999px;
+  border: 1px solid #f59e0b;
+  background: #fffbeb;
+  color: #92400e;
+  font-size: 11px;
+  font-weight: 600;
+  white-space: nowrap;
+  pointer-events: auto;
+  cursor: help;
+}
+.l3.jchip b {
+  color: #b45309;
+  margin-right: 2px;
 }

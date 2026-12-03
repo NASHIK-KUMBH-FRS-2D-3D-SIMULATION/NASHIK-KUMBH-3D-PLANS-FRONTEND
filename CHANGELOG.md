@@ -307,3 +307,64 @@
   - While walking inside, buildings are drawn from inside and daylit, labels are limited to 45 m, and map icons are hidden.
   - Switching Inside ↔ Outside restarts on the new route without turning Follow off. Each route resumes from where it was stopped.
   - Store: `followKind` and `setFollow('off' | 'inside' | 'outside')`. App test updated.
+
+## Inside walk: real entrance and concourse (no walking through walls)
+- **Main entrance:** the frontispiece now has a real 18 m doorway (piers and a block over the opening) instead of a painted dark panel.
+- **Concourse:** the Main Station Building is now two wings either side of a hollow concourse (`MAIN_HALL` in `data/structures.js`), with:
+  - an entrance doorway on the forecourt side and a doorway to Platform 1 on the platform side
+  - plastered walls, roof slab, columns, benches, ceiling lights
+  - a train indicator board over the platform doorway (no invented text)
+- **Platform steps:** seven steps lead from the frontage up to Platform 1 at the platform doorway.
+- **Plinth:** building plinths are now an outside band (open at doorways), so interior floors are clean.
+- **Inside Follow:** starts in the forecourt facing the entrance (canopy and doorway in view), walks in through the doorway, across the concourse, out of the platform doorway and up the steps onto Platform 1. Nothing passes through walls.
+
+## Coverage layer visible everywhere; camera mounts reviewed
+- **Coverage (3D):**
+  - Every camera's coverage polygon is drawn over all surfaces with stronger fills (bullet red, dome blue, PTZ purple) and a darker outline per camera. Previously it sat 0.07 m above ground, under the holding-area, forecourt and yard surfaces (0.08–0.09 m) and the track ballast, and was very faint.
+  - With Coverage on, each camera also shows a dark dot on the floor beneath it and a thin line up to the device, so every fan visibly starts at its camera.
+- **Camera mounting** (site / installer logic):
+  - Indoor and canopy ceiling cameras are now fixed to the ceiling (dome 0.3 m below a ceiling up to 6.5 m) instead of hanging on long rods.
+  - Free-standing cameras (open platform ends, stair feet, open areas: no wall or column within reach) now stand on full GI poles with base plate and cap, instead of thin rods.
+  - Unchanged: under-roof cameras on drop rods, FOB cameras on the services purlin, lift-wall domes on their plates.
+  - Bullet orientation was checked against coverage direction and they agree.
+
+## OFC joints, grouped layer control, clean coverage, full-station overview, RPF post
+- **OFC joints** (new `domain/ofcJoints.js` + test), derived from the planned route geometry:
+  - 15 route joints: 12 branch (T) joints where risers / feeders meet a cable, 3 straight-through joints where one route continues as the next
+  - 16 JB fusion splices (the design loops the OFC JB to JB through each box's LIU)
+  - Control-room ODF terminations are not joints. Joint-closure type and chamber size are not verified (railway OFC specification not obtained).
+  - **3D:** each route joint has a joint-chamber cover, a black joint closure with an orange band, and an orange route-marker post.
+  - **2D:** diamonds on the cable.
+  - **New footer toggle "OFC joints":** amber rings on every joint and splice, plus ID chips (hover for routes) in 3D, and halos, ID labels and splice rings in 2D. A legend entry was added.
+- **Footer layers:** one grouped control with dividers — Coverage | OFC · OFC joints · JB · Cat-6E | People · Labels.
+- **Coverage:**
+  - Each camera type is drawn as one light, even wash (a stencil bit per type, so overlapping fans never stack into dark patches).
+  - Outlines are faint across the whole station and clearer when a region is focused.
+  - Focusing a region shows only that region's cameras.
+  - The renderer now has a stencil buffer.
+- **Overview:** the whole-station view now frames the station side to side (PF-4 back-side road to the bus stand) as well as end to end. The camera picks the viewing angle whose view the station fills most for the current window shape: side-on on wide screens, diagonal on narrow ones.
+- **RPF post** on the PF-1 side between the platform centre and the SSE offices:
+  - board "RPF · रेलवे सुरक्षा बल / RAILWAY PROTECTION FORCE / Helpline 182", door and grilled windows
+  - walkable in Street View
+- The OFC height at level crossings now follows the rail-level datum.
+
+## Coverage without clutter, click-to-see coverage, night view
+- **Coverage:**
+  - The whole-station view shows fills only: one soft wash per camera type, no outline web.
+  - Outlines appear when a region is focused, where they help read individual cameras.
+- **Click a camera or its pole in 3D:** the camera set's own coverage is shown at once (strong fill and outline, even with the Coverage layer off), with the camera card. The pole and drop rod are now clickable as well as the head. The coverage follows pan-direction overrides.
+- **Dark theme is a night view:**
+  - cool moonlight and sky, and the ground blends into the navy background
+  - every camera shows a lit lens glow and a warm pool of light on the floor beneath it (one draw call each)
+
+## Indoor cameras at corners / hall centres; coverage stops at walls; click cameras in Street View
+- **Waiting halls 1–4:** the four ceiling domes in each hall are now in the corners, 0.6 m in from both walls (previously a 2×2 grid 4 m / 5.6 m from the walls). Floor coverage is 99.8 % either way.
+- **Second entry hall:** its dome is now at the hall centre. The Godavari rooms and the Lobby already had a dome at each room centre.
+- **Coverage engine (shared by 2D and 3D):** a camera mounted inside a building now sees only up to its own walls, or to its own room's partitions where a hall is divided into rooms (Godavari waiting hall, 5 rooms). Previously indoor dome coverage ran through the walls onto the platform and forecourt.
+- **Street View:** clicking a camera (dome, bullet or PTZ, indoors or out) selects it and shows its exact coverage and camera card instead of walking there. Clicking the floor walks as before and keeps the selected camera's coverage on screen.
+
+## Washroom block on Platform 1
+- New washroom block on PF-1 (`WASHROOM_PF1` in `data/structures.js`), on the back side of the platform just beyond the last PF-1 shelter, nearest the RPF post and the India Post office. It is clear of the walking line, the bench / column line, the FOB-5 stairs, the PF-1 OFC trench and every camera / JB (visual placement, not surveyed).
+- Tiled walls with a maroon dado, flat roof with parapet and a black overhead water tank, louvred ventilation band.
+- Three screened entrances facing the platform, with blue-on-white signs: पुरुष / GENTS, दिव्यांगजन / ACCESSIBLE (wheelchair symbol), महिला / LADIES. Rooftop board शौचालय / TOILETS.
+- Wash basins with a mirror at the east end. Label and a Street View zone added; the simulated lamp post that fell on the spot is skipped.

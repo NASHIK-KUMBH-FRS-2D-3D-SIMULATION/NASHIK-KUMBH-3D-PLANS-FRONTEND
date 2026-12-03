@@ -25,24 +25,47 @@ export function buildCameras({ groups, materials }) {
   const accD = materials.standard(0x2563eb, { roughness: 0.4 });
   const accP = materials.standard(0x7c3aed, { roughness: 0.4 });
 
-  const fovB = materials.basic(0xef4444, {
-    transparent: true,
-    opacity: 0.11,
-    depthWrite: false,
-    side: THREE.DoubleSide,
-  });
-  const fovD = materials.basic(0x3b82f6, {
-    transparent: true,
-    opacity: 0.14,
-    depthWrite: false,
-    side: THREE.DoubleSide,
-  });
-  const fovP = materials.basic(0x8b5cf6, {
-    transparent: true,
-    opacity: 0.07,
-    depthWrite: false,
-    side: THREE.DoubleSide,
-  });
+  // Coverage overlay: drawn over every surface (holding areas, yards, track ballast, decks) so it is
+  // never hidden under them, with a darker outline per camera
+  // One light, even wash per camera type: a stencil bit per type lets each pixel be tinted only
+  // once by that type, so overlapping fans never stack into dark blotches (bullet, dome and PTZ
+  // still mix where different types overlap)
+  const fovMat = (color, opacity, bit) =>
+    materials.basic(color, {
+      transparent: true,
+      opacity,
+      depthWrite: false,
+      depthTest: false,
+      side: THREE.DoubleSide,
+      stencilWrite: true,
+      stencilRef: bit,
+      stencilFuncMask: bit,
+      stencilWriteMask: bit,
+      stencilFunc: THREE.NotEqualStencilFunc,
+      stencilZPass: THREE.ReplaceStencilOp,
+    });
+  const fovB = fovMat(0xef4444, 0.12, 1);
+  const fovD = fovMat(0x3b82f6, 0.12, 2);
+  const fovP = fovMat(0x8b5cf6, 0.08, 4);
+  const edge = {
+    B: new THREE.LineBasicMaterial({ color: 0xdc2626, transparent: true, opacity: 0.3, depthTest: false }),
+    D: new THREE.LineBasicMaterial({ color: 0x2563eb, transparent: true, opacity: 0.3, depthTest: false }),
+    P: new THREE.LineBasicMaterial({ color: 0x7c3aed, transparent: true, opacity: 0.22, depthTest: false }),
+  };
+  Object.values(edge).forEach((m) => materials.trackMaterial(m));
+  /** Coverage mesh for one camera: filled polygon plus outline, on top of everything. */
+  const fovMeshFor = (geo, mat, type, pointId) => {
+    const m = new THREE.Mesh(geo, mat);
+    m.renderOrder = 6;
+    m.userData.coverage = { type, pointId };
+    const line = new THREE.LineSegments(new THREE.EdgesGeometry(geo, 1), edge[type]);
+    line.renderOrder = 7;
+    m.add(line);
+    return m;
+  };
+  const markerMat = materials.basic(0x0f172a, { transparent: true, opacity: 0.85, depthTest: false });
+  const markerGeo = new THREE.CircleGeometry(0.32, 16).rotateX(-Math.PI / 2);
+  const stemMat = materials.trackMaterial(new THREE.LineBasicMaterial({ color: 0x0f172a, transparent: true, opacity: 0.7, depthTest: false }));
   const addRingMat = materials.basic(0xd97706, {
     transparent: true,
     opacity: 0.9,
@@ -187,6 +210,10 @@ export function buildCameras({ groups, materials }) {
     return x >= c.x0 && x <= c.x1 && y >= c.y0 && y <= c.y1 ? c.z0 : null;
   };
 
+  /** Camera head positions (night glow) and floor points (light pools). */
+  const nightPts = [];
+  const poolPts = [];
+
   for (const p of PLAN.points) {
     const [X, Z] = toXZ(p.x, p.y);
     const deck = isDeckAt(p.x, p.y);
@@ -194,8 +221,13 @@ export function buildCameras({ groups, materials }) {
     const lw = /lift wall/i.test(p.mount);
     const base = deck ? DT : baseAt(p.x, p.y);
     const roof = !deck && !indoor && !lw ? roofAt(p.x, p.y) : null;
+    // Indoor / canopy ceiling cameras: dome fixed to the ceiling (as installed), not floating below it
+    const bld = indoor ? BLDS.find((b) => p.x >= b.x0 && p.x <= b.x1 && p.y >= b.y0 && p.y <= b.y1) : null;
+    const ceilingIn = indoor ? (roofAt(p.x, p.y) ?? bld?.h ?? null) : null;
     // Under a shelter or canopy the camera hangs from the roof on a drop rod (never through it)
-    const h = roof != null
+    const h = ceilingIn != null && ceilingIn <= 6.5
+      ? ceilingIn - 0.3
+      : roof != null
       ? roof - 0.45
       : lw
         ? base + 2.9
@@ -217,8 +249,7 @@ export function buildCameras({ groups, materials }) {
 
     // Ceiling-mounted cameras (FOB deck, indoor halls, frontage canopy): a drop rod up to the
     // member or ceiling above, so no camera hangs in the air
-    const bld = indoor ? BLDS.find((b) => p.x >= b.x0 && p.x <= b.x1 && p.y >= b.y0 && p.y <= b.y1) : null;
-    const ceiling = deck && !lw ? DT + 3.3 : indoor ? (roofAt(p.x, p.y) ?? bld?.h ?? null) : null;
+    const ceiling = deck && !lw ? DT + 3.3 : ceilingIn;
     if (ceiling != null && ceiling > h + 0.05) {
       dummy.position.set(X, (h + ceiling) / 2, Z);
       dummy.rotation.set(0, 0, 0);
@@ -237,20 +268,18 @@ export function buildCameras({ groups, materials }) {
       const len = h - base + 0.25;
       dummy.position.set(X, base + len / 2, Z);
       dummy.rotation.set(0, 0, 0);
-      dummy.scale.set(p.pole ? 1 : 0.7, len, p.pole ? 1 : 0.7);
+      // Free-standing cameras (open platform ends, stair feet, open areas: no wall or column within
+      // reach) stand on a proper GI pole with base plate and cap
+      dummy.scale.set(1, len, 1);
       dummy.updateMatrix();
       poleMatrices.push(dummy.matrix.clone());
-
-      if (p.pole) {
-        dummy.position.set(X, base + 0.04, Z);
-        dummy.scale.set(1, 1, 1);
-        dummy.updateMatrix();
-        plateMatrices.push(dummy.matrix.clone());
-
-        dummy.position.set(X, base + len, Z);
-        dummy.updateMatrix();
-        capMatrices.push(dummy.matrix.clone());
-      }
+      dummy.position.set(X, base + 0.04, Z);
+      dummy.scale.set(1, 1, 1);
+      dummy.updateMatrix();
+      plateMatrices.push(dummy.matrix.clone());
+      dummy.position.set(X, base + len, Z);
+      dummy.updateMatrix();
+      capMatrices.push(dummy.matrix.clone());
     }
 
     const g = new THREE.Group();
@@ -258,6 +287,18 @@ export function buildCameras({ groups, materials }) {
     g.scale.setScalar(lw ? SC * 1.6 : SC);
     groups.cam.add(g);
     lodModels.push({ grp: g, pos: new THREE.Vector3(X, h, Z) });
+
+    // Coverage layer: a dark dot on the floor under the camera and a thin line up to it, so each
+    // coverage fan clearly starts from its camera
+    const floorY = (indoor && bld ? 0.05 : base) + 0.03;
+    const fovStart = groups.fov.children.length;
+    const dot = new THREE.Mesh(markerGeo, markerMat);
+    dot.position.set(X, floorY, Z);
+    dot.renderOrder = 8;
+    groups.fov.add(dot);
+    const stem = new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(X, floorY, Z), new THREE.Vector3(X, h, Z)]), stemMat);
+    stem.renderOrder = 8;
+    groups.fov.add(stem);
 
     const bulletCams = p.cameras.filter((c) => c.type === 'B');
     const domeCams = p.cameras.filter((c) => c.type === 'D');
@@ -267,7 +308,7 @@ export function buildCameras({ groups, materials }) {
       const yaw = (-(cam.dir ?? 0) * Math.PI) / 180;
       const modelGroup = buildBulletModel(g, yaw);
       const groundY = (deck ? DT : base) + 0.07;
-      const fovMesh = new THREE.Mesh(buildFovGeo(p, cam), fovB);
+      const fovMesh = fovMeshFor(buildFovGeo(p, cam), fovB, 'B', p.id);
       fovMesh.position.y = groundY;
       groups.fov.add(fovMesh);
       bulletHandles.set(cam.id, { group: modelGroup, fovMesh, point: p, cam, groundY });
@@ -287,7 +328,7 @@ export function buildCameras({ groups, materials }) {
       const [ox, oz] = slot(k++);
       buildDomeModel(g, ox, oz, mounted);
       const groundY = (deck ? DT : indoor ? 0.08 : base) + 0.08;
-      const fovMesh = new THREE.Mesh(buildFovGeo(p, cam), fovD);
+      const fovMesh = fovMeshFor(buildFovGeo(p, cam), fovD, 'D', p.id);
       fovMesh.position.y = groundY;
       groups.fov.add(fovMesh);
     }
@@ -295,10 +336,12 @@ export function buildCameras({ groups, materials }) {
     for (const cam of ptzCams) {
       const [ox, oz] = slot(k++);
       buildPtzModel(g, ox || 0.3, oz);
-      const fovMesh = new THREE.Mesh(buildFovGeo(p, cam), fovP);
+      const fovMesh = fovMeshFor(buildFovGeo(p, cam), fovP, 'P', p.id);
       fovMesh.position.y = base + 0.07;
       groups.fov.add(fovMesh);
     }
+
+    for (let i = fovStart; i < groups.fov.children.length; i++) groups.fov.children[i].userData.z = p.zone;
 
     if (p.src !== 'S') {
       const r = new THREE.Mesh(addRingGeo, addRingMat);
@@ -312,6 +355,16 @@ export function buildCameras({ groups, materials }) {
     hit.userData.pt = p;
     groups.cam.add(hit);
     picks.push(hit);
+    // Clicking anywhere on the pole / drop rod selects the camera set too
+    if (h - base > 1.5) {
+      const poleHit = new THREE.Mesh(new THREE.BoxGeometry(1.2, h - base, 1.2), hitMat);
+      poleHit.position.set(X, (base + h) / 2, Z);
+      poleHit.userData.pt = p;
+      groups.cam.add(poleHit);
+      picks.push(poleHit);
+    }
+    nightPts.push(X, h + 0.05, Z);
+    poolPts.push([X, (indoor && bld ? 0.05 : base) + 0.18, Z]); // just above paving / walkway surfaces
   }
 
   // Instanced octagonal GI poles, base plates & caps
@@ -342,6 +395,89 @@ export function buildCameras({ groups, materials }) {
   markRing.visible = false;
   groups.mark.add(markRing);
 
+  // ---- Selected camera: its own coverage, always shown (with or without the Coverage layer) ----
+  const selGroup = new THREE.Group();
+  groups.mark.add(selGroup);
+  const selFill = {
+    B: materials.basic(0xef4444, { transparent: true, opacity: 0.28, depthWrite: false, depthTest: false, side: THREE.DoubleSide }),
+    D: materials.basic(0x3b82f6, { transparent: true, opacity: 0.28, depthWrite: false, depthTest: false, side: THREE.DoubleSide }),
+    P: materials.basic(0x8b5cf6, { transparent: true, opacity: 0.2, depthWrite: false, depthTest: false, side: THREE.DoubleSide }),
+  };
+  const selLine = {
+    B: materials.trackMaterial(new THREE.LineBasicMaterial({ color: 0xb91c1c, depthTest: false })),
+    D: materials.trackMaterial(new THREE.LineBasicMaterial({ color: 0x1d4ed8, depthTest: false })),
+    P: materials.trackMaterial(new THREE.LineBasicMaterial({ color: 0x6d28d9, depthTest: false })),
+  };
+  /** Show the coverage of one camera set (point), or clear it with null. */
+  let selectedId = null;
+  const showCoverageFor = (pointId) => {
+    selectedId = pointId;
+    for (const o of [...selGroup.children]) {
+      selGroup.remove(o);
+      o.children.forEach((c) => c.geometry.dispose());
+    }
+    if (!pointId) return;
+    for (const m of groups.fov.children) {
+      const c = m.userData.coverage;
+      if (!c || c.pointId !== pointId) continue;
+      const f = new THREE.Mesh(m.geometry, selFill[c.type]);
+      f.position.copy(m.position);
+      f.renderOrder = 10;
+      const l = new THREE.LineSegments(new THREE.EdgesGeometry(m.geometry, 1), selLine[c.type]);
+      l.renderOrder = 11;
+      f.add(l);
+      selGroup.add(f);
+    }
+  };
+
+  // ---- Night view (dark theme): every camera shows its lit lens and a soft pool of light ----
+  const glowTex = materials.canvasTexture(64, 64, (g, w, h) => {
+    const r = g.createRadialGradient(w / 2, h / 2, 0, w / 2, h / 2, w / 2);
+    r.addColorStop(0, 'rgba(255,255,255,1)');
+    r.addColorStop(0.25, 'rgba(255,236,200,0.85)');
+    r.addColorStop(1, 'rgba(255,220,170,0)');
+    g.fillStyle = r;
+    g.fillRect(0, 0, w, h);
+  });
+  const nightGeo = new THREE.BufferGeometry();
+  nightGeo.setAttribute('position', new THREE.Float32BufferAttribute(nightPts, 3));
+  const nightDots = new THREE.Points(
+    nightGeo,
+    materials.trackMaterial(
+      new THREE.PointsMaterial({ map: glowTex, size: 4, sizeAttenuation: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, color: 0xfff1d6 })
+    )
+  );
+  const pools = new THREE.InstancedMesh(
+    new THREE.CircleGeometry(6, 28).rotateX(-Math.PI / 2),
+    materials.trackMaterial(new THREE.MeshBasicMaterial({ map: glowTex, transparent: true, opacity: 0.7, depthWrite: false, blending: THREE.AdditiveBlending, color: 0xffd9a0 })),
+    Math.max(1, poolPts.length)
+  );
+  poolPts.forEach(([x, y, z], i) => {
+    dummy.position.set(x, y, z);
+    dummy.rotation.set(0, 0, 0);
+    dummy.scale.set(1, 1, 1);
+    dummy.updateMatrix();
+    pools.setMatrixAt(i, dummy.matrix);
+  });
+  const night = new THREE.Group();
+  night.add(nightDots, pools);
+  night.visible = false;
+  groups.cam.add(night);
+  /** Dark theme: light up the cameras. */
+  const setNight = (on) => {
+    night.visible = on;
+  };
+
+  /** Coverage for one region only (its cameras), or the whole station when `zone` is null. */
+  const setCoverageZone = (zone) => {
+    for (const o of groups.fov.children) o.visible = !zone || !o.userData.z || o.userData.z === zone;
+    // Outlines: faint across the whole station (calm), clearer within one region
+    // Outlines only inside a focused region; the whole-station view is fills only (no line web)
+    edge.B.opacity = edge.D.opacity = zone ? 0.45 : 0;
+    edge.P.opacity = zone ? 0.35 : 0;
+    for (const o of groups.fov.children) for (const c of o.children) c.visible = !!zone;
+  };
+
   /** Update bullet orientations and 3D FOV polygons when pan overrides change. */
   const applyDirOverrides = (overrides) => {
     for (const [camId, handle] of bulletHandles) {
@@ -350,7 +486,11 @@ export function buildCameras({ groups, materials }) {
       const nextGeo = buildFovGeo(handle.point, handle.cam, effDir);
       handle.fovMesh.geometry.dispose();
       handle.fovMesh.geometry = nextGeo;
+      const line = handle.fovMesh.children[0];
+      line.geometry.dispose();
+      line.geometry = new THREE.EdgesGeometry(nextGeo, 1);
     }
+    if (selectedId) showCoverageFor(selectedId); // follow the new pan direction
   };
 
   /** Hide detailed camera housings beyond 300 m for frame-rate budget. */
@@ -360,7 +500,12 @@ export function buildCameras({ groups, materials }) {
     }
   };
 
+  setCoverageZone(null);
+
   return {
+    setCoverageZone,
+    showCoverageFor,
+    setNight,
     picks,
     ptPos,
     markRing,

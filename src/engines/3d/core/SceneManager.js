@@ -9,6 +9,7 @@ const GROUP_NAMES = [
   'cam',
   'fov',
   'ofc',
+  'joints',
   'jb',
   'cat6',
   'people',

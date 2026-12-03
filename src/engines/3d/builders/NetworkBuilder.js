@@ -3,9 +3,11 @@ import { LCS } from '../../../data/frame.js';
 import { FB } from '../../../data/fobs.js';
 import { CR } from '../../../data/ofc.js';
 import { BLDS } from '../../../data/site.js';
+import { OFC_JOINTS } from '../../../domain/ofcJoints.js';
 import { PLAN } from '../../../domain/plan.js';
+import { CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
 import { shelterSegments } from '../../../data/structures.js';
-import { addBox, addMesh, baseAt, DT, isDeckAt, onPlat, PH, ROOF, shelterProfile, toXZ, ZS } from './helpers3d.js';
+import { addBox, addMesh, baseAt, DT, isDeckAt, onPlat, PH, RL, ROOF, shelterProfile, toXZ, ZS } from './helpers3d.js';
 
 /**
  * Builds 3D OFC backbone routes (ground, platform trench, LC crossing, FOB risers + under-deck trays),
@@ -28,7 +30,7 @@ export function buildNetwork({ groups, materials, labels, ptPos }) {
     if (atLC(x, vert)) return 'lc';
     return onPlat(x, y) ? 'plat' : 'gnd';
   };
-  const hOf = (st) => (st === 'lc' ? 0.66 : st === 'plat' ? PH_LEVEL : 0.12);
+  const hOf = (st) => (st === 'lc' ? RL + 0.15 : st === 'plat' ? PH_LEVEL : 0.12);
   const PH_LEVEL = PH + 0.005;
 
   const trays = {};
@@ -288,5 +290,50 @@ export function buildNetwork({ groups, materials, labels, ptPos }) {
     }
   };
 
-  return { updateVisibilityAndTrace };
+  // ---- OFC joints (derived from the route geometry; see domain/ofcJoints.js) ----
+  // Route joints: joint chamber cover, joint closure and an orange route-marker post (visible with
+  // the OFC layer). Highlight (OFC joints chip): amber rings on every joint and splice + ID chips.
+  const chamberMat = materials.standard(0xb8b4ac, { roughness: 0.95 });
+  const closureMat = materials.standard(0x1f2328, { roughness: 0.5, metalness: 0.2 });
+  const bandMat = materials.standard(0xea580c, { roughness: 0.5 });
+  const capMat = materials.standard(0xf8fafc, { roughness: 0.5 });
+  const ringMat = materials.basic(0xf59e0b, { transparent: true, opacity: 0.95, depthTest: false });
+  const ringBig = new THREE.RingGeometry(0.95, 1.3, 32).rotateX(-Math.PI / 2);
+  const ringSmall = new THREE.RingGeometry(0.45, 0.65, 24).rotateX(-Math.PI / 2);
+  const jointChips = [];
+  groups.joints.visible = false;
+  for (const j of OFC_JOINTS) {
+    const [X, Z] = toXZ(j.x, j.y);
+    const st = stateAt(j.x, j.y, false);
+    const floor = st === 'plat' ? PH : st === 'lc' ? RL + 0.11 : 0.02;
+    if (j.kind !== 'splice') {
+      addMesh(new THREE.BoxGeometry(1.1, 0.06, 1.1), chamberMat, X, floor + 0.03, Z, groups.ofc, false);
+      addMesh(new THREE.CylinderGeometry(0.16, 0.16, 0.6, 12), closureMat, X, floor + 0.36, Z, groups.ofc);
+      addMesh(new THREE.CylinderGeometry(0.17, 0.17, 0.08, 12), bandMat, X, floor + 0.5, Z, groups.ofc, false);
+      addMesh(new THREE.BoxGeometry(0.07, 1.1, 0.07), bandMat, X + 0.75, floor + 0.55, Z, groups.ofc);
+      addMesh(new THREE.BoxGeometry(0.16, 0.12, 0.04), capMat, X + 0.75, floor + 1.1, Z, groups.ofc, false);
+    }
+    const ring = new THREE.Mesh(j.kind === 'splice' ? ringSmall : ringBig, ringMat);
+    ring.position.set(X, floor + 0.12, Z);
+    ring.renderOrder = 9;
+    groups.joints.add(ring);
+    if (j.kind !== 'splice') {
+      const div = document.createElement('div');
+      div.className = 'l3 jchip';
+      div.innerHTML = `<b>${j.id}</b> ${j.kind === 'branch' ? 'Branch' : 'Through'}`;
+      div.title = `${j.id} · ${j.label}`;
+      const chip = new CSS2DObject(div);
+      chip.position.set(X, floor + 2.6, Z);
+      chip.visible = false;
+      groups.joints.add(chip);
+      jointChips.push(chip);
+    }
+  }
+  /** OFC joints chip: show the rings and ID chips. */
+  const setJointsVisible = (on) => {
+    groups.joints.visible = on;
+    for (const c of jointChips) c.visible = on;
+  };
+
+  return { updateVisibilityAndTrace, setJointsVisible };
 }

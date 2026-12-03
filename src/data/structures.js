@@ -84,5 +84,19 @@ export function shelterSegments() {
   return out;
 }
 
+/**
+ * Main station building concourse (plan x, m): hollow hall with the main entrance doorway on the
+ * forecourt side and a doorway to Platform 1 on the platform side. Model assumption (visual).
+ */
+export const MAIN_HALL = Object.freeze({ x0: -27, x1: 1, door0: -22, door1: -4, doorH: 5.2 });
+
+/**
+ * Washroom block on Platform 1 (plan coords; x m, y plan units), on the back side of the platform
+ * beyond the last PF-1 shelter, nearest the RPF post and the India Post office: clear of the
+ * walking line, the bench / column line, the FOB-5 stairs and the PF-1 OFC trench (y 267).
+ * Position is a visual placement (not surveyed).
+ */
+export const WASHROOM_PF1 = Object.freeze({ x0: 131, x1: 147, y0: 256, y1: 266, h: 3.4 });
+
 /** Station frontage canopy (plan coords) and its level band (m). Model assumption. */
 export const FRONTAGE_CANOPY = Object.freeze({ x0: -330, x1: 110, y0: 271, y1: 282, z0: 4.4, z1: 4.6 });

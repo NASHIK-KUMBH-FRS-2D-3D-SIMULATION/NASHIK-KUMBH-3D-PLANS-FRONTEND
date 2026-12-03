@@ -72,14 +72,16 @@ export function buildPoints() {
   P('STN', 'S27', -224, LANE.cam1, 'Near FOB-1 (PF-1)', { b: [0, 180] });
   for (let i = 0; i < 5; i++) P('STN', 'S24', -277.5 + i * 15, 306, 'Godavari waiting hall, room ' + (i + 1), { d: 1 }, { mount: 'Ceiling (indoor)' });
   P('STN', 'S25', -200.5, 306, 'Lobby', { d: 1 }, { mount: 'Ceiling (indoor)' });
+  // Waiting halls 1–4 (16 m × 19.2 m): one ceiling dome in each corner, 0.6 m in from both walls
+  // (client layout, 03 Dec 2026; full floor coverage either way: 99.9 % corners vs 100 % grid)
   for (let h = 0; h < 4; h++) {
     const cx = -183 + h * 16;
     [
-      [cx - 4, 296],
-      [cx + 4, 296],
-      [cx - 4, 316],
-      [cx + 4, 316],
-    ].forEach(([x, y], k) => P('STN', 'S23', x, y, 'Waiting hall ' + (h + 1) + ', dome ' + (k + 1), { d: 1 }, { mount: 'Ceiling (indoor)' }));
+      [cx - 7.4, 283.5],
+      [cx + 7.4, 283.5],
+      [cx - 7.4, 328.5],
+      [cx + 7.4, 328.5],
+    ].forEach(([x, y], k) => P('STN', 'S23', x, y, 'Waiting hall ' + (h + 1) + ', corner dome ' + (k + 1), { d: 1 }, { mount: 'Ceiling (indoor)' }));
   }
   P('STN', 'S26', -276, 276, 'Near Godavari waiting hall (dome)', { d: 1 }, { mount: 'Canopy ceiling' });
   P('STN', 'S26', -226, 276, 'Near Godavari waiting hall (bullet)', { b: [180] }, { note: 'Looks along the frontage towards the Godavari hall doors.' });
@@ -208,7 +210,7 @@ export function buildPoints() {
   /* --- Second entry --- */
   P('ENT2', 'S34', -118, 368, 'Second entry, pole 1', { b: [90, 0] }, { pole: 1 });
   P('ENT2', 'S34', -66, 368, 'Second entry, pole 2', { b: [90, 180] }, { pole: 1 });
-  P('ENT2', 'S34', -71, 316, 'Second entry hall', { d: 1 }, { mount: 'Ceiling (indoor)' });
+  P('ENT2', 'S34', -71, 306, 'Second entry hall (centre)', { d: 1 }, { mount: 'Ceiling (indoor)' });
   P('ENT2', 'S34', -78, 398, 'Second entry (PTZ)', { p: 1 }, { pole: 1 });
   P('ENT2', 'S35', -112, 432, 'Entry board, gate (Manmad side)', { b: [270] }, { mount: 'Entry-board frame' });
   P('ENT2', 'S35', -70, 432, 'Entry board, gate (Devlali side)', { b: [270] }, { mount: 'Entry-board frame' });

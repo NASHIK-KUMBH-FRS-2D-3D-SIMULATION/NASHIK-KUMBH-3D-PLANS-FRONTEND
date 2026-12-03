@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { shelterSegments } from '../../../data/structures.js';
+import { MAIN_HALL, shelterSegments, WASHROOM_PF1 } from '../../../data/structures.js';
 import { PLATS } from '../../../data/site.js';
 import { addBox, PH, ROOF, shelterProfile, toXZ, ZS } from './helpers3d.js';
 
@@ -23,6 +23,8 @@ const LAT = '"Plus Jakarta Sans", "Segoe UI", Arial, sans-serif';
 const ENTRY = { x0: -30, x1: 4, face: 330 };
 /** Post office footprint (plan) and bus stand footprint (plan). */
 const POST = { x0: 214.5, x1: 220.5, y0: 300, y1: 325 };
+/** RPF post on the PF-1 side, between the platform centre and the SSE offices (plan). */
+const RPF = { x0: 148, x1: 176, y0: 288, y1: 316, h: 4.2 };
 const BUS = { x0: -45, x1: 15, y0: 472, y1: 492, apron: 458 };
 
 /** Arc helper: top edge height over x for a segmental arch between x0 and x1. */
@@ -144,14 +146,30 @@ export function buildStationIdentity({ groups, materials, labels }) {
   const stoneMat = mat(stoneTex, { roughness: 0.85 });
   const frontH = 13.5;
   // Frontispiece proud of the facade, with the window row and emblem; two fins carry the rooftop board
-  const front = addBox(fx0, ENTRY.face - 1.5 / ZS, fx1, ENTRY.face + 0.6 / ZS, 0, frontH, materials.standard(0xd9d9d3, { roughness: 0.9 }), root);
-  front.castShadow = true;
+  // Open doorway (MAIN_HALL.door0…door1) into the concourse: piers either side, the block above it
+  const frontMat = materials.standard(0xd9d9d3, { roughness: 0.9 });
+  const fy0 = ENTRY.face - 1.5 / ZS;
+  const fy1 = ENTRY.face + 0.6 / ZS;
+  for (const [a, c, h0, h1] of [
+    [fx0, MAIN_HALL.door0, 0, frontH],
+    [MAIN_HALL.door1, fx1, 0, frontH],
+    [MAIN_HALL.door0, MAIN_HALL.door1, MAIN_HALL.doorH + 0.2, frontH],
+  ]) {
+    addBox(a, fy0, c, fy1, h0, h1, frontMat, root).castShadow = true;
+  }
   const faceTex = new THREE.Mesh(new THREE.PlaneGeometry(W, frontH - 5.4), stoneMat);
   faceTex.position.set((fx0 + fx1) / 2, 5.4 + (frontH - 5.4) / 2, zFace + 0.62);
   root.add(faceTex);
   for (const x of [fx0 + 9, fx1 - 9]) addBox(x - 0.7, ENTRY.face - 1.2 / ZS, x + 0.7, ENTRY.face + 1.4 / ZS, 0, frontH + 2.4, materials.standard(0xe2e2dc, { roughness: 0.9 }), root);
-  // Dark entrance opening behind the canopy, with lit information panels
-  addBox(fx0 + 3, ENTRY.face + 0.6 / ZS, fx1 - 3, ENTRY.face + 0.65 / ZS, 0, 5.2, materials.standard(0x241a17, { roughness: 0.9 }), root, false);
+  // Doorway soffit and reveals, and steps up from the frontage to Platform 1 at the platform doorway
+  addBox(MAIN_HALL.door0, fy0, MAIN_HALL.door1, fy1, MAIN_HALL.doorH, MAIN_HALL.doorH + 0.2, materials.standard(0x5b4a3f, { roughness: 0.7 }), root, false);
+  const stepMat = materials.standard(0xc9c6c0, { roughness: 0.9 });
+  const nSteps = 7;
+  for (let k = 1; k <= nSteps; k++) {
+    // Step k: top at frontage level + k risers, running from the platform edge (y 270) out to y_k
+    const yk = 279 - ((k - 1) * 8) / nSteps;
+    addBox(MAIN_HALL.door0, 270, MAIN_HALL.door1, yk, 0, 0.07 + ((PH - 0.07) * k) / nSteps, stepMat, root);
+  }
 
   // Rooftop name board: white with blue lettering
   const roofBoard = tex(2048, 180, (g, w, h) => {
@@ -475,6 +493,192 @@ export function buildStationIdentity({ groups, materials, labels }) {
   root.add(cap);
   labels.add('India Post · Transit Mail Office', (POST.x0 + POST.x1) / 2, (POST.y0 + POST.y1) / 2, ph + 2, 'lb', 'PF1');
 
+  // ---------------- RPF post (Railway Protection Force), facing Platform 1 ----------------
+  const rpfWall = materials.standard(0xf1ede4, { roughness: 0.9 });
+  addBox(RPF.x0, RPF.y0, RPF.x1, RPF.y1, 0, RPF.h, rpfWall, root);
+  addBox(RPF.x0 - 0.1, RPF.y0 - 0.1 / ZS, RPF.x1 + 0.1, RPF.y1 + 0.1 / ZS, RPF.h, RPF.h + 0.6, materials.standard(0xe6e0d4, { roughness: 0.9 }), root);
+  addBox(RPF.x0 - 0.08, RPF.y0 - 0.08 / ZS, RPF.x1 + 0.08, RPF.y0 + 0.25 / ZS, 0, 0.6, materials.standard(0x7b2e24, { roughness: 0.9 }), root, false);
+  const rpfFace = RPF.y0 * ZS - 0.03;
+  // Door and grilled windows on the platform face
+  addBox(RPF.x0 + 12.5, RPF.y0 - 0.05 / ZS, RPF.x0 + 14.5, RPF.y0, 0, 2.2, materials.standard(0x3f2a20, { roughness: 0.7 }), root, false);
+  for (const x of [RPF.x0 + 3, RPF.x0 + 7, RPF.x1 - 7, RPF.x1 - 3]) {
+    addBox(x - 0.9, RPF.y0 - 0.05 / ZS, x + 0.9, RPF.y0, 1.0, 2.3, materials.standard(0x3a4450, { roughness: 0.4, metalness: 0.3 }), root, false);
+  }
+  const rpfTex = tex(1024, 220, (g, w, h) => {
+    g.fillStyle = '#ffffff';
+    g.fillRect(0, 0, w, h);
+    g.strokeStyle = '#c62828';
+    g.lineWidth = 10;
+    g.strokeRect(5, 5, w - 10, h - 10);
+    g.fillStyle = '#1f4e9a';
+    g.fillRect(16, 16, 150, h - 32);
+    g.fillStyle = '#ffffff';
+    g.font = `800 64px ${LAT}`;
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    g.fillText('RPF', 91, h / 2);
+    g.fillStyle = '#c62828';
+    g.textAlign = 'left';
+    g.font = `bold 62px ${DEV}`;
+    g.fillText('रेलवे सुरक्षा बल', 196, 70);
+    g.fillStyle = '#1f4e9a';
+    g.font = `800 48px ${LAT}`;
+    g.fillText('RAILWAY PROTECTION FORCE', 196, 140);
+    g.fillStyle = '#1f2937';
+    g.font = `bold 30px ${LAT}`;
+    g.fillText('Helpline 182', 196, 190);
+  });
+  board(mat(rpfTex), 9, 1.95, (RPF.x0 + RPF.x1) / 2, 3.1, rpfFace - 0.04, Math.PI, false);
+  labels.add('RPF Post', (RPF.x0 + RPF.x1) / 2, (RPF.y0 + RPF.y1) / 2, RPF.h + 2.2, 'lb', 'PF1');
+
+  // ---------------- Washroom block on Platform 1 (Gents / Ladies / accessible) ----------------
+  // Tiled walls with a maroon dado, flat roof with parapet and a black overhead water tank, louvred
+  // ventilation band, screened entrances facing the platform, wash basins at the east end.
+  const WR = WASHROOM_PF1;
+  const wb = PH; // stands on the platform deck
+  const tileTex = tex(256, 256, (g, w, h) => {
+    g.fillStyle = '#efe9dc';
+    g.fillRect(0, 0, w, h);
+    g.strokeStyle = 'rgba(150,140,120,0.35)';
+    g.lineWidth = 2;
+    for (let i = 0; i <= w; i += 32) {
+      g.beginPath();
+      g.moveTo(i, 0);
+      g.lineTo(i, h);
+      g.stroke();
+      g.beginPath();
+      g.moveTo(0, i);
+      g.lineTo(w, i);
+      g.stroke();
+    }
+  });
+  tileTex.wrapS = tileTex.wrapT = THREE.RepeatWrapping;
+  tileTex.repeat.set(6, 2);
+  const tileMat = mat(tileTex, { roughness: 0.6 });
+  const dadoMat = materials.standard(0x7b2e24, { roughness: 0.8 });
+  addBox(WR.x0, WR.y0, WR.x1, WR.y1, wb, wb + WR.h, tileMat, root);
+  addBox(WR.x0 - 0.05, WR.y0 - 0.05 / ZS, WR.x1 + 0.05, WR.y1 + 0.05 / ZS, wb, wb + 0.9, dadoMat, root, false);
+  addBox(WR.x0 - 0.1, WR.y0 - 0.1 / ZS, WR.x1 + 0.1, WR.y1 + 0.1 / ZS, wb + WR.h, wb + WR.h + 0.15, materials.standard(0xd9d2c3, { roughness: 0.9 }), root);
+  for (const [a, b, c, d] of [
+    [WR.x0 - 0.1, WR.y0 - 0.1 / ZS, WR.x1 + 0.1, WR.y0 + 0.1 / ZS],
+    [WR.x0 - 0.1, WR.y1 - 0.1 / ZS, WR.x1 + 0.1, WR.y1 + 0.1 / ZS],
+    [WR.x0 - 0.1, WR.y0, WR.x0 + 0.1, WR.y1],
+    [WR.x1 - 0.1, WR.y0, WR.x1 + 0.1, WR.y1],
+  ]) {
+    addBox(a, b, c, d, wb + WR.h + 0.15, wb + WR.h + 0.7, materials.standard(0xe6dfd0, { roughness: 0.9 }), root, false);
+  }
+  // Overhead water tank on a small stand
+  const [TX, TZ] = toXZ(WR.x1 - 2.5, (WR.y0 + WR.y1) / 2);
+  const stand = new THREE.Mesh(new THREE.BoxGeometry(2, 0.3, 2), materials.standard(0xb8b4ac, { roughness: 0.9 }));
+  stand.position.set(TX, wb + WR.h + 0.3, TZ);
+  root.add(stand);
+  const tank = new THREE.Mesh(new THREE.CylinderGeometry(0.8, 0.85, 1.3, 20), materials.standard(0x1c1d20, { roughness: 0.55 }));
+  tank.position.set(TX, wb + WR.h + 1.1, TZ);
+  tank.castShadow = true;
+  root.add(tank);
+  // Platform face (track side, plan y0): louvred vent band, three entrances with privacy screens
+  const zf = WR.y0 * ZS;
+  const ventMat = materials.standard(0x3b4048, { roughness: 0.5, metalness: 0.3 });
+  addBox(WR.x0 + 0.4, WR.y0 - 0.04 / ZS, WR.x1 - 0.4, WR.y0, wb + WR.h - 0.75, wb + WR.h - 0.3, ventMat, root, false);
+  const doorMat = materials.standard(0x5a3a2a, { roughness: 0.7 });
+  const doors = [WR.x0 + 3, (WR.x0 + WR.x1) / 2, WR.x1 - 3];
+  for (const x of doors) {
+    addBox(x - 0.55, WR.y0 - 0.04 / ZS, x + 0.55, WR.y0, wb, wb + 2.15, doorMat, root, false);
+  }
+  for (const x of [doors[0], doors[2]]) addBox(x - 1.3, WR.y0 - 1.3 / ZS, x + 1.3, WR.y0 - 1.1 / ZS, wb, wb + 2.0, tileMat, root); // privacy screen walls
+  // Signs (passenger-amenity style: blue on white; accessible toilet with the wheelchair symbol)
+  const signTex = (top, en, kind) =>
+    tex(512, 200, (g, w, h) => {
+      g.fillStyle = '#ffffff';
+      g.fillRect(0, 0, w, h);
+      g.strokeStyle = '#1f4e9a';
+      g.lineWidth = 8;
+      g.strokeRect(4, 4, w - 8, h - 8);
+      g.fillStyle = '#1f4e9a';
+      g.fillRect(14, 14, 150, h - 28);
+      g.fillStyle = '#ffffff';
+      g.strokeStyle = '#ffffff';
+      g.lineWidth = 9;
+      g.lineCap = 'round';
+      const cx = 89;
+      if (kind === 'man' || kind === 'woman') {
+        g.beginPath();
+        g.arc(cx, 54, 15, 0, Math.PI * 2);
+        g.fill();
+        if (kind === 'man') g.fillRect(cx - 17, 74, 34, 50);
+        else {
+          g.beginPath();
+          g.moveTo(cx - 8, 74);
+          g.lineTo(cx + 8, 74);
+          g.lineTo(cx + 26, 128);
+          g.lineTo(cx - 26, 128);
+          g.closePath();
+          g.fill();
+        }
+        g.fillRect(cx - 14, 124, 10, 44);
+        g.fillRect(cx + 4, 124, 10, 44);
+      } else {
+        // International Symbol of Accessibility (simplified)
+        g.beginPath();
+        g.arc(cx - 4, 46, 12, 0, Math.PI * 2);
+        g.fill();
+        g.beginPath();
+        g.moveTo(cx - 6, 64);
+        g.lineTo(cx - 4, 112);
+        g.lineTo(cx + 26, 112);
+        g.lineTo(cx + 38, 150);
+        g.stroke();
+        g.beginPath();
+        g.arc(cx - 4, 124, 30, 0.2, Math.PI * 1.55);
+        g.stroke();
+      }
+      g.fillStyle = '#1f4e9a';
+      g.textAlign = 'left';
+      g.textBaseline = 'middle';
+      g.font = `bold 44px ${DEV}`;
+      g.fillText(top, 186, 72);
+      g.font = `800 40px ${LAT}`;
+      g.fillText(en, 186, 140);
+    });
+  const signs = [
+    [doors[0], 'पुरुष', 'GENTS', 'man'],
+    [doors[1], 'दिव्यांगजन', 'ACCESSIBLE', 'access'],
+    [doors[2], 'महिला', 'LADIES', 'woman'],
+  ];
+  for (const [x, hi, en, kind] of signs) board(mat(signTex(hi, en, kind)), 1.9, 0.75, x, wb + 2.65, zf - 0.03, Math.PI, false);
+  const mainSign = tex(1024, 160, (g, w, h) => {
+    g.fillStyle = '#1f4e9a';
+    g.fillRect(0, 0, w, h);
+    g.fillStyle = '#ffffff';
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    g.font = `bold 70px ${DEV}`;
+    g.fillText('शौचालय', w * 0.3, h / 2 + 4);
+    g.font = `800 68px ${LAT}`;
+    g.fillText('TOILETS', w * 0.72, h / 2 + 4);
+  });
+  board(mat(mainSign), 7, 1.1, (WR.x0 + WR.x1) / 2, wb + WR.h + 1.25, zf - 0.08, Math.PI, false);
+  for (const dx of [-3, 3]) {
+    const post = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.9, 0.08), steel);
+    post.position.set((WR.x0 + WR.x1) / 2 + dx, wb + WR.h + 0.6, zf + 0.05);
+    root.add(post);
+  }
+  // Wash basins at the east end (outside), with a mirror strip
+  const [BX, BZ] = toXZ(WR.x1, (WR.y0 + WR.y1) / 2);
+  const counter = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.85, 3.2), materials.standard(0xd9d6cf, { roughness: 0.5 }));
+  counter.position.set(BX + 0.3, wb + 0.425, BZ);
+  root.add(counter);
+  for (const dz of [-1, 0, 1]) {
+    const basin = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.16, 0.12, 14), materials.standard(0xf8fafc, { roughness: 0.3 }));
+    basin.position.set(BX + 0.32, wb + 0.9, BZ + dz);
+    root.add(basin);
+  }
+  const mirror = new THREE.Mesh(new THREE.PlaneGeometry(3, 0.8), materials.standard(0x9fb4c8, { roughness: 0.1, metalness: 0.8 }));
+  mirror.rotation.y = Math.PI / 2;
+  mirror.position.set(BX + 0.02, wb + 1.6, BZ);
+  root.add(mirror);
+  labels.add('Washrooms (Gents / Ladies / Accessible)', (WR.x0 + WR.x1) / 2, (WR.y0 + WR.y1) / 2, wb + WR.h + 3, 'lb', 'PF1');
+
   // ---------------- MSRTC Nashik Road bus stand (across Station Road) ----------------
   const bh = 3.6;
   const yellow = materials.standard(0xe9d27a, { roughness: 0.85 });
@@ -582,6 +786,8 @@ export function buildStationIdentity({ groups, materials, labels }) {
   /** Extra Street View floors (bus stand platform and post office). */
   const zones = [
     { id: 'XTRA:BUS', kind: 'area', name: 'Nashik Road Bus Stand', x0: bx0, x1: bx1, z0: (BUS.y0 - 4.5) * ZS, z1: zB - 0.4, h: 0.18, axis: 'x', entry: [(bx0 + bx1) / 2, zF + 1], yaw: Math.PI },
+    { id: 'XTRA:WC', kind: 'building', name: 'Washrooms · Platform 1', top: PH + WASHROOM_PF1.h, x0: WASHROOM_PF1.x0, x1: WASHROOM_PF1.x1, z0: WASHROOM_PF1.y0 * ZS, z1: WASHROOM_PF1.y1 * ZS, h: PH + 0.05, axis: 'x', entry: [(WASHROOM_PF1.x0 + WASHROOM_PF1.x1) / 2, ((WASHROOM_PF1.y0 + WASHROOM_PF1.y1) / 2) * ZS], yaw: -Math.PI / 2 },
+    { id: 'XTRA:RPF', kind: 'building', name: 'RPF Post', top: RPF.h, x0: RPF.x0, x1: RPF.x1, z0: RPF.y0 * ZS, z1: RPF.y1 * ZS, h: 0.05, axis: 'x', entry: [(RPF.x0 + RPF.x1) / 2, ((RPF.y0 + RPF.y1) / 2) * ZS], yaw: -Math.PI / 2 },
     { id: 'XTRA:POST', kind: 'building', name: 'India Post · Transit Mail Office', x0: POST.x0, x1: POST.x1, z0: POST.y0 * ZS, z1: POST.y1 * ZS, h: 0.05, axis: 'z', entry: [(POST.x0 + POST.x1) / 2, ((POST.y0 + POST.y1) / 2) * ZS], yaw: Math.PI / 2 },
   ];
   return { zones };

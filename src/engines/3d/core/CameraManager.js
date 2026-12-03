@@ -9,8 +9,11 @@ CameraControls.install({ THREE });
 
 const EYE = 1.7;
 
-/** Whole station, end to end (parcel area to the far yards), in metres: x along track, z across. */
-const OVERVIEW = { x0: -470, x1: 980, z0: 26, z1: 180, h: 12 };
+/**
+ * Whole station, end to end (parcel area to the far yards) and side to side (PF-4 back-side road to
+ * the bus stand across Station Road), in metres: x along track, z across.
+ */
+const OVERVIEW = { x0: -470, x1: 980, z0: -10, z1: 197, h: 12 };
 
 function baseAt(x, y) {
   return PLATS.some((p) => x >= p.x0 && x <= p.x1 && y >= p.y0 && y <= p.y1) ? PH : 0;
@@ -82,33 +85,56 @@ export class CameraManager {
     }
 
     if (!zoneId && !preset) {
-      // Whole station: angled view, at the closest distance that keeps every end of the station
-      // on screen, so it runs edge to edge whatever the window shape
-      const pol = (56 * Math.PI) / 180;
-      const az = (-40 * Math.PI) / 180;
-      const dir = new THREE.Vector3(Math.sin(pol) * Math.sin(az), Math.cos(pol), Math.sin(pol) * Math.cos(az));
+      // Whole station: try a range of viewing angles; for each, find the closest distance that
+      // keeps every end of the station on screen, and keep the angle whose view the station fills
+      // most (largest projected footprint). Wide windows get a flatter, side-on view; narrow ones a
+      // more diagonal one — the station runs edge to edge either way.
       const o = OVERVIEW;
       const target = new THREE.Vector3((o.x0 + o.x1) / 2, 0, (o.z0 + o.z1) / 2);
       const probe = new THREE.PerspectiveCamera(this.camera.fov, aspect, 1, 20000);
       const corners = [];
       for (const x of [o.x0, o.x1]) for (const z of [o.z0, o.z1]) for (const y of [0, o.h]) corners.push(new THREE.Vector3(x, y, z));
-      const fits = (dist) => {
+      const ground = [
+        new THREE.Vector3(o.x0, 0, o.z0),
+        new THREE.Vector3(o.x1, 0, o.z0),
+        new THREE.Vector3(o.x1, 0, o.z1),
+        new THREE.Vector3(o.x0, 0, o.z1),
+      ];
+      const place = (dir, dist) => {
         probe.position.copy(target).addScaledVector(dir, dist);
         probe.lookAt(target);
         probe.updateMatrixWorld();
+      };
+      // Room at the top of the screen for the region pins
+      const fits = (dir, dist) => {
+        place(dir, dist);
         return corners.every((c) => {
           const v = c.clone().project(probe);
-          return Math.abs(v.x) <= 0.98 && Math.abs(v.y) <= 0.86;
+          return Math.abs(v.x) <= 0.985 && v.y <= 0.8 && v.y >= -0.94;
         });
       };
-      let lo = 100;
-      let hi = 6000;
-      for (let i = 0; i < 24; i++) {
-        const mid = (lo + hi) / 2;
-        if (fits(mid)) hi = mid;
-        else lo = mid;
+      let best = null;
+      for (let polDeg = 30; polDeg <= 64; polDeg += 2) {
+        for (let azDeg = -50; azDeg <= 10; azDeg += 5) {
+          const pol = (polDeg * Math.PI) / 180;
+          const az = (azDeg * Math.PI) / 180;
+          const dir = new THREE.Vector3(Math.sin(pol) * Math.sin(az), Math.cos(pol), Math.sin(pol) * Math.cos(az));
+          let lo = 100;
+          let hi = 6000;
+          for (let i = 0; i < 22; i++) {
+            const mid = (lo + hi) / 2;
+            if (fits(dir, mid)) hi = mid;
+            else lo = mid;
+          }
+          place(dir, hi);
+          const q = ground.map((c) => c.clone().project(probe));
+          let area = 0;
+          for (let i = 0; i < 4; i++) area += q[i].x * q[(i + 1) % 4].y - q[(i + 1) % 4].x * q[i].y;
+          area = Math.abs(area) / 2;
+          if (!best || area > best.area) best = { area, dir, dist: hi };
+        }
       }
-      const p = target.clone().addScaledVector(dir, hi);
+      const p = target.clone().addScaledVector(best.dir, best.dist);
       this.controls.setLookAt(p.x, p.y, p.z, target.x, target.y, target.z, !instant);
       return;
     }

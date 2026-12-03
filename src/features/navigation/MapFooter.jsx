@@ -114,15 +114,29 @@ const LEGEND = [
       </svg>
     ),
   },
+  {
+    label: 'OFC joint',
+    mark: (
+      <svg width="12" height="12">
+        <path d="M6 1 L11 6 L6 11 L1 6 Z" fill="#ea580c" stroke="#fff" strokeWidth="1.2" />
+      </svg>
+    ),
+  },
 ];
 
-const LAYERS = [
-  ['fov', 'Coverage', 'Camera field of view'],
-  ['ofc', 'OFC', 'OFC routes: survey solid, estimated dashed'],
-  ['jb', 'JB', 'Junction boxes'],
-  ['cat6', 'Cat-6E', 'Cat-6E cable from each junction box to its cameras, whole station'],
-  ['walk', 'People', 'Passenger movement'],
-  ['labels', 'Labels', 'Place and camera labels'],
+/** Layer toggles in three groups: coverage | cabling | scene. */
+const LAYER_GROUPS = [
+  [['fov', 'Coverage', 'Camera field of view']],
+  [
+    ['ofc', 'OFC', 'OFC routes: survey solid, estimated dashed'],
+    ['joints', 'OFC joints', 'Highlight OFC joints: branch / straight-through joints and JB fusion splices'],
+    ['jb', 'JB', 'Junction boxes'],
+    ['cat6', 'Cat-6E', 'Cat-6E cable from each junction box to its cameras, whole station'],
+  ],
+  [
+    ['walk', 'People', 'Passenger movement'],
+    ['labels', 'Labels', 'Place and camera labels'],
+  ],
 ];
 
 /**
@@ -150,19 +164,25 @@ export function MapFooter() {
       <span className="hsp" />
       <div className="ft-layers" role="group" aria-label="Layers">
         <span className="ft-cap">Layers</span>
-        {LAYERS.map(([key, label, title]) => (
-          <button
-            key={key}
-            type="button"
-            className={`lchip ${layers[key] ? 'on' : ''}`}
-            aria-pressed={!!layers[key]}
-            title={title}
-            onClick={() => toggleLayer(key)}
-          >
-            <span className="lchip-dot" aria-hidden="true" />
-            {label}
-          </button>
-        ))}
+        <div className="ft-seg">
+          {LAYER_GROUPS.map((group, gi) => (
+            <span key={gi} className="ft-seg-group">
+              {group.map(([key, label, title]) => (
+                <button
+                  key={key}
+                  type="button"
+                  className={`lchip ${layers[key] ? 'on' : ''}`}
+                  aria-pressed={!!layers[key]}
+                  title={title}
+                  onClick={() => toggleLayer(key)}
+                >
+                  <span className="lchip-dot" aria-hidden="true" />
+                  {label}
+                </button>
+              ))}
+            </span>
+          ))}
+        </div>
       </div>
     </>
   );

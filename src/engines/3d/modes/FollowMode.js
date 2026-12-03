@@ -22,8 +22,23 @@ function buildInsideSegments(links) {
   return [
     {
       n: 'Main entrance → booking hall → Platform 1',
-      p: [V(-13, 392, 0.1), V(-13, 362, 0.1), V(-13, 338, 0.1), V(-13, 318, 0.05), V(-13, 292, 0.05), V(-13, 278, 0.07), V(-14, 266, PH), V(-22, 254, PH), V(-36, 251, PH)],
-      sp: 2.6,
+      // Starts in the forecourt facing the entrance, walks in through the doorway, across the
+      // concourse, out of the platform doorway and up the steps onto Platform 1
+      p: [
+        V(-13, 410, 0.1),
+        V(-13, 372, 0.1),
+        V(-13, 344, 0.1),
+        V(-13, 330, 0.05),
+        V(-13, 316, 0.05),
+        V(-13, 296, 0.05),
+        V(-13, 282, 0.05),
+        V(-13, 279.6, 0.07),
+        V(-13, 271, PH),
+        V(-14, 264, PH),
+        V(-22, 254, PH),
+        V(-36, 251, PH),
+      ],
+      sp: 2.2,
       ...walk,
     },
     {

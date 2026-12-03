@@ -7,6 +7,7 @@ import { useAppStore } from '../../store/useAppStore.js';
 import { CameraCard } from './CameraCard.jsx';
 import {
   FovLayer,
+  JointsLayer,
   NetworkAndCamerasLayer,
   OfcLayer,
 } from './NetworkAndCamerasLayer.jsx';
@@ -167,6 +168,7 @@ export function Plan2D({ jumpRequest }) {
         {layers.walk ? <WalkwaysLayer cur={cur} /> : null}
         <FobsLayer cur={cur} onSelectFob={handleSelectZone} />
         {layers.ofc ? <OfcLayer cur={cur} selectedRouteId={selectedRouteId} /> : null}
+        {layers.ofc || layers.joints ? <JointsLayer highlight={!!layers.joints} scalePxPerUnit={scalePxPerUnit} /> : null}
         <FovLayer
           cur={cur}
           selectedPointId={selectedPointId}

@@ -27,6 +27,7 @@ export const useAppStore = create((set) => ({
   layers: {
     fov: false,
     ofc: true,
+    joints: false,
     jb: true,
     cat6: true,
     walk: true,

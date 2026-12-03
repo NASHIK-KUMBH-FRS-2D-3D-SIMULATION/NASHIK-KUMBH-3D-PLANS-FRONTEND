@@ -8,7 +8,8 @@ export class RendererManager {
   /** @param {HTMLElement} container */
   constructor(container) {
     this.container = container;
-    this.renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+    // Stencil buffer: the coverage layer uses it to tint each pixel once per camera type
+    this.renderer = new THREE.WebGLRenderer({ antialias: true, stencil: true, powerPreference: 'high-performance' });
     this.renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
     this.renderer.shadowMap.enabled = true;
     // Hard-edged PCF shadows read crisper than soft shadows at station scale
