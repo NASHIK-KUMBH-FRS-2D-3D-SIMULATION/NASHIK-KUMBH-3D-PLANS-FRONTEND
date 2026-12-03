@@ -145,7 +145,8 @@ export const useAppStore = create((set) => ({
   toggleRapierEnabled: () => set((s) => ({ rapierEnabled: !s.rapierEnabled })),
   /** Crowd scenario (SIMULATED): panel open, running state, user's numbers, latest snapshot. */
   // view: where the 3D view goes on start ('auto' | 'inside' | 'outside'); viewReq: that request for the 3D viewer
-  scenario: { running: false, paused: false, preset: 'moderate', focus: [], trains: {}, custom: {}, drawer: null, seenAlerts: 0, view: 'auto', viewReq: null },
+  // walk: how fast people walk in the 3D view ('slow' | 'normal' | 'fast')
+  scenario: { running: false, paused: false, preset: 'moderate', focus: [], trains: {}, custom: {}, drawer: null, seenAlerts: 0, view: 'auto', viewReq: null, walk: 'normal' },
   /** @type {any} */
   scenarioSnap: null,
   setScenario: (patch) => set((s) => ({ scenario: { ...s.scenario, ...patch } })),

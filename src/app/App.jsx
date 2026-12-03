@@ -100,6 +100,7 @@ export function App() {
           className="seg-follow"
           ariaLabel="Follow fly-through"
           icon="follow"
+          caption="Follow"
           value={followActive ? followKind : 'off'}
           onChange={setFollow}
           options={[

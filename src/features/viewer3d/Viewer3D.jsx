@@ -58,6 +58,7 @@ export function Viewer3D() {
   const theme = useAppStore((s) => s.theme);
   const currentRegion = useAppStore((s) => s.currentRegion);
   const crowdViewReq = useAppStore((s) => s.scenario.viewReq);
+  const walkPace = useAppStore((s) => s.scenario.walk);
   const selectedPointId = useAppStore((s) => s.selectedPointId);
   const layers = useAppStore((s) => s.layers);
   const cameraDirOverrides = useAppStore((s) => s.cameraDirOverrides);
@@ -103,6 +104,7 @@ export function Viewer3D() {
       if (st.selectedPointId) engine.select(st.selectedPointId);
       if (st.followActive) engine.startFollow(st.followKind);
       showCrowdView(engine, st.scenario.viewReq);
+      engine.setPeopleSpeed(st.scenario.walk);
     };
 
     // Canvas-drawn 3D text (name boards) needs the brand font loaded before it is painted
@@ -138,6 +140,7 @@ export function Viewer3D() {
   useEffect(() => {
     if (engineRef.current) showCrowdView(engineRef.current, crowdViewReq);
   }, [crowdViewReq]);
+  useEffect(() => engineRef.current?.setPeopleSpeed(walkPace), [walkPace]);
   useEffect(() => engineRef.current?.select(selectedPointId), [selectedPointId]);
   useEffect(() => {
     const e = engineRef.current;

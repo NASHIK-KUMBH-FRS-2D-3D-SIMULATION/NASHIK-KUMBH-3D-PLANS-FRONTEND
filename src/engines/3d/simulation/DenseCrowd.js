@@ -307,6 +307,9 @@ export function buildDenseCrowd({ groups, materials }) {
   let dirty = false;
   const lastCam = new THREE.Vector3(1e9, 0, 0);
   let lastNear = null;
+  let clock = 0;
+  let lastElapsed = 0;
+  let walkK = 1;
 
   /** Put one person in the next slot of a figure mesh. */
   const place = (m, slot, c) => {
@@ -369,7 +372,10 @@ export function buildDenseCrowd({ groups, materials }) {
    * @param {THREE.Vector3} camPos
    */
   const update = (elapsed, camPos) => {
-    uniforms.uTime.value = elapsed;
+    // Own clock, so a change of walking speed carries on smoothly instead of jumping
+    clock += Math.max(0, Math.min(0.25, elapsed - lastElapsed)) * walkK;
+    lastElapsed = elapsed;
+    uniforms.uTime.value = clock;
     const near = camPos.y < FAR_Y;
     const moved = near && (camPos.x - lastCam.x) ** 2 + (camPos.z - lastCam.z) ** 2 > 25 * 25;
     if (!dirty && !moved && near === lastNear) return;
@@ -379,5 +385,10 @@ export function buildDenseCrowd({ groups, materials }) {
     rebuild(camPos, near);
   };
 
-  return { setCover, update, capacity: Object.fromEntries(Object.entries(cells).map(([k, l]) => [k, l.length])) };
+  /** Walking speed for everyone (1 normal). */
+  const setSpeed = (k) => {
+    walkK = k;
+  };
+
+  return { setCover, update, setSpeed, capacity: Object.fromEntries(Object.entries(cells).map(([k, l]) => [k, l.length])) };
 }

@@ -2159,9 +2159,61 @@ table.t-mat .unit {
   outline: 2px solid var(--accent);
   outline-offset: 1px;
 }
+/* Follow in the header: a bordered group of cells like the simulation counters beside it */
+.seg3.seg-follow {
+  height: 40px;
+  gap: 0;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  overflow: hidden;
+  background: var(--panel);
+  color: var(--ink);
+}
+.seg-follow .seg3-ico {
+  align-self: stretch;
+  align-items: center;
+  gap: 6px;
+  padding: 0 12px 0 14px;
+  border-right: 1px solid var(--line);
+  background: var(--paper);
+  font-size: 12.5px;
+  font-weight: 600;
+}
+.seg-follow .seg3-track {
+  height: 100%;
+  grid-template-columns: repeat(var(--seg-n), 72px);
+}
+.seg-follow .seg3-knob {
+  display: none;
+}
+.seg-follow button {
+  border-radius: 0;
+  border-left: 1px solid var(--line);
+  color: var(--ink2);
+  font-weight: 600;
+}
+.seg-follow button:first-child {
+  border-left: 0;
+}
+.seg-follow button:hover {
+  background: var(--paper);
+}
+.seg-follow button.on,
+.seg3.seg-follow:not(.is-on) button.on {
+  background: var(--accent-soft);
+  box-shadow: inset 0 -2px 0 var(--accent);
+  color: var(--accent);
+}
+.seg-follow button:focus-visible {
+  outline-offset: -2px;
+}
 @media (max-width: 640px) {
   .seg3-ico {
     display: none;
+  }
+  .seg-follow .seg3-track {
+    grid-template-columns: repeat(var(--seg-n), 56px);
   }
   .seg3-track {
     grid-template-columns: repeat(var(--seg-n), 48px);
@@ -3182,10 +3234,27 @@ table.t-mat .unit {
 .sim-modal .num input:focus,
 .sim-modal select:focus { outline: none; border-color: var(--accent); }
 .sim-modal .hint { margin: 8px 0 0; font-size: 11.5px; line-height: 1.45; color: var(--muted); }
-.sim-modal .acts { display: flex; flex-direction: column; gap: 6px; }
-.sim-modal .acts .row { display: flex; gap: 6px; }
-.sim-modal .acts .row .btn { flex: 1; }
-.sim-modal .acts select { width: 130px; flex: none; }
+/* Live controls: two equal cards side by side (one column on a phone) */
+.sim-modal .act-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.sim-modal .act {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--paper);
+}
+.sim-modal .act-t { display: flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 700; }
+.sim-modal .act small { margin-top: -4px; font-size: 11.5px; color: var(--ink2); line-height: 1.35; }
+.sim-modal .act.on { border-color: var(--lv-critical); background: color-mix(in srgb, var(--lv-critical) 7%, var(--panel)); }
+.sim-modal .act .row { display: flex; gap: 6px; margin-top: auto; }
+.sim-modal .act .row select { flex: 1; min-width: 0; width: auto; }
+.sim-modal .act .row .btn { flex: none; }
+.sim-modal .act > .btn { margin-top: auto; justify-content: center; }
+@media (max-width: 560px) {
+  .sim-modal .act-grid { grid-template-columns: 1fr; }
+}
 .sim-modal .btn,
 .drawer .btn {
   display: inline-flex;
@@ -3460,7 +3529,7 @@ html[data-scn='wide'] #card { right: 936px; }
   color: var(--ink2);
 }
 .kinds span { display: inline-flex; align-items: center; gap: 6px; }
-.kinds i { width: 9px; height: 9px; border-radius: 3px; }
+.kinds b { font-weight: 500; color: var(--ink2); }
 
 .alerts-t th,
 .alerts-t td { padding: 8px 6px; vertical-align: top; }
@@ -3479,7 +3548,7 @@ html[data-scn='wide'] #card { right: 936px; }
 .trains-t td { padding: 8px; vertical-align: top; }
 .trains-t td small { display: block; margin-top: 2px; font-size: 11px; color: var(--ink2); }
 .trains-t td b { font-size: 12.5px; white-space: nowrap; }
-.trains-t .kd { display: inline-block; width: 8px; height: 8px; margin-right: 6px; border-radius: 50%; background: var(--tc); }
+.trains-t .kd { display: inline-flex; vertical-align: -3px; margin-right: 6px; color: var(--tc); }
 .trains-t .tm { white-space: nowrap; color: var(--ink2); font-size: 12px; }
 .trains-t td.state { font-size: 12px; font-weight: 600; color: var(--ink2); white-space: nowrap; }
 .trains-t td.st-arriving,

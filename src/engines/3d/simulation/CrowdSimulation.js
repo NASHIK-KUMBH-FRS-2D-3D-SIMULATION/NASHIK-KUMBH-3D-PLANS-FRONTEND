@@ -202,6 +202,7 @@ export function buildCrowd({ groups, materials, fobJourneys }) {
   /** Scenario load per area (null = ambient crowd), and how fast people can walk there. */
   let load = null;
   const pace = { HALL: 1, FOB: 1, PF1: 1, PF23: 1, PF4: 1 };
+  let walkK = 1;
 
   // ---- One InstancedMesh per part ----
   const G = partGeometries();
@@ -306,7 +307,7 @@ export function buildCrowd({ groups, materials, fobJourneys }) {
           p.drawn = false; // re-pose the full body when the camera comes back down
           continue;
         }
-        p.arc += p.speed * pace[p.area] * step;
+        p.arc += p.speed * pace[p.area] * walkK * step;
         if ((frame + i) % 2) continue;
         const { pos, dir } = sampleJourney(p.rt, p.arc);
         p.yaw = Math.atan2(dir.x, dir.z);
@@ -334,7 +335,7 @@ export function buildCrowd({ groups, materials, fobJourneys }) {
         }
         continue;
       }
-      const v = p.speed * pace[p.area];
+      const v = p.speed * pace[p.area] * walkK;
       p.arc += v * step;
       // People far from the camera are posed every 4th frame (they are a few pixels tall)
       const far = p.pos.distanceToSquared(camPos) > 250 * 250;
@@ -426,6 +427,11 @@ export function buildCrowd({ groups, materials, fobJourneys }) {
     }
   };
 
+  /** Walking speed for everyone (1 normal; slower or faster set in the simulation dialog). */
+  const setSpeed = (k) => {
+    walkK = k;
+  };
+
   update(0, new THREE.Vector3(), true);
-  return { update, setLoad, count: people.length };
+  return { update, setLoad, setSpeed, count: people.length };
 }

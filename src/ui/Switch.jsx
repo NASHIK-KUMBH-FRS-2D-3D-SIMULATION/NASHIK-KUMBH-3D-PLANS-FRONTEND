@@ -50,10 +50,11 @@ export function TextSwitch({ checked, onChange, ariaLabel, offLabel, onLabel, ti
  *   onChange: (value: string) => void,
  *   ariaLabel: string,
  *   icon?: string,
+ *   caption?: string,
  *   className?: string,
  * }} props
  */
-export function SegmentSwitch({ value, options, onChange, ariaLabel, icon, className = '' }) {
+export function SegmentSwitch({ value, options, onChange, ariaLabel, icon, caption, className = '' }) {
   const i = Math.max(0, options.findIndex((o) => o.value === value));
   const onKeyDown = (e) => {
     const step = e.key === 'ArrowRight' || e.key === 'ArrowDown' ? 1 : e.key === 'ArrowLeft' || e.key === 'ArrowUp' ? -1 : 0;
@@ -74,6 +75,7 @@ export function SegmentSwitch({ value, options, onChange, ariaLabel, icon, class
       {icon ? (
         <span className="seg3-ico" aria-hidden="true">
           <Icon name={icon} size="sm" />
+          {caption ? <span className="seg3-cap">{caption}</span> : null}
         </span>
       ) : null}
       <span className="seg3-track">

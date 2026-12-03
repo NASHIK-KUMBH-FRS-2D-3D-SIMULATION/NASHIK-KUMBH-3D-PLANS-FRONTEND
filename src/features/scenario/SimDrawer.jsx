@@ -240,9 +240,9 @@ export function SimDrawer() {
             </div>
             <div className="kinds" aria-label="Train types">
               {Object.values(TRAIN_KINDS).map((k) => (
-                <span key={k.code}>
-                  <i style={{ background: k.color }} />
-                  {k.name}
+                <span key={k.code} style={{ color: k.color }}>
+                  <Icon name="train" size="sm" />
+                  <b>{k.name}</b>
                 </span>
               ))}
             </div>
@@ -263,7 +263,9 @@ export function SimDrawer() {
                     <td className="tm">{t.clock}</td>
                     <td>
                       <b>
-                        <i className="kd" aria-hidden="true" />
+                        <span className="kd" aria-hidden="true">
+                          <Icon name="train" size="sm" />
+                        </span>
                         {t.train}
                       </b>
                       <small>

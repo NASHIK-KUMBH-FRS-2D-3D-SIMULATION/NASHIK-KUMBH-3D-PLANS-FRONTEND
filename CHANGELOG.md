@@ -443,3 +443,27 @@
   them away (Kumbh specials can come in full and leave empty); trains list shows the service.
 - Region bar: 36 px tall, plain text links with dividers — ‹ · name and counts · Details › ·
   ⌂ Whole station · ›.
+
+## 2026-12-03 — 4K face-recognition cameras, real moving crowd, plainer tables
+
+- 4K UHD face-recognition cameras (LOA Sch-A 31, licence Sch-A 32, server Sch-A 33) proposed
+  for Nashik Road: 45 cameras on 27 points, each looking at the faces coming towards it —
+  first and second entry doorways, PF-1 exit gate, holding-area entry gates and exits to PF-1,
+  the walkway onto PF-1, both outside ends of every FOB (stairs, skywalk, slope, landings) and
+  mid-deck on all five FOBs, and the parcel office passages (outside-area door, passage onto
+  PF-1, gate from Station Road). The LOA gives 88 for all five stations with no station split,
+  so this is a PROPOSED DESIGN. New camera type `F`: points appended after the 224 surveyed
+  points (Full HD camera IDs and the 103 surveyed JBs unchanged); 16 own JBs (PoE switch for
+  the 4K streams); range from IEC 62676-4 "Identify" 250 px/m (≈13 m, reference only).
+- BOM adds Sch-A 31 (45), 32 (45) and 33 (6 servers, min. 8 cameras each); LOA comparison,
+  region table, camera list / CSV, camera card, region bar, 2D plan symbol and coverage, 3D
+  box-camera model (≈3 m high, tilted down at faces) and the legend all show them. Full HD
+  budget check (347–350) unchanged at 348.
+- Crowd simulation: the dense crowd is now people, not pegs — men in shirt and trousers, women
+  in saree or kurta, hair, shoes — animated on the GPU: walkers swing legs and arms and pace on
+  the platforms, stream both ways across the FOB decks and mill in the forecourts and holding
+  areas; those waiting shift their weight and look around. Full figures within 160 m of the
+  camera, light stand-ins beyond and from high above.
+- Alerts: "Full" and "Over capacity?" replaced by one Occupancy cell (e.g. 103% · Over
+  capacity, 88% · 211% after train). Drawer tables keep their bottom line under the total row;
+  header counters are centred. Legend items hide on narrow windows by name, not position.

@@ -279,6 +279,16 @@ export class Engine {
     this.cameraMgr.flyToRegions(zoneIds);
   }
 
+  /**
+   * How fast people walk in the 3D view (crowd simulation setting).
+   * @param {'slow' | 'normal' | 'fast'} pace
+   */
+  setPeopleSpeed(pace) {
+    const k = { slow: 0.55, normal: 1, fast: 1.6 }[pace] ?? 1;
+    this.crowd.setSpeed(k);
+    this.dense.setSpeed(k);
+  }
+
   /** @param {'top' | 'angled' | 'eye'} preset */
   setView(preset) {
     this.cameraMgr.flyToRegion(this.region, false, preset === 'angled' ? 'ang' : preset);

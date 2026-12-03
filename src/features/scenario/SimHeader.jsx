@@ -106,6 +106,13 @@ const VIEWS = [
   { id: 'outside', label: 'From above', hint: 'Look down on the area' },
 ];
 
+/** How fast the people in the 3D view walk (applies at once, also while running). */
+const WALK_SPEEDS = [
+  { id: 'slow', label: 'Slow', hint: 'elderly, families, heavy luggage' },
+  { id: 'normal', label: 'Normal', hint: 'everyday walking pace' },
+  { id: 'fast', label: 'Fast', hint: 'hurrying for a train' },
+];
+
 /** − value + control for a small whole number. */
 function Stepper({ label, value, onChange, min = 0, max = 40 }) {
   const set = (v) => onChange(Math.max(min, Math.min(max, Math.round(Number(v) || 0))));
@@ -140,6 +147,7 @@ function SimMenu() {
   const [depart, setDepart] = useState(sc.trains.depart ?? PRESETS[sc.preset].trainsPerHour);
   const [surgePf, setSurgePf] = useState('PF1');
   const [view, setView] = useState(sc.view ?? 'auto');
+  const walk = sc.walk ?? 'normal';
   const dialog = useRef(null);
 
   useEffect(() => {
@@ -259,6 +267,19 @@ function SimMenu() {
                   </section>
 
                   <section>
+                    <h4>
+                      People walk <small>{WALK_SPEEDS.find((o) => o.id === walk)?.hint}</small>
+                    </h4>
+                    <div className="chips" role="radiogroup" aria-label="People walking speed">
+                      {WALK_SPEEDS.map((o) => (
+                        <button key={o.id} type="button" role="radio" aria-checked={walk === o.id} className={walk === o.id ? 'on' : ''} onClick={() => setScenario({ walk: o.id })}>
+                          {o.label}
+                        </button>
+                      ))}
+                    </div>
+                  </section>
+
+                  <section>
                     <h4>Crowd</h4>
                     <div className="seg" role="radiogroup" aria-label="Crowd">
                       {Object.entries(PRESETS).map(([key, p]) => (
@@ -311,27 +332,42 @@ function SimMenu() {
 
                   {sc.running && snap ? (
                     <section className="acts">
-                      <button
-                        type="button"
-                        className={`btn ${snap.holdEntry ? 'danger' : ''}`}
-                        aria-pressed={snap.holdEntry}
-                        onClick={() => scenarioRunner.setHoldEntry(!snap.holdEntry)}
-                      >
-                        <Icon name="gate" size="sm" />
-                        {snap.holdEntry ? 'Open the gates' : 'Hold entry at gates'}
-                      </button>
-                      <div className="row">
-                        <button type="button" className="btn" onClick={() => scenarioRunner.surge(surgePf)}>
-                          <Icon name="train" size="sm" />
-                          Send a crowded train to
-                        </button>
-                        <select aria-label="Platform" value={surgePf} onChange={(e) => setSurgePf(e.target.value)}>
-                          {TRAIN_PLATFORMS.map((t) => (
-                            <option key={t.id} value={t.id}>
-                              {t.name}
-                            </option>
-                          ))}
-                        </select>
+                      <h4>Live controls</h4>
+                      <div className="act-grid">
+                        <div className={`act ${snap.holdEntry ? 'on' : ''}`}>
+                          <span className="act-t">
+                            <Icon name="gate" size="sm" />
+                            Entry at the gates
+                          </span>
+                          <small>{snap.holdEntry ? 'Held: no one comes in from outside' : 'Open: people are coming in'}</small>
+                          <button
+                            type="button"
+                            className={`btn ${snap.holdEntry ? 'danger' : ''}`}
+                            aria-pressed={snap.holdEntry}
+                            onClick={() => scenarioRunner.setHoldEntry(!snap.holdEntry)}
+                          >
+                            {snap.holdEntry ? 'Open the gates' : 'Hold entry'}
+                          </button>
+                        </div>
+                        <div className="act">
+                          <span className="act-t">
+                            <Icon name="train" size="sm" />
+                            Extra crowded train
+                          </span>
+                          <small>Arrives in about 4 min, packed</small>
+                          <div className="row">
+                            <select aria-label="Platform for the crowded train" value={surgePf} onChange={(e) => setSurgePf(e.target.value)}>
+                              {TRAIN_PLATFORMS.map((t) => (
+                                <option key={t.id} value={t.id}>
+                                  {t.name}
+                                </option>
+                              ))}
+                            </select>
+                            <button type="button" className="btn" onClick={() => scenarioRunner.surge(surgePf)}>
+                              Send
+                            </button>
+                          </div>
+                        </div>
                       </div>
                     </section>
                   ) : null}
