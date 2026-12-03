@@ -37,7 +37,7 @@ export function buildWalkZones() {
     add({ id: `BLD:${b.z}:${b.x0}`, kind: 'building', name, top: b.h, x0: b.x0, x1: b.x1, z0: b.y0 * ZS, z1: b.y1 * ZS, h: 0.05, axis: 'x', entry: [(b.x0 + b.x1) / 2, ((b.y0 + b.y1) / 2) * ZS], yaw: YAW_X });
   }
   for (const [id, x0, y0, x1, y1, k, lab] of AREAS) {
-    if (k === 'ballast') continue;
+    if (k === 'yard') continue;
     const name = AREA_NAMES[id] ?? titleCase((lab || id).split(' · ')[0].toLowerCase());
     add({ id: `AREA:${id}`, kind: 'area', name, x0, x1, z0: y0 * ZS, z1: y1 * ZS, h: 0.1, axis: 'x', entry: [(x0 + x1) / 2, ((y0 + y1) / 2) * ZS], yaw: YAW_X });
   }

@@ -3,7 +3,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { LCS, MAIN_LINES_Y } from '../../../data/frame.js';
 import { CONTACT_WIRE_HEIGHT_M } from '../../../data/structures.js';
 import { decks } from '../../../data/fobs.js';
-import { YTRK } from '../../../data/site.js';
+import { GOODS_START, PARCEL_SIDING, YARD_LINKS, YD1_START, YTRK } from '../../../data/site.js';
 import { addBox, RL, toXZ } from './helpers3d.js';
 
 /** Vertical layout of the permanent way (m above ground); rail top is the model's rail level. */
@@ -84,6 +84,10 @@ export function buildTracks({ groups, materials }) {
   const bedShape = ballastShape();
   const rShape = railShape();
   const sleepers = [];
+  // Beds and rails are merged into one mesh each (curves are many short pieces)
+  const bedGeos = [];
+  const railGeos = [];
+  const place = new THREE.Matrix4();
 
   const track = (pts) => {
     for (let i = 1; i < pts.length; i++) {
@@ -98,22 +102,14 @@ export function buildTracks({ groups, materials }) {
       const bed = new THREE.ExtrudeGeometry(bedShape, { depth: L + 1.2, bevelEnabled: false });
       bed.translate(0, 0, -(L + 1.2) / 2);
       bed.rotateY(Math.PI / 2);
-      const bedMesh = new THREE.Mesh(bed, ballastMat);
-      bedMesh.position.set(cx, 0, cz);
-      bedMesh.rotation.y = -ang;
-      bedMesh.receiveShadow = true;
-      groups.rail.add(bedMesh);
+      bedGeos.push(bed.applyMatrix4(place.makeRotationY(-ang).setPosition(cx, 0, cz)));
 
-      // Two rails on the sleepers
+      // Two rails on the sleepers (a hair longer than the piece, so curves have no gaps)
       for (const o of [-RAIL_OFFSET, RAIL_OFFSET]) {
-        const rg = new THREE.ExtrudeGeometry(rShape, { depth: L, bevelEnabled: false });
-        rg.translate(o, 0, -L / 2);
+        const rg = new THREE.ExtrudeGeometry(rShape, { depth: L + 0.06, bevelEnabled: false });
+        rg.translate(o, 0, -(L + 0.06) / 2);
         rg.rotateY(Math.PI / 2);
-        const r = new THREE.Mesh(rg, railMat);
-        r.position.set(cx, SLEEPER_TOP, cz);
-        r.rotation.y = -ang;
-        r.castShadow = false;
-        groups.rail.add(r);
+        railGeos.push(rg.applyMatrix4(place.makeRotationY(-ang).setPosition(cx, SLEEPER_TOP, cz)));
       }
 
       for (let s = 0.3; s < L; s += 0.6) {
@@ -123,20 +119,25 @@ export function buildTracks({ groups, materials }) {
   };
 
   for (const y of MAIN_LINES_Y) track([[-640, y], [1300, y]]);
-  for (const y of YTRK.YD1) track([[330, y], [880, y]]);
-  track([[290, 224], [318, 236], [330, 248]]);
+  for (const y of YTRK.YD1) track([[YD1_START[y], y], [880, y]]);
+  for (const l of YARD_LINKS) track(l.pts);
   track([[880, 248], [1268, 248]]);
   addBox(1268, 244, 1271, 252, 0, 1.2, red, groups.rail);
 
-  for (const z of ['YD2', 'YD3']) {
-    for (const y of YTRK[z]) {
-      track([[z === 'YD2' ? 470 : 680, y], [z === 'YD2' ? 660 : 870, y]]);
-    }
-  }
-  for (const y of YTRK.YD4) track([[700, y], [960, y]]);
-  track([[680, 116], [696, 96], [700, 86]]);
-  track([[-300, 224], [-330, 236], [-334, 316], [-476, 316]]);
-  addBox(-479, 312, -476, 320, 0, 1.2, red, groups.rail);
+  // Goods-shed lines: one continuous run through Yards 2 and 3
+  for (const y of YTRK.YD2) track([[GOODS_START[y], y], [870, y]]);
+  for (const y of YTRK.YD4) track([[720, y], [940, y]]);
+  addBox(717, 82, 720, 90, 0, 1.2, red, groups.rail);
+  for (const y of YTRK.YD2) addBox(870, y - 4, 873, y + 4, 0, 1.2, red, groups.rail);
+  // Parcel siding with its buffer stop at the parcel office end
+  track(PARCEL_SIDING);
+  addBox(-337, 312, -334, 320, 0, 1.2, red, groups.rail);
+
+  const beds = new THREE.Mesh(mergeGeometries(bedGeos), ballastMat);
+  beds.receiveShadow = true;
+  const railsMesh = new THREE.Mesh(mergeGeometries(railGeos), railMat);
+  groups.rail.add(beds, railsMesh);
+  [...bedGeos, ...railGeos].forEach((g) => g.dispose());
 
   // Pre-stressed concrete sleepers, bedded into the ballast
   const sleeperIM = new THREE.InstancedMesh(new THREE.BoxGeometry(0.25, 0.2, 2.75), sleeperMat, sleepers.length);

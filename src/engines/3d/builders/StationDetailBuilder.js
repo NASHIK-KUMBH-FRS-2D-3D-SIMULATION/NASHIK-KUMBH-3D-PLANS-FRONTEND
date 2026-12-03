@@ -35,7 +35,7 @@ function tint(geo, hex) {
  * One baked passenger (≈1.6 m): man in shirt and trousers, woman in a sari, or woman in a
  * salwar-kurta; standing or seated.
  */
-function personGeometry(r, seated) {
+export function personGeometry(r, seated) {
   const kind = r() < 0.45 ? 'man' : r() < 0.55 ? 'saree' : 'kurta';
   const pick = (arr) => arr[Math.floor(r() * arr.length)];
   const skin = pick(SKIN);

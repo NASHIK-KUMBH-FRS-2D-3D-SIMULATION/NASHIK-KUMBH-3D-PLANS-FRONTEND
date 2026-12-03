@@ -467,3 +467,39 @@
 - Alerts: "Full" and "Over capacity?" replaced by one Occupancy cell (e.g. 103% · Over
   capacity, 88% · 211% after train). Drawer tables keep their bottom line under the total row;
   header counters are centred. Legend items hide on narrow windows by name, not position.
+
+## 2026-12-03 — Tracks checked against OpenStreetMap, parcel parking, walking speed, tidier header
+
+- Tracks checked against OpenStreetMap (rail ways round Nashik Road, 2026-12-03) and Esri World
+  Imagery. Along the line the plan already matched OSM within a few metres (it is built from it,
+  station node 19.9480582 N, 73.8420837 E); across the line it stays schematic. Corrected:
+  Yard 1 6 → 3 tracks; Yards 2 / 3 10 → the 2 goods-shed lines (one run, buffer stops);
+  Yard 4 3 → 1 stabling line, joined to the PF-4 line at its Devlali end (was the Manmad end).
+  Yard ground is now plain gravel (the old ballast texture read as dozens of extra tracks).
+- Parcel siding: buffer stop by the parcel office, joining the PF-1 line beyond the platform
+  end (turnout facing Manmad) — it no longer cuts through Platform 1 and the parcel office.
+  Track data shared by 2D and 3D (`YARD_LINKS`, `PARCEL_SIDING` in `data/site.js`).
+- Parcel office parking: the outside area is now a large marked parking with parcel mini-trucks,
+  cars, two-wheelers, covered trucks loading in the aisle, handcarts and parcel stacks (3D,
+  visual only).
+- No HV transmission towers added: OSM's 220 kV / 132 kV lines pass ≈ 400 m beyond the Devlali
+  end, outside the station. The 25 kV OHE masts on the running lines stay as they were.
+- Simulation: People walk Slow / Normal / Fast (3D walkers and the dense crowd; applies at once).
+  Live controls are two matching cards (Entry at the gates · Extra crowded train → Send).
+  Trains list and key show coloured train icons.
+- Header: Follow is a captioned group (Follow | Off | Inside | Outside) in the same bordered
+  cell style as the simulation counters.
+
+## 2026-12-03 — Shelter roofs as built, smooth turnouts, people in the parking areas
+
+- Platform shelter roofs as at Nashik Road (photographed): blue profiled sheets, maroon barge
+  boards up each gable end and a maroon ridge, and the yellow trilingual name board
+  (नाशिक रोड / नासिक रोड / NASHIK ROAD) hung in the gable at both ends of every platform shelter.
+- Track turnouts are smooth reverse curves (`turnoutCurve` in `data/site.js`), leaving and
+  joining each track tangentially — Yard 1, the goods-shed lines, Yard 4 and the parcel siding,
+  in 2D and 3D. Ballast beds and rails are merged into one mesh each (no extra draw calls).
+- All parking areas (parcel office, PF-1 exit back side, holding-area parking, FOB parking)
+  have vehicles in their bays — cars, autorickshaws, two-wheelers, parcel mini-trucks, covered
+  trucks — and people around them (drivers, porters, passengers walking to their vehicles).
+  `ParcelYardBuilder` became `ParkingBuilder`.
+- Header: Follow, 2D / 3D and the light / dark switch sit in one bordered group.

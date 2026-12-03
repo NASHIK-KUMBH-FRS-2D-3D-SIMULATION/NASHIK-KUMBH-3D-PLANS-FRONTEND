@@ -46,13 +46,13 @@ export const AREAS = Object.freeze([
   ['ENT2', -125, 348, -60, 440, 'pave', 'SECOND ENTRY'],
   ['EXPK', 96, 348, 158, 440, 'park', 'BACK-SIDE PARKING'],
   ['HOP', 164, 348, 208, 440, 'park', 'HA PARKING'],
-  ['PCL', -440, 346, -338, 440, 'pave', 'PARCEL OUTSIDE AREA'],
+  ['PCL', -440, 346, -338, 440, 'park', 'PARCEL OFFICE PARKING'],
   ['HA1', 255, 348, 347, 444, 'sand', ''],
   ['HA2', 352, 348, 444, 444, 'sand', ''],
-  ['YD1', 330, 238, 880, 328, 'ballast', 'YARD 1'],
-  ['YD2', 470, 352, 660, 440, 'ballast', 'YARD 2'],
-  ['YD3', 680, 352, 870, 440, 'ballast', 'YARD 3'],
-  ['YD4', 700, 68, 960, 104, 'ballast', 'YARD 4 (PF-4 side)'],
+  ['YD1', 330, 238, 880, 328, 'yard', 'YARD 1'],
+  ['YD2', 470, 352, 660, 440, 'yard', 'YARD 2'],
+  ['YD3', 680, 352, 870, 440, 'yard', 'YARD 3'],
+  ['YD4', 700, 68, 960, 104, 'yard', 'YARD 4 (PF-4 side)'],
   ['PF4B', -170, 6, -126, 24, 'park', 'FOB PARKING'],
 ]);
 
@@ -90,12 +90,69 @@ export const WALKS = Object.freeze([
   { z: ['EXPK'], k: 'two', pts: [[127, 346], [127, 286]] },
 ]);
 
+/**
+ * Yard and siding tracks, checked against OpenStreetMap (rail ways around Nashik Road station,
+ * 2026-12-03) and Esri World Imagery. Positions along the line (x) follow OSM; the spacing across
+ * the line (y) is schematic, as in the rest of the plan.
+ *  - Yard 1 (station side, x ≈ 300–880): 3 tracks — the long siding that runs on to the end
+ *    shunt (y 248), the yard line beside it (262) and the line by the goods shed (290).
+ *  - Yards 2 / 3: the 2 goods-shed lines (long sheds with wagons), one run x 470–870, branching
+ *    off the goods-shed line at x ≈ 400.
+ *  - Yard 4 (PF-4 side): 1 stabling line, x ≈ 720–960, joined to the PF-4 line at its Devlali end.
+ */
 export const YTRK = Object.freeze({
-  YD1: [248, 262, 276, 290, 304, 318],
-  YD2: [364, 380, 396, 412, 428],
-  YD3: [364, 380, 396, 412, 428],
-  YD4: [76, 86, 96],
+  YD1: [248, 262, 290],
+  YD2: [380, 412],
+  YD3: [380, 412],
+  YD4: [86],
 });
+
+/**
+ * Smooth turnout between two parallel tracks: a reverse (S) curve leaving `from` along its track
+ * and arriving on `to` along that track — tangent at both ends, no kinks. Worked in metres (the
+ * plan's y is scaled by 0.4), sampled about every 2.5 m, returned in plan points.
+ * @param {[number, number]} from plan point on the parent track
+ * @param {[number, number]} to plan point on the branch track
+ */
+export function turnoutCurve(from, to) {
+  const KYM = 0.4;
+  const [x0, y0] = from;
+  const [x1, y1] = to;
+  const h = (x1 - x0) / 2;
+  const L = Math.hypot(x1 - x0, (y1 - y0) * KYM);
+  const n = Math.max(6, Math.ceil(L / 2.5));
+  const out = [];
+  for (let i = 0; i <= n; i++) {
+    const t = i / n;
+    const a = (1 - t) ** 3;
+    const b = 3 * (1 - t) ** 2 * t;
+    const c = 3 * (1 - t) * t * t;
+    const d = t ** 3;
+    out.push([a * x0 + b * (x0 + h) + c * (x1 - h) + d * x1, a * y0 + b * y0 + c * y1 + d * y1]);
+  }
+  return out;
+}
+
+/** Turnouts from the running lines into the yards (each leaves and joins tangentially). */
+export const YARD_LINKS = Object.freeze([
+  { z: 'YD1', pts: turnoutCurve([290, 224], [340, 248]) },
+  { z: 'YD1', pts: turnoutCurve([360, 248], [400, 262]) },
+  { z: 'YD1', pts: turnoutCurve([420, 262], [460, 290]) },
+  { z: 'YD2', pts: turnoutCurve([480, 290], [560, 380]) },
+  { z: 'YD2', pts: turnoutCurve([580, 380], [630, 412]) },
+  { z: 'YD4', pts: turnoutCurve([940, 86], [1000, 116]) },
+]);
+
+/** Where each yard track starts (the end of its turnout) and ends, x. */
+export const YD1_START = Object.freeze({ 248: 340, 262: 400, 290: 460 });
+export const GOODS_START = Object.freeze({ 380: 560, 412: 630 });
+
+/**
+ * Parcel siding: a dead end with its buffer stop by the parcel office, running west along the
+ * parcel area and joining the PF-1 line beyond the platform end (turnout facing Manmad, where OSM
+ * shows the station-side line leaving), so it never crosses Platform 1 or the parcel office.
+ */
+export const PARCEL_SIDING = Object.freeze([[-334, 316], ...turnoutCurve([-470, 316], [-600, 224])]);
 
 export const HAX = Object.freeze({
   HA1: [255, 347],

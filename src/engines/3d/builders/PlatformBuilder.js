@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { SHELTER_ROOF_DEPTH_M, shelterSegments } from '../../../data/structures.js';
 import { PLATS } from '../../../data/site.js';
+import { FONT_SANS } from '../../../resources/fonts.js';
 import { addBox, addSlope, PH, shelterProfile, toXZ, ZS } from './helpers3d.js';
 
 /**
@@ -15,7 +16,9 @@ import { addBox, addSlope, PH, shelterProfile, toXZ, ZS } from './helpers3d.js';
  * - columns painted in a contrasting colour from floor to 900 mm (IRWM 410(2)(a)) — VERIFIED
  *
  * Shelter: pitched corrugated roof on a central column line with blue steel framing (see
- * StationDetailBuilder), ridge cap, eave gutters and a sawtooth valance. Member sizes, bay spacing
+ * StationDetailBuilder), eave gutters and a sawtooth valance; as at Nashik Road (photographed):
+ * blue profiled sheets, maroon barge boards up each gable end and a maroon ridge, and the yellow
+ * trilingual name board (नाशिक रोड / नासिक रोड / NASHIK ROAD) hung in the gable at the platform ends. Member sizes, bay spacing
  * and pitch are ENGINEERING REFERENCE REQUIRED – NOT VERIFIED (RDSO shelter drawings not obtained).
  */
 
@@ -134,13 +137,34 @@ export function buildPlatforms({ groups, materials }) {
   }
 
   // ---- Pitched shelter roofs ----
-  const sheetMat = materials.standard(0x4f8fd0, {
+  const sheetMat = materials.standard(0x3f93d6, {
     map: tiled(materials.tex.corrugated(), 1, 1, 1),
     metalness: 0.4,
     roughness: 0.5,
   });
   sheetMat.map.repeat.set(1, 1);
-  const ridgeMat = materials.standard(0x2f5d8a, { metalness: 0.45, roughness: 0.45 });
+  const ridgeMat = materials.standard(0x7a2420, { metalness: 0.3, roughness: 0.55 });
+  const bargeMat = ridgeMat;
+  // Gable-end name board, lettered as on the station's shelters
+  const nameTex = materials.canvasTexture(512, 230, (g, w, h) => {
+    g.fillStyle = '#f5cf1f';
+    g.fillRect(0, 0, w, h);
+    g.strokeStyle = '#111827';
+    g.lineWidth = 9;
+    g.strokeRect(5, 5, w - 10, h - 10);
+    g.fillStyle = '#111827';
+    g.textAlign = 'center';
+    g.font = 'bold 58px "Noto Sans Devanagari", "Mangal", sans-serif';
+    g.fillText('नाशिक रोड', w / 2, 70);
+    g.fillText('नासिक रोड', w / 2, 136);
+    g.font = `800 50px ${FONT_SANS}`;
+    g.fillText('NASHIK ROAD', w / 2, 200);
+  });
+  const nameMat = materials.trackMaterial(new THREE.MeshStandardMaterial({ map: nameTex, roughness: 0.6 }));
+  const nameGeo = new THREE.PlaneGeometry(3.2, 1.44);
+  const backGeo = new THREE.BoxGeometry(0.06, 1.5, 3.3);
+  /** Outermost shelter end on each platform band (gets the name board). */
+  const ends = {};
   const gutterMat = materials.standard(0xd9dde2, { metalness: 0.5, roughness: 0.45 });
   const valanceMat = new THREE.MeshStandardMaterial({ alphaTest: 0.5, side: THREE.DoubleSide, roughness: 0.7 });
 
@@ -177,10 +201,38 @@ export function buildPlatforms({ groups, materials }) {
     }
     // Ridge cap
     addBox(seg.x0, pr.zr / ZS - 0.25 / ZS, seg.x1, pr.zr / ZS + 0.25 / ZS, pr.ridge + 0.02, pr.ridge + 0.14, ridgeMat, groups.struct, false);
+    // Maroon barge boards up both slopes at each gable end
+    for (const x of [seg.x0 - 0.04, seg.x1 + 0.04]) {
+      for (const za of [pr.z0, pr.z1]) {
+        const L = Math.hypot(pr.zr - za, pr.rise) + 0.2;
+        const b = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.32, L), bargeMat);
+        b.position.set(x, (pr.underside(za) + pr.ridge) / 2 + 0.02, (za + pr.zr) / 2);
+        b.rotation.x = Math.atan2(pr.rise, Math.abs(pr.zr - za)) * (pr.zr > za ? -1 : 1);
+        groups.struct.add(b);
+      }
+    }
+    if (!ends[seg.band] || seg.x0 < ends[seg.band].w.x) ends[seg.band] = { ...ends[seg.band], w: { x: seg.x0, pr } };
+    if (!ends[seg.band]?.e || seg.x1 > ends[seg.band].e.x) ends[seg.band] = { ...ends[seg.band], e: { x: seg.x1, pr } };
     for (let x = seg.x0 + 4; x <= seg.x1 - 3; x += 15) colPts.push([x, seg.yc, pr.underside(seg.yc * ZS)]);
   }
 
   valanceMat.dispose(); // template only; each valance uses a tracked clone
+
+  // Name boards in the gables at both ends of every platform's shelter, facing out along the line
+  for (const { w, e } of Object.values(ends)) {
+    for (const [end, dir] of [
+      [w, -1],
+      [e, 1],
+    ]) {
+      const y = end.pr.ridge - 0.95;
+      const back = new THREE.Mesh(backGeo, bargeMat);
+      back.position.set(end.x + dir * 0.1, y, end.pr.zr);
+      const face = new THREE.Mesh(nameGeo, nameMat);
+      face.position.set(end.x + dir * 0.14, y, end.pr.zr);
+      face.rotation.y = dir * (Math.PI / 2);
+      groups.struct.add(back, face);
+    }
+  }
 
   // Shelter columns on base plates, painted in contrast from floor to 900 mm
   const n = Math.max(1, colPts.length);

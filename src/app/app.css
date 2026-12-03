@@ -2159,6 +2159,34 @@ table.t-mat .unit {
   outline: 2px solid var(--accent);
   outline-offset: 1px;
 }
+/* Header view controls: Follow, 2D / 3D and theme share one bordered group of cells. Only the
+   group has a border and rounded corners; the cells inside are square, split by single lines. */
+.hdr-ctl {
+  display: flex;
+  align-items: stretch;
+  flex: none;
+  height: 40px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  overflow: hidden;
+  background: var(--panel);
+}
+.hdr-cell {
+  display: flex;
+  align-items: center;
+  padding: 0 12px;
+  border-left: 1px solid var(--line);
+}
+.hdr-ctl > .hdr-cell:first-child {
+  border-left: 0;
+}
+.hdr-ctl > .seg3.seg-follow {
+  height: auto;
+  border: 0;
+  border-radius: 0;
+  background: none;
+}
+
 /* Follow in the header: a bordered group of cells like the simulation counters beside it */
 .seg3.seg-follow {
   height: 40px;
@@ -3370,12 +3398,22 @@ table.t-mat .unit {
 }
 
 
-.ibtn.bell { position: relative; }
-.ibtn.bell.on { background: var(--accent-soft); }
+/* Alerts bell: a clean bordered tile matching the header groups, badge on its corner */
+.ibtn.bell {
+  position: relative;
+  width: 40px;
+  height: 40px;
+  border-color: var(--line);
+  border-radius: 10px;
+  background: var(--panel);
+  color: var(--ink2);
+}
+.ibtn.bell:hover { background: var(--paper); color: var(--ink); }
+.ibtn.bell.on { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); }
 .ibtn.bell .badge {
   position: absolute;
-  top: 3px;
-  right: 2px;
+  top: -7px;
+  right: -7px;
   box-sizing: border-box;
   min-width: 18px;
   height: 18px;

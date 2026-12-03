@@ -14,6 +14,7 @@ import { PinBuilder } from './builders/PinBuilder.js';
 import { buildPlatforms } from './builders/PlatformBuilder.js';
 import { buildSite } from './builders/SiteBuilder.js';
 import { buildTracks } from './builders/TrackBuilder.js';
+import { buildParking } from './builders/ParkingBuilder.js';
 import { buildTrains } from './builders/TrainBuilder.js';
 import { AnimationManager } from './core/AnimationManager.js';
 import { CameraManager } from './core/CameraManager.js';
@@ -67,6 +68,7 @@ export class Engine {
     const deps = { groups, materials: this.materials, labels: this.labels };
     this.site = buildSite(deps);
     buildTracks(deps);
+    buildParking(deps);
     buildPlatforms(deps);
     this.buildings = buildBuildings(deps);
     this.fobs = buildFobs(deps);

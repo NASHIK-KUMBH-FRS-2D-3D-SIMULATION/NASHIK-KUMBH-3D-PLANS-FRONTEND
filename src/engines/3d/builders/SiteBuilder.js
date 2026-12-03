@@ -39,7 +39,8 @@ export function buildSite({ groups, materials, labels }) {
     park: (w, d) => surface(materials.tex.asphalt(), w, d, 6),
     // Holding areas: light paved ground (no bare earth around the station)
     sand: (w, d) => surface(materials.tex.concrete(), w, d, 5, 0xf6f1e7),
-    ballast: (w, d) => surface(materials.tex.ballast(), w, d, 2),
+    // Railway yards: plain compacted gravel between the tracks (each track has its own ballast bed)
+    yard: (w, d) => surface(materials.tex.concrete(), w, d, 8, 0xc9c2b6),
   };
 
   for (const [x0, y0, x1, y1] of ROADS) {
@@ -249,12 +250,11 @@ export function buildSite({ groups, materials, labels }) {
   const wagGeo = new THREE.BoxGeometry(14, 2.8, 3);
   const tankGeo = new THREE.CylinderGeometry(1.45, 1.45, 13.5, 14);
   for (const [rIdx, [y, a, b, k]] of [
-    [262, 360, 620, 'w'],
+    [262, 410, 620, 'w'],
     [290, 520, 860, 't'],
-    [318, 380, 700, 'w'],
-    [380, 500, 640, 'w'],
-    [412, 700, 840, 't'],
-    [86, 720, 940, 'w'],
+    [380, 575, 780, 'w'],
+    [412, 645, 845, 'w'],
+    [86, 730, 920, 'w'],
   ].entries()) {
     for (let x = a; x < b; x += 15.5) {
       const [X, Z] = toXZ(x + 7, y);

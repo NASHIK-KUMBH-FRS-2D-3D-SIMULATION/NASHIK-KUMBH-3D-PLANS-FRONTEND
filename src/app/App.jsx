@@ -95,40 +95,47 @@ export function App() {
       <h1>Nasik Road Railway Station</h1>
       {/* Crowd simulation lives in the 3D view only */}
       <div className="hdr-center">{mode === '3d' ? <SimStats /> : null}</div>
-      {mode === '3d' ? (
-        <SegmentSwitch
-          className="seg-follow"
-          ariaLabel="Follow fly-through"
-          icon="follow"
-          caption="Follow"
-          value={followActive ? followKind : 'off'}
-          onChange={setFollow}
-          options={[
-            { value: 'off', label: 'Off', title: 'Follow off' },
-            { value: 'inside', label: 'Inside', title: 'Walk inside at eye level: main entrance → platforms → FOBs, end to end' },
-            { value: 'outside', label: 'Outside', title: 'Aerial fly-through: whole station Manmad end → Devlali end, then the regions' },
-          ]}
-        />
-      ) : null}
-      <TextSwitch
-        ariaLabel="3D view"
-        title="Switch between the 2D plan and the 3D digital twin"
-        offLabel="2D"
-        onLabel="3D"
-        checked={mode === '3d'}
-        onChange={(on) => setMode(on ? '3d' : '2d')}
-      />
-      <TextSwitch
-        className="tsw-theme"
-        ariaLabel="Dark theme"
-        title="Light or dark theme"
-        offLabel="Light"
-        onLabel="Dark"
-        offIcon="sun"
-        onIcon="moon"
-        checked={theme === 'dark'}
-        onChange={(on) => setTheme(on ? 'dark' : 'light')}
-      />
+      {/* View controls in one bordered group of cells: Follow (3D only) · 2D / 3D · light / dark */}
+      <div className="hdr-ctl" role="group" aria-label="View">
+        {mode === '3d' ? (
+          <SegmentSwitch
+            className="seg-follow"
+            ariaLabel="Follow fly-through"
+            icon="follow"
+            caption="Follow"
+            value={followActive ? followKind : 'off'}
+            onChange={setFollow}
+            options={[
+              { value: 'off', label: 'Off', title: 'Follow off' },
+              { value: 'inside', label: 'Inside', title: 'Walk inside at eye level: main entrance → platforms → FOBs, end to end' },
+              { value: 'outside', label: 'Outside', title: 'Aerial fly-through: whole station Manmad end → Devlali end, then the regions' },
+            ]}
+          />
+        ) : null}
+        <span className="hdr-cell">
+          <TextSwitch
+            ariaLabel="3D view"
+            title="Switch between the 2D plan and the 3D digital twin"
+            offLabel="2D"
+            onLabel="3D"
+            checked={mode === '3d'}
+            onChange={(on) => setMode(on ? '3d' : '2d')}
+          />
+        </span>
+        <span className="hdr-cell">
+          <TextSwitch
+            className="tsw-theme"
+            ariaLabel="Dark theme"
+            title="Light or dark theme"
+            offLabel="Light"
+            onLabel="Dark"
+            offIcon="sun"
+            onIcon="moon"
+            checked={theme === 'dark'}
+            onChange={(on) => setTheme(on ? 'dark' : 'light')}
+          />
+        </span>
+      </div>
       <span className="hdr-div" aria-hidden="true" />
       {mode === '3d' ? <AlertsBell /> : null}
       <ProfileMenu />

@@ -2,7 +2,7 @@ import { memo, useMemo } from 'react';
 import { cy, LCS } from '../../data/frame.js';
 import { FOBS, rampGeo, RLEN } from '../../data/fobs.js';
 import { CR } from '../../data/ofc.js';
-import { AREAS, BLDS, GATES, PLATS, ROADS, WALKS, YTRK } from '../../data/site.js';
+import { AREAS, BLDS, GATES, GOODS_START, PARCEL_SIDING, PLATS, ROADS, WALKS, YARD_LINKS, YD1_START, YTRK } from '../../data/site.js';
 import { ZM } from '../../data/zones.js';
 
 const NSS = { vectorEffect: 'non-scaling-stroke' };
@@ -38,7 +38,7 @@ export const GroundLayer = memo(function GroundLayer({ cur, near }) {
     return arr;
   }, []);
 
-  const areaFill = { pave: '#94a3b8', park: '#64748b', sand: '#d4a72c', ballast: '#78716c' };
+  const areaFill = { pave: '#94a3b8', park: '#64748b', sand: '#d4a72c', yard: '#a8a29e' };
   const showAllNear = !!cur && near;
 
   return (
@@ -154,7 +154,7 @@ export const GroundLayer = memo(function GroundLayer({ cur, near }) {
               fillOpacity={k === 'sand' ? 0.14 : 0.06}
               stroke={ZM[z].col}
               strokeOpacity={0.6}
-              strokeDasharray={k === 'ballast' ? '5 3' : undefined}
+              strokeDasharray={k === 'yard' ? '5 3' : undefined}
               strokeWidth={1}
               rx={3}
               className={fc}
@@ -198,9 +198,11 @@ export const TracksLayer = memo(function TracksLayer({ cur }) {
       <Track pts={[[-640, 212], [1300, 212]]} lab="PF-2 line" cur={cur} />
       <Track pts={[[-640, 224], [1300, 224]]} lab="PF-1 line" cur={cur} />
       {YTRK.YD1.map((y) => (
-        <Track key={`yd1-${y}`} pts={[[330, y], [880, y]]} z="YD1" cur={cur} />
+        <Track key={`yd1-${y}`} pts={[[YD1_START[y], y], [880, y]]} z="YD1" cur={cur} />
       ))}
-      <Track pts={[[290, 224], [318, 236], [330, 248]]} z="YD1" cur={cur} />
+      {YARD_LINKS.map((l, i) => (
+        <Track key={`yl-${i}`} pts={l.pts} z={l.z} cur={cur} />
+      ))}
       <Track pts={[[880, 248], [1268, 248]]} z="GDS" cur={cur} />
       <rect x={1268} y={244} width={4} height={8} fill="#dc2626" />
       {cur === 'GDS' ? (
@@ -208,20 +210,23 @@ export const TracksLayer = memo(function TracksLayer({ cur }) {
           END SHUNT
         </text>
       ) : null}
+      {/* Goods-shed lines: one continuous run through Yards 2 and 3 */}
       {YTRK.YD2.map((y) => (
-        <Track key={`yd2-${y}`} pts={[[470, y], [660, y]]} z="YD2" cur={cur} />
-      ))}
-      {YTRK.YD3.map((y) => (
-        <Track key={`yd3-${y}`} pts={[[680, y], [870, y]]} z="YD3" cur={cur} />
+        <g key={`gs-${y}`}>
+          <Track pts={[[GOODS_START[y], y], [670, y]]} z="YD2" cur={cur} />
+          <Track pts={[[670, y], [870, y]]} z="YD3" cur={cur} />
+          <rect x={870} y={y - 4} width={4} height={8} fill="#dc2626" />
+        </g>
       ))}
       {YTRK.YD4.map((y) => (
-        <Track key={`yd4-${y}`} pts={[[700, y], [960, y]]} z="YD4" cur={cur} />
+        <Track key={`yd4-${y}`} pts={[[720, y], [940, y]]} z="YD4" cur={cur} />
       ))}
-      <Track pts={[[680, 116], [696, 96], [700, 86]]} z="YD4" cur={cur} />
-      <Track pts={[[-300, 224], [-330, 236], [-334, 316], [-476, 316]]} z="PCL" cur={cur} />
+      <rect x={716} y={82} width={4} height={8} fill="#dc2626" />
+      <Track pts={PARCEL_SIDING} z="PCL" cur={cur} />
+      <rect x={-337} y={312} width={4} height={8} fill="#dc2626" />
       {cur === 'PCL' ? (
         <text x={-470} y={324} fontSize={5} className="lab2 rl fade on">
-          PARCEL TRACK (SIDING)
+          PARCEL SIDING (buffer stop at the parcel office)
         </text>
       ) : null}
     </g>
