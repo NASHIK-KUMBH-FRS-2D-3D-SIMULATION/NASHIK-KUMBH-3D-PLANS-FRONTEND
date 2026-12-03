@@ -1,6 +1,6 @@
 # Nashik Road 3D — Indian Railways Engineering Upgrade: Inspection Report & Staged Plan
 
-Status: **Stage 0 (inspection) complete. Stage 1 (datum, gauge, platform ramps and markings) and the clearance validator (`src/domain/engineeringChecks.js`) are implemented. Shelter, FOB, sign and train styling follow the user-supplied reference images. Member sizes remain ERR-NV.**
+Status: **Stages 0–3 done:** inspection; datum, gauge and platform fixes; clearance validator (`src/domain/engineeringChecks.js`); component registry (`src/data/engineeringRegistry.js`). **Stages 4–7 partly done:** pitched shelter and FOB roofs on trusses; FOB plate girders and piers; stairs with flights and landings; OHE insulators, steady arms, stagger and earth wire; building plinths, parapets, chhajjas and downpipes. Member sizes stay ERR-NV until the RDSO and project drawings are supplied. Platform level set to 0.84 m on 03 Dec 2026.
 Prepared 03 Dec 2026. The master plan is treated as fixed; nothing in this report moves an asset.
 
 ---

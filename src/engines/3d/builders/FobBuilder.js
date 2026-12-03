@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { cy } from '../../../data/frame.js';
 import { FOBS } from '../../../data/fobs.js';
-import { addBox, addMesh, addSlope, baseAt, DECK_D, DT, PH, ZS } from './helpers3d.js';
+import { addBox, addMesh, addSlope, baseAt, DECK_D, DT, mergeStatic, PH, ZS } from './helpers3d.js';
 
 /**
  * Builds the 5 Indian Railways FOBs: concrete decks, steel railings, solid roof sheets,
@@ -400,6 +400,9 @@ export function buildFobs({ groups, materials, labels }) {
     }
   };
   update(0);
+
+  // Fold the static FOB structure into one mesh per material (lift cars keep moving)
+  mergeStatic(groups.fob, (o) => !!o.userData.lift);
 
   return { lifts, journeys, update };
 }

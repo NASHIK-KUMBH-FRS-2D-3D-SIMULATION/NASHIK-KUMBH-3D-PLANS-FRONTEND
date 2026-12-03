@@ -222,3 +222,25 @@
 - The shelter roof follows at 5.54 m (still 4.7 m above the platform). `LEVEL_BASIS` text updated.
 - The CCTV coverage engine uses the same value; all coverage tests still pass.
 - Engineering checks: 8 pass. The only remaining conflict is the master-plan coping distance (4.8 m against 1670–1680 mm).
+
+## Engineering upgrade — registry, FOBs, stairs, OHE, buildings (plan unchanged)
+- **Component registry:** new `src/data/engineeringRegistry.js` covers 24 component types across all 15 engineering groups, each with the 21 required fields.
+  - Each value is quoted from IRSOD BG 2022 / IRWM Jan 2026 with clause, or marked PROJECT-SPECIFIC, MODEL ASSUMPTION, or "ENGINEERING REFERENCE REQUIRED – NOT VERIFIED".
+  - No RDSO drawing number is cited anywhere.
+  - Test: `engineeringRegistry.test.js`.
+- **FOBs:**
+  - Pitched blue corrugated roofs on steel trusses. The horizontal bottom chord stays at the old roof level, so hung JBs and cable runs are unchanged.
+  - Top chords, king posts, diagonals, ridge cap, eave gutters and sawtooth valance.
+  - Plate girders with bottom and top flanges and web stiffeners, all within the shared 0.6 m structural depth (FOB clearance check still passes).
+  - Piers on concrete pedestals with cap plates.
+- **Stairs** (same footprints):
+  - flights of at most 12 risers (about 160 mm) on 300 mm treads, with level landings between
+  - waist slab and steel stringers per flight, posts under each landing
+  - handrails following flights and landings
+  - Walkers follow the landings. Proportions are flagged as not verified.
+- **OHE:**
+  - brown porcelain insulators where the bracket and register tubes meet each mast
+  - steady arms holding the contact wire at a ±200 mm alternating stagger (IRSOD Ch V-A item 3(i) limit), with droppers following the stagger
+  - messenger supports, and an earth wire along the mast tops
+- **Buildings** (solid blocks, footprints unchanged): plinth band, 0.9 m parapet with coping, chhajja over each window row, and downpipes at the corners and about every 15 m.
+- **Performance:** new `mergeStatic()` in `helpers3d.js` folds the static FOB structure into one mesh per material, taking FOB meshes from 1,688 to 57. Frame time is about 31 ms near ground and 36 ms in the overview (was 44 / 55 ms before the merge).

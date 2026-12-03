@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { KY } from '../../../data/frame.js';
 import { FOBS } from '../../../data/fobs.js';
 import { PLATS } from '../../../data/site.js';
@@ -90,4 +91,39 @@ export function addSlope(xa, xb, ha, hb, y0, y1, th, mat, parent) {
   const m = addMesh(geo, mat, (xa + xb) / 2, (ha + hb) / 2 - th / 2, ((y0 + y1) / 2) * ZS, parent);
   m.rotation.z = Math.atan2(hb - ha, xb - xa);
   return m;
+}
+
+/**
+ * Merge the static meshes under `root` into one mesh per material (and shadow flag), to cut
+ * draw calls. Instanced meshes, multi-material meshes and anything `keep` selects (moving parts)
+ * are left as they are. Call once at build time, before the first render.
+ * @param {THREE.Object3D} root
+ * @param {(o: THREE.Mesh) => boolean} [keep]
+ */
+export function mergeStatic(root, keep = () => false) {
+  root.updateMatrixWorld(true);
+  const inv = root.matrixWorld.clone().invert();
+  const victims = [];
+  root.traverse((o) => {
+    if (o.isMesh && !o.isInstancedMesh && !Array.isArray(o.material) && !keep(o)) victims.push(o);
+  });
+  const buckets = new Map();
+  for (const o of victims) {
+    const geo = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone();
+    for (const name of Object.keys(geo.attributes)) if (!['position', 'normal', 'uv'].includes(name)) geo.deleteAttribute(name);
+    geo.morphAttributes = {};
+    geo.applyMatrix4(new THREE.Matrix4().multiplyMatrices(inv, o.matrixWorld));
+    const key = `${o.material.uuid}|${o.castShadow}|${Object.keys(geo.attributes).sort().join()}`;
+    if (!buckets.has(key)) buckets.set(key, { mat: o.material, shadow: o.castShadow, geos: [] });
+    buckets.get(key).geos.push(geo);
+    o.removeFromParent();
+  }
+  for (const { mat, shadow, geos } of buckets.values()) {
+    const merged = mergeGeometries(geos, false);
+    geos.forEach((g) => g.dispose());
+    const m = new THREE.Mesh(merged, mat);
+    m.castShadow = shadow;
+    m.receiveShadow = true;
+    root.add(m);
+  }
 }
