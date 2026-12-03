@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { CR } from '../../../data/ofc.js';
 import { BLDS } from '../../../data/site.js';
-import { MAIN_HALL } from '../../../data/structures.js';
+import { ENTRANCE, MAIN_HALL } from '../../../data/structures.js';
 import { addBox, ZS } from './helpers3d.js';
 import { titleCase } from './LabelBuilder.js';
 
@@ -35,7 +35,7 @@ export function buildBuildings({ groups, materials, labels }) {
   /** Box in world metres from plan extents (x m, y plan units) and heights. */
   const box = (x0, y0, x1, y1, h0, h1) =>
     new THREE.BoxGeometry(x1 - x0, h1 - h0, (y1 - y0) * ZS).translate((x0 + x1) / 2, (h0 + h1) / 2, ((y0 + y1) / 2) * ZS);
-  const buildingDetails = (x0, y0, x1, y1, h, doors = []) => {
+  const buildingDetails = (x0, y0, x1, y1, h, doors = [], pitched = false) => {
     const u = 1 / ZS; // metres → plan units across track
     // Plinth band round the outside (interior floors stay clear), open at doorways
     const along = (a, b) => doors.reduce((iv, [g0, g1]) => iv.flatMap(([s, e]) => (g1 <= s || g0 >= e ? [[s, e]] : [[s, g0], [g1, e]].filter(([m, n]) => n - m > 0.05))), [[a, b]]);
@@ -46,11 +46,17 @@ export function buildBuildings({ groups, materials, labels }) {
     ];
     const floor = [box(x0 + 0.05, y0 + 0.05 * u, x1 - 0.05, y1 - 0.05 * u, 0.01, 0.04)];
     const trim = [];
-    // Parapet 0.9 m high, 0.2 m thick, with a projecting coping
-    trim.push(box(x0, y0, x1, y0 + 0.2 * u, h, h + 0.9), box(x0, y1 - 0.2 * u, x1, y1, h, h + 0.9));
-    trim.push(box(x0, y0, x0 + 0.2, y1, h, h + 0.9), box(x1 - 0.2, y0, x1, y1, h, h + 0.9));
-    trim.push(box(x0 - 0.05, y0 - 0.05 * u, x1 + 0.05, y0 + 0.25 * u, h + 0.9, h + 0.98));
-    trim.push(box(x0 - 0.05, y1 - 0.25 * u, x1 + 0.05, y1 + 0.05 * u, h + 0.9, h + 0.98));
+    // Parapet 0.9 m high, 0.2 m thick, with a projecting coping (flat roofs); a cornice band under
+    // the eaves of a pitched roof
+    if (!pitched) {
+      trim.push(box(x0, y0, x1, y0 + 0.2 * u, h, h + 0.9), box(x0, y1 - 0.2 * u, x1, y1, h, h + 0.9));
+      trim.push(box(x0, y0, x0 + 0.2, y1, h, h + 0.9), box(x1 - 0.2, y0, x1, y1, h, h + 0.9));
+      trim.push(box(x0 - 0.05, y0 - 0.05 * u, x1 + 0.05, y0 + 0.25 * u, h + 0.9, h + 0.98));
+      trim.push(box(x0 - 0.05, y1 - 0.25 * u, x1 + 0.05, y1 + 0.05 * u, h + 0.9, h + 0.98));
+    } else {
+      trim.push(box(x0 - 0.12, y0 - 0.12 * u, x1 + 0.12, y0 + 0.1 * u, h - 0.35, h - 0.1), box(x0 - 0.12, y1 - 0.1 * u, x1 + 0.12, y1 + 0.12 * u, h - 0.35, h - 0.1));
+      trim.push(box(x0 - 0.12, y0, x0 + 0.1, y1, h - 0.35, h - 0.1), box(x1 - 0.1, y0, x1 + 0.12, y1, h - 0.35, h - 0.1));
+    }
     // Chhajja 0.6 m deep over each window row (facade storeys are 3.6 m)
     for (let k = 0; k * 3.6 + 2.75 < h - 0.4; k++) {
       const z = k * 3.6 + 2.75;
@@ -156,7 +162,8 @@ export function buildBuildings({ groups, materials, labels }) {
       t.repeat.set(Math.max(1, rep / 9), Math.max(1, Math.round(h / 3.6)));
       return t;
     };
-    const glass = !!b.indoor && b.n !== 'Main station building';
+    // Glass only for Nashik Road's halls inside its building; elsewhere the station building is solid
+    const glass = !!b.indoor && b.n !== 'Main station building' && !ENTRANCE;
     const matOpts = {
       transparent: glass,
       opacity: glass ? 0.5 : 1,
@@ -187,12 +194,12 @@ export function buildBuildings({ groups, materials, labels }) {
         buildingMeshes.push({ mesh: wing, isIndoor: false });
       }
       for (const mesh of buildConcourse(b, h, roofMat)) buildingMeshes.push({ mesh, isIndoor: false });
-      for (const dm of buildingDetails(b.x0, b.y0, x1, b.y1, h, [[MAIN_HALL.door0, MAIN_HALL.door1]])) buildingMeshes.push({ mesh: dm, isIndoor: false });
+      for (const dm of buildingDetails(b.x0, b.y0, x1, b.y1, h, [[MAIN_HALL.door0, MAIN_HALL.door1]], !!b.roof)) buildingMeshes.push({ mesh: dm, isIndoor: false });
     } else {
       const m = addBox(b.x0, b.y0, x1, b.y1, 0, h, mats, groups.struct);
       if (glass) m.castShadow = false;
       buildingMeshes.push({ mesh: m, isIndoor: glass });
-      if (!glass) for (const dm of buildingDetails(b.x0, b.y0, x1, b.y1, h)) buildingMeshes.push({ mesh: dm, isIndoor: false });
+      if (!glass) for (const dm of buildingDetails(b.x0, b.y0, x1, b.y1, h, [], !!b.roof)) buildingMeshes.push({ mesh: dm, isIndoor: false });
     }
 
     if (b.rooms) {

@@ -109,3 +109,6 @@ export const PF1_BLOCKS = Object.freeze([WASHROOM_PF1, RPF_PF1, POST_PF1]);
 
 /** Station frontage canopy (plan coords) and its level band (m). Model assumption. */
 export const FRONTAGE_CANOPY = Object.freeze({ x0: -330, x1: 110, y0: 271, y1: 282, z0: 4.4, z1: 4.6 });
+
+/** Main entrance form of the other stations (Nashik Road's entrance is built from MAIN_HALL as photographed). */
+export const ENTRANCE = null;

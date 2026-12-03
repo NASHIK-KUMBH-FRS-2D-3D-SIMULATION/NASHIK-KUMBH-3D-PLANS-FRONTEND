@@ -2,9 +2,9 @@ import * as THREE from 'three';
 import { EYE, DT, PH, ZS } from '../builders/helpers3d.js';
 import { LCS, TRACK_BAND, WORLD, X_LIMITS } from '../../../data/frame.js';
 import { FOBS } from '../../../data/fobs.js';
-import { BLDS, PLATS, WALKS } from '../../../data/site.js';
+import { PLATS, WALKS } from '../../../data/site.js';
 import { STATION_ID } from '../../../data/station.js';
-import { MAIN_HALL } from '../../../data/structures.js';
+import { ENTRANCE } from '../../../data/structures.js';
 import { LANES } from '../simulation/platformLanes.js';
 import { avoidObstacles } from './walkAvoid.js';
 
@@ -150,26 +150,27 @@ function platformOrder() {
 function genericInside(links) {
   const V = (x, y, h) => new THREE.Vector3(x, h + EYE, y * ZS);
   const walk = { curve: 'centripetal', lookAhead: 9 };
-  const bld = BLDS.find((b) => b.n === 'Main station building');
   const plats = platformOrder();
-  if (!bld || !MAIN_HALL || !plats.length) return [];
-  const cx = (MAIN_HALL.door0 + MAIN_HALL.door1) / 2;
+  if (!ENTRANCE || !ENTRANCE.path.length || !plats.length) return [];
   const first = plats[0];
   const segs = [];
-  const inPts = [V(cx, bld.y1 + 50, 0.1), V(cx, bld.y1 + 24, 0.1), V(cx, bld.y1 + 6, 0.1), V(cx, bld.y1, 0.05), V(cx, (bld.y0 + bld.y1) / 2, 0.05), V(cx, bld.y0, 0.05)];
-  let at; // current [x, y] on a platform
-  if (first.band === 'PF1' && first.p.y1 > bld.y0 - 12) {
-    inPts.push(V(cx, bld.y0 - 2.4, 0.07), V(cx, first.p.y1 - 1, PH), V(cx - 4, first.y, PH));
-    at = [cx - 4, first.y];
-    segs.push({ n: `Main entrance → concourse → ${first.p.lab.split(' · ')[0].toLowerCase().replace(/^\w/, (c) => c.toUpperCase())}`, p: inPts, sp: 2.2, ...walk });
-  } else {
-    // Building set back from the platforms: out of the concourse onto the ground in front of the tracks
-    inPts.push(V(cx, bld.y0 - 6, 0.1));
-    segs.push({ n: 'Main entrance → concourse → platform side', p: inPts, sp: 2.2, ...walk });
-    at = [cx, bld.y0 - 6];
-  }
+  // The station's own way in (porch and concourse, entry gate, or lane to the foot crossing)
+  const lvl = { g: 0.1, f: 0.45, p: PH };
+  const path = ENTRANCE.path;
+  const end = path[path.length - 1];
+  const inPts = path.map(([x, y, l]) => V(x, y, lvl[l]));
   const name = (q) => q.p.lab.split(' · ')[0].toLowerCase().replace(/(^|\s)\w/g, (c) => c.toUpperCase());
-  let onGround = !(first.band === 'PF1' && first.p.y1 > bld.y0 - 12);
+  const how = { heritage: 'porch → booking hall', porch: 'porch → concourse', gateway: 'forecourt → entry gate', halt: 'lane → booking window' }[ENTRANCE.style];
+  let at; // current [x, y]
+  let onGround = end[2] !== 'p';
+  if (!onGround) {
+    inPts.push(V(end[0] - 4, first.y, PH));
+    at = [end[0] - 4, first.y];
+    segs.push({ n: `Main entrance: ${how} → ${name(first)}`, p: inPts, sp: 2.2, ...walk });
+  } else {
+    segs.push({ n: `Main entrance: ${how}`, p: inPts, sp: 2.2, ...walk });
+    at = [end[0], end[1]];
+  }
   for (let i = onGround ? 0 : 1; i < plats.length; i++) {
     const to = plats[i];
     const from = onGround ? null : plats[i - 1];

@@ -1,10 +1,11 @@
 import * as THREE from 'three';
 import { BOARD } from '../../../data/station.js';
 import { GATES } from '../../../data/gates.js';
-import { BLDS, PLATS } from '../../../data/site.js';
+import { PLATS } from '../../../data/site.js';
 import { MAIN_HALL, POST_PF1, RPF_PF1, shelterSegments, WASHROOM_PF1 } from '../../../data/structures.js';
 import { addBox, PH, ROOF, shelterProfile, toXZ, ZS } from './helpers3d.js';
 import { underSteel } from './roofKit.js';
+import { buildEntrance } from './EntranceBuilder.js';
 
 /**
  * Nashik Road station identity, replicated from site photographs supplied by the user:
@@ -24,12 +25,8 @@ const DEV = '"Noto Sans Devanagari", "Mangal", "Nirmala UI", sans-serif';
 const LAT = '"Plus Jakarta Sans", "Segoe UI", Arial, sans-serif';
 
 const NK = BOARD.id === 'nashik';
-/** The station building the entrance belongs to (Nashik Road: x −59…32, forecourt face at plan y 330). */
-const MAIN_BLD = BLDS.find((b) => b.n === 'Main station building');
-/** Main entrance: Nashik Road as photographed; elsewhere the same design across the concourse. */
-const ENTRY = NK ? { x0: -30, x1: 4, face: 330 } : { x0: MAIN_HALL.x0 - 2, x1: MAIN_HALL.x1 + 2, face: MAIN_BLD.y1 };
-/** Station-side platform (steps up to it at the platform doorway). */
-const PF1 = PLATS.find((p) => p.z === 'PF1');
+/** Main entrance on the Main Station Building (x −59…32), forecourt face at plan y 330. */
+const ENTRY = { x0: -30, x1: 4, face: 330 };
 /** Post office footprint (plan) and bus stand footprint (plan). */
 const POST = POST_PF1;
 const RPF = RPF_PF1;
@@ -95,236 +92,238 @@ export function buildStationIdentity({ groups, materials, labels }) {
   const steel = materials.standard(0xb8bec6, { metalness: 0.6, roughness: 0.4 });
   const dark = materials.standard(0x1f2937, { roughness: 0.6 });
 
-  // ---------------- Main entrance ----------------
-  const fx0 = ENTRY.x0;
-  const fx1 = ENTRY.x1;
-  const W = fx1 - fx0;
-  const zFace = ENTRY.face * ZS;
-  const stoneTex = tex(1024, 400, (g, w, h) => {
-    g.fillStyle = '#dcdcd6';
-    g.fillRect(0, 0, w, h);
-    const r = (s) => ((Math.sin(s * 12.9898) * 43758.5453) % 1 + 1) % 1;
-    for (let i = 0; i < 900; i++) {
-      g.fillStyle = `rgba(120,120,112,${0.05 + r(i) * 0.08})`;
-      g.fillRect(r(i + 1) * w, r(i + 2) * h, 2 + r(i + 3) * 18, 1 + r(i + 4) * 6);
-    }
-    g.strokeStyle = 'rgba(150,150,142,0.55)';
-    g.lineWidth = 2;
-    for (let y = 40; y < h; y += 46) {
+  // Main entrance: Nashik Road's as photographed; the other stations' own (EntranceBuilder.js)
+  if (NK) {
+    // ---------------- Main entrance ----------------
+    const fx0 = ENTRY.x0;
+    const fx1 = ENTRY.x1;
+    const W = fx1 - fx0;
+    const zFace = ENTRY.face * ZS;
+    const stoneTex = tex(1024, 400, (g, w, h) => {
+      g.fillStyle = '#dcdcd6';
+      g.fillRect(0, 0, w, h);
+      const r = (s) => ((Math.sin(s * 12.9898) * 43758.5453) % 1 + 1) % 1;
+      for (let i = 0; i < 900; i++) {
+        g.fillStyle = `rgba(120,120,112,${0.05 + r(i) * 0.08})`;
+        g.fillRect(r(i + 1) * w, r(i + 2) * h, 2 + r(i + 3) * 18, 1 + r(i + 4) * 6);
+      }
+      g.strokeStyle = 'rgba(150,150,142,0.55)';
+      g.lineWidth = 2;
+      for (let y = 40; y < h; y += 46) {
+        g.beginPath();
+        g.moveTo(0, y);
+        g.lineTo(w, y);
+        g.stroke();
+      }
+      // Grilled window row (photo: nine square windows above the canopy)
+      const wy = h * 0.2;
+      for (let i = 0; i < 9; i++) {
+        const x = 120 + i * 92;
+        g.fillStyle = '#e8e8e3';
+        g.fillRect(x - 6, wy - 6, 62, 74);
+        g.fillStyle = '#3a3f45';
+        g.fillRect(x, wy, 50, 62);
+        g.strokeStyle = '#9aa0a6';
+        g.lineWidth = 1.5;
+        for (let k = 0; k <= 50; k += 8) {
+          g.beginPath();
+          g.moveTo(x + k, wy);
+          g.lineTo(x + k, wy + 62);
+          g.stroke();
+        }
+        for (let k = 0; k <= 62; k += 8) {
+          g.beginPath();
+          g.moveTo(x, wy + k);
+          g.lineTo(x + 50, wy + k);
+          g.stroke();
+        }
+      }
+      // CR emblem
+      g.strokeStyle = '#b9bab3';
+      g.lineWidth = 6;
       g.beginPath();
-      g.moveTo(0, y);
-      g.lineTo(w, y);
+      g.arc(w / 2, h * 0.08 + 6, 26, 0, Math.PI * 2);
       g.stroke();
+      g.fillStyle = '#b9bab3';
+      g.font = `bold 30px ${LAT}`;
+      g.textAlign = 'center';
+      g.textBaseline = 'middle';
+      g.fillText('CR', w / 2, h * 0.08 + 7);
+    });
+    const stoneMat = mat(stoneTex, { roughness: 0.85 });
+    const frontH = 13.5;
+    // Frontispiece proud of the facade, with the window row and emblem; two fins carry the rooftop board
+    // Open doorway (MAIN_HALL.door0…door1) into the concourse: piers either side, the block above it
+    const frontMat = materials.standard(0xd9d9d3, { roughness: 0.9 });
+    const fy0 = ENTRY.face - 1.5 / ZS;
+    const fy1 = ENTRY.face + 0.6 / ZS;
+    for (const [a, c, h0, h1] of [
+      [fx0, MAIN_HALL.door0, 0, frontH],
+      [MAIN_HALL.door1, fx1, 0, frontH],
+      [MAIN_HALL.door0, MAIN_HALL.door1, MAIN_HALL.doorH + 0.2, frontH],
+    ]) {
+      addBox(a, fy0, c, fy1, h0, h1, frontMat, root).castShadow = true;
     }
-    // Grilled window row (photo: nine square windows above the canopy)
-    const wy = h * 0.2;
-    for (let i = 0; i < 9; i++) {
-      const x = 120 + i * 92;
-      g.fillStyle = '#e8e8e3';
-      g.fillRect(x - 6, wy - 6, 62, 74);
-      g.fillStyle = '#3a3f45';
-      g.fillRect(x, wy, 50, 62);
-      g.strokeStyle = '#9aa0a6';
-      g.lineWidth = 1.5;
-      for (let k = 0; k <= 50; k += 8) {
-        g.beginPath();
-        g.moveTo(x + k, wy);
-        g.lineTo(x + k, wy + 62);
-        g.stroke();
-      }
-      for (let k = 0; k <= 62; k += 8) {
-        g.beginPath();
-        g.moveTo(x, wy + k);
-        g.lineTo(x + 50, wy + k);
-        g.stroke();
-      }
+    const faceTex = new THREE.Mesh(new THREE.PlaneGeometry(W, frontH - 5.4), stoneMat);
+    faceTex.position.set((fx0 + fx1) / 2, 5.4 + (frontH - 5.4) / 2, zFace + 0.62);
+    root.add(faceTex);
+    for (const x of [fx0 + 9, fx1 - 9]) addBox(x - 0.7, ENTRY.face - 1.2 / ZS, x + 0.7, ENTRY.face + 1.4 / ZS, 0, frontH + 2.4, materials.standard(0xe2e2dc, { roughness: 0.9 }), root);
+    // Doorway soffit and reveals, and steps up from the frontage to Platform 1 at the platform doorway
+    addBox(MAIN_HALL.door0, fy0, MAIN_HALL.door1, fy1, MAIN_HALL.doorH, MAIN_HALL.doorH + 0.2, materials.standard(0x5b4a3f, { roughness: 0.7 }), root, false);
+    const stepMat = materials.standard(0xc9c6c0, { roughness: 0.9 });
+    const nSteps = 7;
+    for (let k = 1; k <= nSteps; k++) {
+      // Step k: top at frontage level + k risers, running from the platform edge (y 270) out to y_k
+      const yk = 279 - ((k - 1) * 8) / nSteps;
+      addBox(MAIN_HALL.door0, 270, MAIN_HALL.door1, yk, 0, 0.07 + ((PH - 0.07) * k) / nSteps, stepMat, root);
     }
-    // CR emblem
-    g.strokeStyle = '#b9bab3';
-    g.lineWidth = 6;
-    g.beginPath();
-    g.arc(w / 2, h * 0.08 + 6, 26, 0, Math.PI * 2);
-    g.stroke();
-    g.fillStyle = '#b9bab3';
-    g.font = `bold 30px ${LAT}`;
-    g.textAlign = 'center';
-    g.textBaseline = 'middle';
-    g.fillText('CR', w / 2, h * 0.08 + 7);
-  });
-  const stoneMat = mat(stoneTex, { roughness: 0.85 });
-  // Frontispiece height: Nashik Road's 13.5 m, or the building's own height plus the parapet band
-  const frontH = NK ? 13.5 : MAIN_BLD.h + 2.6;
-  // Frontispiece proud of the facade, with the window row and emblem; two fins carry the rooftop board
-  // Open doorway (MAIN_HALL.door0…door1) into the concourse: piers either side, the block above it
-  const frontMat = materials.standard(0xd9d9d3, { roughness: 0.9 });
-  const fy0 = ENTRY.face - 1.5 / ZS;
-  const fy1 = ENTRY.face + 0.6 / ZS;
-  for (const [a, c, h0, h1] of [
-    [fx0, MAIN_HALL.door0, 0, frontH],
-    [MAIN_HALL.door1, fx1, 0, frontH],
-    [MAIN_HALL.door0, MAIN_HALL.door1, MAIN_HALL.doorH + 0.2, frontH],
-  ]) {
-    addBox(a, fy0, c, fy1, h0, h1, frontMat, root).castShadow = true;
-  }
-  const faceTex = new THREE.Mesh(new THREE.PlaneGeometry(W, frontH - 5.4), stoneMat);
-  faceTex.position.set((fx0 + fx1) / 2, 5.4 + (frontH - 5.4) / 2, zFace + 0.62);
-  root.add(faceTex);
-  for (const x of NK ? [fx0 + 9, fx1 - 9] : [fx0 + W * 0.22, fx1 - W * 0.22]) addBox(x - 0.7, ENTRY.face - 1.2 / ZS, x + 0.7, ENTRY.face + 1.4 / ZS, 0, frontH + 2.4, materials.standard(0xe2e2dc, { roughness: 0.9 }), root);
-  // Doorway soffit and reveals, and steps up from the frontage to Platform 1 at the platform doorway
-  addBox(MAIN_HALL.door0, fy0, MAIN_HALL.door1, fy1, MAIN_HALL.doorH, MAIN_HALL.doorH + 0.2, materials.standard(0x5b4a3f, { roughness: 0.7 }), root, false);
-  const stepMat = materials.standard(0xc9c6c0, { roughness: 0.9 });
-  const nSteps = 7;
-  // From the platform's back edge out towards the building (Nashik Road: y 270 → 279)
-  const [sy0, sy1] = NK ? [270, 279] : PF1 ? [PF1.y1, Math.min(PF1.y1 + 0.3 / ZS * nSteps, MAIN_BLD.y0 - 0.2)] : [0, 0];
-  for (let k = 1; sy1 > sy0 && k <= nSteps; k++) {
-    // Step k: top at frontage level + k risers, running from the platform edge out to y_k
-    const yk = sy1 - ((k - 1) * (sy1 - sy0 - 1)) / nSteps;
-    addBox(MAIN_HALL.door0, sy0, MAIN_HALL.door1, yk, 0, 0.07 + ((PH - 0.07) * k) / nSteps, stepMat, root);
-  }
 
-  // Rooftop name board: white with blue lettering
-  const roofBoard = tex(2048, 180, (g, w, h) => {
-    g.fillStyle = '#f4f6f8';
-    g.fillRect(0, 0, w, h);
-    g.fillStyle = '#1f4fa3';
-    g.textBaseline = 'middle';
-    g.font = `bold 122px ${DEV}`;
-    g.textAlign = 'left';
-    g.fillText(BOARD.pair, 40, h / 2 + 6, w * 0.56);
-    g.font = `800 118px ${LAT}`;
-    g.textAlign = 'right';
-    g.fillText(BOARD.en, w - 40, h / 2 + 4, w * 0.38);
-  });
-  board(mat(roofBoard), W - 4, 2.3, (fx0 + fx1) / 2, frontH + 1.3, zFace + 1.45, 0, false);
-  // Indian Railways roundel and Central Railway board above it
-  const roundel = tex(256, 256, (g, w, h) => {
-    g.clearRect(0, 0, w, h);
-    g.fillStyle = '#c62828';
-    g.beginPath();
-    g.arc(w / 2, h / 2, 124, 0, Math.PI * 2);
-    g.fill();
-    g.fillStyle = '#e9d7b0';
-    g.beginPath();
-    g.arc(w / 2, h / 2, 80, 0, Math.PI * 2);
-    g.fill();
-    g.fillStyle = '#ffffff';
-    g.font = `bold 22px ${LAT}`;
-    g.textAlign = 'center';
-    g.fillText('INDIAN RAILWAYS', w / 2, 40);
-    g.font = `bold 22px ${DEV}`;
-    g.fillText('भारतीय रेल', w / 2, 232);
-    // Locomotive front in the centre of the roundel
-    g.fillStyle = '#7a5a2a';
-    g.fillRect(w / 2 - 34, h / 2 - 30, 68, 50);
-    g.fillStyle = '#e9d7b0';
-    g.fillRect(w / 2 - 24, h / 2 - 22, 48, 18);
-    g.fillStyle = '#7a5a2a';
-    for (const dx of [-22, 22]) {
+    // Rooftop name board: white with blue lettering
+    const roofBoard = tex(2048, 180, (g, w, h) => {
+      g.fillStyle = '#f4f6f8';
+      g.fillRect(0, 0, w, h);
+      g.fillStyle = '#1f4fa3';
+      g.textBaseline = 'middle';
+      g.font = `bold 122px ${DEV}`;
+      g.textAlign = 'left';
+      g.fillText(BOARD.pair, 40, h / 2 + 6, w * 0.56);
+      g.font = `800 118px ${LAT}`;
+      g.textAlign = 'right';
+      g.fillText(BOARD.en, w - 40, h / 2 + 4, w * 0.38);
+    });
+    board(mat(roofBoard), W - 4, 2.3, (fx0 + fx1) / 2, frontH + 1.3, zFace + 1.45, 0, false);
+    // Indian Railways roundel and Central Railway board above it
+    const roundel = tex(256, 256, (g, w, h) => {
+      g.clearRect(0, 0, w, h);
+      g.fillStyle = '#c62828';
       g.beginPath();
-      g.arc(w / 2 + dx, h / 2 + 30, 11, 0, Math.PI * 2);
+      g.arc(w / 2, h / 2, 124, 0, Math.PI * 2);
       g.fill();
+      g.fillStyle = '#e9d7b0';
+      g.beginPath();
+      g.arc(w / 2, h / 2, 80, 0, Math.PI * 2);
+      g.fill();
+      g.fillStyle = '#ffffff';
+      g.font = `bold 22px ${LAT}`;
+      g.textAlign = 'center';
+      g.fillText('INDIAN RAILWAYS', w / 2, 40);
+      g.font = `bold 22px ${DEV}`;
+      g.fillText('भारतीय रेल', w / 2, 232);
+      // Locomotive front in the centre of the roundel
+      g.fillStyle = '#7a5a2a';
+      g.fillRect(w / 2 - 34, h / 2 - 30, 68, 50);
+      g.fillStyle = '#e9d7b0';
+      g.fillRect(w / 2 - 24, h / 2 - 22, 48, 18);
+      g.fillStyle = '#7a5a2a';
+      for (const dx of [-22, 22]) {
+        g.beginPath();
+        g.arc(w / 2 + dx, h / 2 + 30, 11, 0, Math.PI * 2);
+        g.fill();
+      }
+    });
+    board(materials.standard(0xffffff, { map: roundel, transparent: true, alphaTest: 0.4 }), 3.2, 3.2, (fx0 + fx1) / 2 - 3, frontH + 4.3, zFace + 1.42, 0, false);
+    const crBoard = tex(256, 128, (g, w, h) => {
+      g.fillStyle = '#1f4fa3';
+      g.fillRect(0, 0, w, h);
+      g.strokeStyle = '#ffffff';
+      g.lineWidth = 4;
+      g.strokeRect(5, 5, w - 10, h - 10);
+      g.fillStyle = '#ffffff';
+      g.textAlign = 'center';
+      g.font = `bold 26px ${DEV}`;
+      g.fillText('मध्य रेल्वे', w / 2, 38);
+      g.fillText('मध्य रेल', w / 2, 70);
+      g.font = `bold 20px ${LAT}`;
+      g.fillText('CENTRAL RAILWAY', w / 2, 104);
+    });
+    board(mat(crBoard), 4.2, 2.1, (fx0 + fx1) / 2 + 1.2, frontH + 3.7, zFace + 1.42, 0, false);
+    for (const x of [(fx0 + fx1) / 2 - 3, (fx0 + fx1) / 2 + 1.2]) {
+      const post = new THREE.Mesh(new THREE.BoxGeometry(0.12, 2.6, 0.12), steel);
+      post.position.set(x, frontH + 2.6, zFace + 1.35);
+      root.add(post);
     }
-  });
-  board(materials.standard(0xffffff, { map: roundel, transparent: true, alphaTest: 0.4 }), 3.2, 3.2, (fx0 + fx1) / 2 - 3, frontH + 4.3, zFace + 1.42, 0, false);
-  const crBoard = tex(256, 128, (g, w, h) => {
-    g.fillStyle = '#1f4fa3';
-    g.fillRect(0, 0, w, h);
-    g.strokeStyle = '#ffffff';
-    g.lineWidth = 4;
-    g.strokeRect(5, 5, w - 10, h - 10);
-    g.fillStyle = '#ffffff';
-    g.textAlign = 'center';
-    g.font = `bold 26px ${DEV}`;
-    g.fillText('मध्य रेल्वे', w / 2, 38);
-    g.fillText('मध्य रेल', w / 2, 70);
-    g.font = `bold 20px ${LAT}`;
-    g.fillText('CENTRAL RAILWAY', w / 2, 104);
-  });
-  board(mat(crBoard), 4.2, 2.1, (fx0 + fx1) / 2 + 1.2, frontH + 3.7, zFace + 1.42, 0, false);
-  for (const x of [(fx0 + fx1) / 2 - 3, (fx0 + fx1) / 2 + 1.2]) {
-    const post = new THREE.Mesh(new THREE.BoxGeometry(0.12, 2.6, 0.12), steel);
-    post.position.set(x, frontH + 2.6, zFace + 1.35);
-    root.add(post);
-  }
 
-  // Vaulted canopy: segmental arch across the entrance, navy lettered fascia, dark soffit
-  const cx0 = fx0 - 1.5;
-  const cx1 = fx1 + 1.5;
-  const top = arc(cx0, cx1, NK ? 6.2 : Math.min(6.2, frontH - 2.4), NK ? 1.6 : 1.2);
-  const zOut = zFace + (NK ? 7.4 : 5.6);
-  const fasciaTex = tex(2048, 256, (g, w, h) => {
-    g.fillStyle = '#16233a';
-    g.fillRect(0, 0, w, h);
-    g.fillStyle = '#0d1626';
-    g.fillRect(0, 0, w, 18);
-    g.fillStyle = '#e8c35a';
-    g.textBaseline = 'middle';
-    g.textAlign = 'center';
-    g.font = `bold 64px ${DEV}`;
-    g.fillText('मध्य रेल', w / 2 - 260, 92);
-    g.font = `800 60px ${LAT}`;
-    g.fillText('CENTRAL RAILWAY', w / 2 + 300, 92);
-    g.beginPath();
-    g.arc(w / 2 + 10, 90, 30, 0, Math.PI * 2);
-    g.fillStyle = '#c9a65a';
-    g.fill();
-    g.fillStyle = '#e8c35a';
-    g.font = `bold 72px ${DEV}`;
-    g.fillText(BOARD.hi, w / 2 - 260, 190, 480);
-    g.font = `800 68px ${LAT}`;
-    g.fillText(BOARD.en, w / 2 + 300, 190, 560);
-  });
-  const band = 2.5;
-  const fascia = new THREE.Mesh(
-    ribbon(40, (u) => {
-      const x = cx0 + (cx1 - cx0) * u;
-      return [
-        [x, top(x), zOut],
-        [x, top(x) - band, zOut],
-      ];
-    }),
-    materials.standard(0xffffff, { map: fasciaTex, roughness: 0.55, side: THREE.DoubleSide })
-  );
-  fascia.castShadow = true;
-  root.add(fascia);
-  const vault = new THREE.Mesh(
-    ribbon(40, (u) => {
-      const x = cx0 + (cx1 - cx0) * u;
-      return [
-        [x, top(x) + 0.05, zFace + 0.6],
-        [x, top(x) + 0.05, zOut + 0.3],
-      ];
-    }),
-    materials.standard(0x3b4352, { metalness: 0.4, roughness: 0.5, side: THREE.DoubleSide })
-  );
-  vault.castShadow = true;
-  root.add(vault);
-  // Soffit and the patterned maroon / black entrance columns
-  const colTex = tex(64, 256, (g, w, h) => {
-    g.fillStyle = '#7b2a22';
-    g.fillRect(0, 0, w, h);
-    g.fillStyle = '#111111';
-    for (let y = 0; y < h; y += 64) {
+    // Vaulted canopy: segmental arch across the entrance, navy lettered fascia, dark soffit
+    const cx0 = fx0 - 1.5;
+    const cx1 = fx1 + 1.5;
+    const top = arc(cx0, cx1, 6.2, 1.6);
+    const zOut = zFace + 7.4;
+    const fasciaTex = tex(2048, 256, (g, w, h) => {
+      g.fillStyle = '#16233a';
+      g.fillRect(0, 0, w, h);
+      g.fillStyle = '#0d1626';
+      g.fillRect(0, 0, w, 18);
+      g.fillStyle = '#e8c35a';
+      g.textBaseline = 'middle';
+      g.textAlign = 'center';
+      g.font = `bold 64px ${DEV}`;
+      g.fillText('मध्य रेल', w / 2 - 260, 92);
+      g.font = `800 60px ${LAT}`;
+      g.fillText('CENTRAL RAILWAY', w / 2 + 300, 92);
       g.beginPath();
-      g.moveTo(w / 2, y + 6);
-      g.lineTo(w - 8, y + 32);
-      g.lineTo(w / 2, y + 58);
-      g.lineTo(8, y + 32);
-      g.closePath();
+      g.arc(w / 2 + 10, 90, 30, 0, Math.PI * 2);
+      g.fillStyle = '#c9a65a';
       g.fill();
+      g.fillStyle = '#e8c35a';
+      g.font = `bold 72px ${DEV}`;
+      g.fillText(BOARD.hi, w / 2 - 260, 190, 480);
+      g.font = `800 68px ${LAT}`;
+      g.fillText(BOARD.en, w / 2 + 300, 190, 560);
+    });
+    const band = 2.5;
+    const fascia = new THREE.Mesh(
+      ribbon(40, (u) => {
+        const x = cx0 + (cx1 - cx0) * u;
+        return [
+          [x, top(x), zOut],
+          [x, top(x) - band, zOut],
+        ];
+      }),
+      materials.standard(0xffffff, { map: fasciaTex, roughness: 0.55, side: THREE.DoubleSide })
+    );
+    fascia.castShadow = true;
+    root.add(fascia);
+    const vault = new THREE.Mesh(
+      ribbon(40, (u) => {
+        const x = cx0 + (cx1 - cx0) * u;
+        return [
+          [x, top(x) + 0.05, zFace + 0.6],
+          [x, top(x) + 0.05, zOut + 0.3],
+        ];
+      }),
+      materials.standard(0x3b4352, { metalness: 0.4, roughness: 0.5, side: THREE.DoubleSide })
+    );
+    vault.castShadow = true;
+    root.add(vault);
+    // Soffit and the patterned maroon / black entrance columns
+    const colTex = tex(64, 256, (g, w, h) => {
+      g.fillStyle = '#7b2a22';
+      g.fillRect(0, 0, w, h);
+      g.fillStyle = '#111111';
+      for (let y = 0; y < h; y += 64) {
+        g.beginPath();
+        g.moveTo(w / 2, y + 6);
+        g.lineTo(w - 8, y + 32);
+        g.lineTo(w / 2, y + 58);
+        g.lineTo(8, y + 32);
+        g.closePath();
+        g.fill();
+      }
+    });
+    const colMat = mat(colTex, { roughness: 0.6 });
+    const nCol = 6;
+    for (let i = 0; i < nCol; i++) {
+      const x = cx0 + 1.2 + ((cx1 - cx0 - 2.4) * i) / (nCol - 1);
+      const h = top(x) - band;
+      const c = new THREE.Mesh(new THREE.BoxGeometry(0.75, h, 0.75), colMat);
+      c.position.set(x, h / 2, zOut - 0.5);
+      c.castShadow = true;
+      root.add(c);
     }
-  });
-  const colMat = mat(colTex, { roughness: 0.6 });
-  const nCol = 6;
-  for (let i = 0; i < nCol; i++) {
-    const x = cx0 + 1.2 + ((cx1 - cx0 - 2.4) * i) / (nCol - 1);
-    const h = top(x) - band;
-    const c = new THREE.Mesh(new THREE.BoxGeometry(0.75, h, 0.75), colMat);
-    c.position.set(x, h / 2, zOut - 0.5);
-    c.castShadow = true;
-    root.add(c);
+    labels.add('Main Entrance', (fx0 + fx1) / 2, ENTRY.face + 22, 9, 'lb', ['STN', 'ENT1']);
+  } else {
+    buildEntrance({ root, materials, labels, board, tex, mat });
   }
-  labels.add('Main Entrance', (fx0 + fx1) / 2, ENTRY.face + 22, 9, 'lb', ['STN', 'ENT1']);
 
   // ---------------- Platform-end name board canopies (as photographed at Nashik Road) ----------------
   // A small pitched canopy of blue corrugated sheet on one central column, its deep gable fascia

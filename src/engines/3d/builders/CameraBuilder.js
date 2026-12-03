@@ -16,6 +16,7 @@ import {
   ZS,
 } from "./helpers3d.js";
 import { underSteel } from "./roofKit.js";
+import { verandahRoofAt } from "./EntranceBuilder.js";
 
 /**
  * Builds realistic 3D camera hardware (Bullet, Dome, PTZ, 4K face recognition), instanced octagonal GI poles,
@@ -328,6 +329,9 @@ export function buildCameras({ groups, materials }) {
     );
     // Under a shelter cameras hang from the roof steel (the lattice girders / spine girder)
     if (seg) return underSteel(shelterProfile(seg), y * ZS);
+    // Under a heritage verandah (Devlali), below its tiled roof
+    const v = verandahRoofAt(x, y);
+    if (v != null) return v;
     return c && x >= c.x0 && x <= c.x1 && y >= c.y0 && y <= c.y1 ? c.z0 : null;
   };
 

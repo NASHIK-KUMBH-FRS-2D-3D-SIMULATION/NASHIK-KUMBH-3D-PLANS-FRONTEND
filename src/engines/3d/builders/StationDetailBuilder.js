@@ -7,6 +7,7 @@ import { HAIR, KURTA, SAREE, SHIRT, SHOE, SKIN, TROUSER } from '../simulation/pe
 import { PLATS } from '../../../data/site.js';
 import { isDeckAt, PH, shelterProfile, ZS } from './helpers3d.js';
 import { buildRoofSteel, underSteel } from './roofKit.js';
+import { verandahRoofAt } from './EntranceBuilder.js';
 
 /**
  * Everyday station detail that makes an Indian platform read as real (SIMULATED furniture and
@@ -254,7 +255,7 @@ export function buildStationDetail({ groups, materials }) {
     const covered = (x) => segs.some((g) => g.band === band && x >= g.x0 - 4 && x <= g.x1 + 4);
     for (let x = p.x0 + 14; x <= p.x1 - 14; x += 25) {
       const onBlock = p.z === 'PF1' && PF1_BLOCKS.some((b) => x > b.x0 - 2 && x < b.x1 + 2);
-      if (!covered(x) && !nearCamera(x, yc, 5) && !isDeckAt(x, yc) && !onBlock) lampPts.push([x, yc * ZS]);
+      if (!covered(x) && verandahRoofAt(x, yc) == null && !nearCamera(x, yc, 5) && !isDeckAt(x, yc) && !onBlock) lampPts.push([x, yc * ZS]);
     }
   }
   const lampGeo = mergeGeometries(

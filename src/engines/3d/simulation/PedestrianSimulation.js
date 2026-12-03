@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { GATES } from '../../../data/gates.js';
-import { BLDS, HAX, PLATS, WALKS } from '../../../data/site.js';
-import { MAIN_HALL } from '../../../data/structures.js';
+import { HAX, PLATS, WALKS } from '../../../data/site.js';
+import { ENTRANCE } from '../../../data/structures.js';
 import { PH, ZS } from '../builders/helpers3d.js';
 
 const AREA_COLORS = {
@@ -31,18 +31,15 @@ export function buildStationJourneys(fobJourneys) {
  * over each foot crossing between the platforms (down to the tracks and up again).
  */
 function genericJourneys(journeys) {
-  const bld = BLDS.find((b) => b.n === 'Main station building');
   const pf1 = PLATS.find((p) => p.z === 'PF1');
-  if (bld && MAIN_HALL) {
-    const cx = (MAIN_HALL.door0 + MAIN_HALL.door1) / 2;
+  if (ENTRANCE?.path.length) {
+    // Each station-side gate joins the station's own way in, then along Platform 1
+    const lvl = { g: 0.1, f: 0.45, p: PH };
+    const way = ENTRANCE.path.slice(1).map(([x, y, l]) => [x, y, lvl[l]]);
+    const end = ENTRANCE.path[ENTRANCE.path.length - 1];
     for (const g of GATES.filter((q) => q.side === 'Station side')) {
-      const pts = [
-        [g.x, g.y + 6, 0.1],
-        [g.x, g.y, 0.1],
-        [cx, bld.y1 + 4, 0.1],
-        [cx, (bld.y0 + bld.y1) / 2, 0.1],
-      ];
-      if (pf1) pts.push([cx, bld.y0 - 1, PH], [cx + (g.x < cx ? -20 : 20), (pf1.y0 + pf1.y1) / 2, PH]);
+      const pts = [[g.x, g.y + 6, 0.1], [g.x, g.y, 0.1], ...way];
+      if (pf1 && end[2] === 'p') pts.push([end[0] + (g.x < end[0] ? -20 : 20), (pf1.y0 + pf1.y1) / 2, PH]);
       journeys.push({ pts, col: AREA_COLORS.FRONT, n: 3, back: 1 });
     }
   }

@@ -32,6 +32,58 @@ const freeze = (o) => Object.freeze(o);
 /** Track centre to platform coping (m), IRSOD BG 2022 Ch II item 3(i): 1670–1680 mm. */
 const COPING = 1.675;
 
+/**
+ * The station's main entrance, as it stands at that station (`spec.entrance.style`):
+ *  - heritage: single-storey block on the platform's back, porch on the circulating area, concourse
+ *    rising to platform level (Devlali, 1900)
+ *  - gateway: open forecourt beside a small booking office, entry arch onto the platform (Odha)
+ *  - halt: small office with a lean-to canopy at its forecourt end; people cross at a foot
+ *    crossing (Kherwadi)
+ *  - porch: single-storey building with a gable porch and a concourse to the platform (Kasbe Sukene)
+ * `path` is the walk in (plan x, plan y, level: g ground, f porch floor, p platform); `cams` are the
+ * entrance bullets.
+ */
+function entranceOf(S, stn, hall, pf1) {
+  const E = S.entrance ?? { style: 'porch' };
+  if (!stn) return null;
+  const mid = (stn.y0 + stn.y1) / 2;
+  const PORCH = 5 / KY; // porch depth (plan units)
+  if (E.style === 'heritage' || E.style === 'porch') {
+    const cx = (hall.door0 + hall.door1) / 2;
+    const out = E.style === 'heritage' ? stn.y1 + PORCH : stn.y1;
+    const path = [[cx, stn.y1 + 50, 'g'], [cx, out + 6, 'g']];
+    if (E.style === 'heritage') path.push([cx, out - 1.5, 'f'], [cx, stn.y1, 'f']);
+    else path.push([cx, stn.y1, 'g']);
+    path.push([cx, mid, E.style === 'heritage' ? 'f' : 'g'], [cx, stn.y0, 'p']);
+    if (pf1) path.push([cx, pf1.y1 - 4, 'p']);
+    const cams = [
+      { x: cx + 4, y: out + 2, label: E.style === 'heritage' ? 'Main entrance porch (circulating area side)' : 'Entrance porch (forecourt side)', mount: 'Porch beam' },
+      { x: cx + 4, y: stn.y0 - 3, label: 'Platform doorway', mount: E.style === 'heritage' ? 'Verandah column' : 'Platform canopy column' },
+    ];
+    // Heritage block: its tiled verandah roof reaches out over the platform's back (to v = E.verandah)
+    const verandah = E.verandah != null ? freeze({ x0: stn.x0 - 0.5, x1: stn.x1 + 0.5, y0: yv(E.verandah), y1: stn.y0 }) : null;
+    return freeze({ style: E.style, x: cx, face: stn.y1, porch: E.style === 'heritage' ? PORCH : 0, verandah, path: freeze(path), cams: freeze(cams) });
+  }
+  if (E.style === 'gateway') {
+    const [g0, g1] = E.gate;
+    const gx = (g0 + g1) / 2;
+    const top = pf1.y1;
+    const path = [[gx, yv(E.from ?? 28), 'g'], [gx, top + 12, 'g'], [gx, top + 5.5, 'g'], [gx, top, 'p'], [gx - 6, pf1.y1 - 6, 'p']];
+    const cams = [
+      { x: gx + 4, y: top + 8, label: 'Entry gate (forecourt side)', mount: 'Gate pillar' },
+      { x: gx + 4, y: top - 4, label: 'Entry gate (platform side)', mount: 'Gate pillar' },
+    ];
+    return freeze({ style: 'gateway', x: gx, gate: freeze([g0, g1]), face: top, path: freeze(path), cams: freeze(cams) });
+  }
+  // halt: the canopy on the building's forecourt end, the walk to the foot crossing
+  const end = E.end ?? 'x0';
+  const ex = end === 'x0' ? stn.x0 : stn.x1;
+  const s = end === 'x0' ? -1 : 1;
+  const path = (E.path ?? []).map(([x, v, l]) => [x, yv(v), l]);
+  const cams = [{ x: ex + s * 2, y: mid, label: 'Booking window canopy', mount: 'Canopy post' }];
+  return freeze({ style: 'halt', x: ex, end, face: mid, path: freeze(path), cams: freeze(cams) });
+}
+
 /** Make the pack for one station spec. */
 export function makePack(S) {
   // Every track centre (m across): running lines and yard / loop lines
@@ -51,6 +103,8 @@ export function makePack(S) {
   const bld = (b) => ({ ...b, y0: yv(b.v0), y1: yv(b.v1) });
   const blds = S.buildings.map(bld);
   const stn = blds.find((b) => b.z === 'STN');
+  /** Entrance forms with a concourse through the station building. */
+  const CONCOURSE = ['heritage', 'porch'].includes(S.entrance?.style);
   const [WX0, WX1] = S.world;
 
   // ---- frame: platform bands and camera / cable lanes per slot ----
@@ -130,7 +184,11 @@ export function makePack(S) {
   // ---- site ----
   const PLATS = plats.map((p) => freeze({ z: p.slot, x0: p.x0, y0: p.y0, x1: p.x1, y1: p.y1, lab: `${p.name.toUpperCase()} · ${Math.round(p.x1 - p.x0)} m` }));
   // The station building is drawn like Nashik Road's main building (wings either side of the concourse)
-  const BLDS = blds.map((b) => freeze({ z: b.z, x0: b.x0, x1: b.x1, y0: b.y0, y1: b.y1, n: b === stn ? 'Main station building' : b.n, h: b.h, ...(b.indoor ? { indoor: 1 } : {}) }));
+  // Buildings with a concourse (heritage block, porch building) are drawn like Nashik Road's main
+  // building, wings either side of the concourse; `roof` marks a pitched roof (no flat-roof parapet)
+  const BLDS = blds.map((b) =>
+    freeze({ z: b.z, x0: b.x0, x1: b.x1, y0: b.y0, y1: b.y1, n: b === stn && CONCOURSE ? 'Main station building' : b.n, h: b.h, ...(b.indoor ? { indoor: 1 } : {}), ...(b.roof ? { roof: b.roof } : {}) })
+  );
   const AREAS = S.areas.map((a) => freeze([a.id, a.x0, yv(a.v0), a.x1, yv(a.v1), a.kind, a.label ?? '']));
   const ROADS = S.roads.map((r) => freeze([r.x0, yv(r.v0), r.x1, yv(r.v1), r.name ?? '']));
   const WALKS = (S.walks ?? []).map((w) => freeze({ z: w.z, k: w.k ?? 'two', pts: w.pts.map(([x, v]) => [x, yv(v)]), lab: w.lab }));
@@ -220,8 +278,9 @@ export function makePack(S) {
     for (const p of plats) {
       const band = p.slot === 'PF23' ? 'ISL' : p.slot;
       const w = p.y1 - p.y0;
-      const [sx0, sx1] = p.shelter ?? [p.x0 + 20, p.x1 - 20];
-      let segs = [[sx0, sx1]];
+      // One stretch [x0, x1], or several where a building stands on the platform's back
+      const sh = p.shelter ?? [p.x0 + 20, p.x1 - 20];
+      let segs = Array.isArray(sh[0]) ? sh.map((q) => [...q]) : [[...sh]];
       for (const f of fobs) segs = segs.flatMap(([s, e]) => (f.x + 9 <= s || f.x - 9 >= e ? [[s, e]] : [[s, f.x - 9], [f.x + 9, e]].filter(([a, b]) => b - a > 12)));
       const yc = p.slot === 'PF1' ? p.y1 - 0.27 * w : p.slot === 'PF4' ? p.y0 + 0.24 * w : (p.y0 + p.y1) / 2;
       for (const [s, e] of segs) out.push({ band, x0: s, x1: e, y0: p.y0 + 0.05 * w + 1.5, y1: p.y1 - 0.05 * w - 1.5, yc });
@@ -229,18 +288,20 @@ export function makePack(S) {
     return out;
   };
   // Concourse through the middle of the station building, doorways on the forecourt and platform sides
-  const MAIN_HALL = stn
+  const MAIN_HALL = stn && CONCOURSE
     ? (() => {
-        const cx = Math.round((stn.x0 + stn.x1) / 2);
+        const cx = Math.round(S.entrance?.x ?? (stn.x0 + stn.x1) / 2);
         // Concourse up to 20 m wide, leaving wings of at least 6 m (control room, booking office)
         const hh = Math.min(10, Math.round((stn.x1 - stn.x0) * 0.3), Math.floor((stn.x1 - stn.x0 - 12) / 2));
         const dh = Math.round(hh * 0.6);
         return freeze({ x0: cx - hh, x1: cx + hh, door0: cx - dh, door1: cx + dh, doorH: Math.min(4.2, stn.h - 1.2) });
       })()
     : null;
+  const ENTRANCE = entranceOf(S, stn, MAIN_HALL, slot.PF1);
   const structures = {
     shelterSegments,
     MAIN_HALL,
+    ENTRANCE,
     WASHROOM_PF1: null,
     RPF_PF1: null,
     POST_PF1: null,
@@ -290,8 +351,8 @@ export function makePack(S) {
       P('STN', L(ln), stn.x0 + (stn.x1 - stn.x0) * 0.3, (stn.y0 + stn.y1) / 2, 'Booking hall', { d: 1 }, { mount: 'Ceiling (indoor)' });
       P('STN', L(ln), stn.x0 + (stn.x1 - stn.x0) * 0.72, (stn.y0 + stn.y1) / 2, 'Waiting hall', { d: 1 }, { mount: 'Ceiling (indoor)' });
     }
-    P('STN', L(ln), mx, stn.y1 + 3, 'Station entrance (forecourt side)', { b: [0, 180] }, { mount: 'Entrance canopy' });
-    P('STN', L(ln), mx, stn.y0 - 3, 'Platform doorway', { b: [0, 180] }, { mount: 'Platform canopy column' });
+    // Bullets either side of the main entrance (its own form at each station)
+    for (const c of ENTRANCE.cams) P('STN', L(ln), c.x, c.y, c.label, { b: [0, 180] }, { mount: c.mount });
   }
   ln++;
   for (const a of S.areas.filter((q) => q.cams)) {
