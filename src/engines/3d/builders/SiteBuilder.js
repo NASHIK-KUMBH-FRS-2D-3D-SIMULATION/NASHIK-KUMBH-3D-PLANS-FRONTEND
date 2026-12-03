@@ -251,7 +251,7 @@ export function buildSite({ groups, materials, labels }) {
   const tankGeo = new THREE.CylinderGeometry(1.45, 1.45, 13.5, 14);
   for (const [rIdx, [y, a, b, k]] of [
     [262, 410, 620, 'w'],
-    [290, 520, 860, 't'],
+    [290, 500, 850, 'w'],
     [380, 575, 780, 'w'],
     [412, 645, 845, 'w'],
     [86, 730, 920, 'w'],

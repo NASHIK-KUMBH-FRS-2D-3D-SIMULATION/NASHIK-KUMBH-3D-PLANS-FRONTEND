@@ -1,17 +1,37 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { ZS } from './helpers3d.js';
+import { PARCEL_BUFFER_X, PARCEL_SIDING } from '../../../data/site.js';
 import { CONTACT_H, RAIL_OFFSET, RAIL_TOP } from './TrackBuilder.js';
 
 /**
  * Moving trains for context (SIMULATED — not a timetable): passenger rakes that brake into the
  * platform, dwell, and pull out, plus a freight train passing through on the PF-4 line.
  * Motion is along the straight main lines only (plan y = 116, 128, 212, 224).
+ *
+ * Rolling stock to published dimensions (Indian Railways):
+ *  - WAP-7 locomotive: 20.56 m long, 3.15 m wide, Co-Co on two 3-axle Flexicoil bogies (axles
+ *    1.85 m apart, 15.7 m overall wheelbase, 1.092 m wheels); white body, red band, dark lower
+ *    body; cab at both ends with twin windscreens, headlights, marker lamps, buffers, CBC coupler
+ *    and cowcatcher; two pantographs (rear one raised to the contact wire), roof insulators and
+ *    HV bus bar; transformer tank and air reservoirs underneath.
+ *  - LHB coach: 23.54 m body, 24.0 m over couplers, 3.24 m wide, 4.04 m above rail; FIAT bogies
+ *    (2.56 m wheelbase, centres 14.9 m apart, 0.915 m wheels) with coil and air springs; CBC
+ *    couplers at 1.105 m; enclosed vestibules; roof AC units on AC coaches, ventilators on the
+ *    others; power cars at both ends of a mail rake; red tail lamp on the last coach.
+ *  - MEMU: no locomotive — driving motor cars with cabs at both ends, pantographs on the motor
+ *    cars, white and violet.
+ *  - BOXN open wagons: 10.71 m over couplers, CASNUB bogies; hauled by the same Co-Co loco.
+ * Details such as equipment layout are representative, not drawings.
  */
 
-const COACH_L = 22.5;
-const GAP = 1.1;
-const LOCO_L = 20;
+const LOCO_L = 20.56;
+const LHB = { L: 23.54, pitch: 24.0, W: 3.24, bc: 7.45, ax: 1.28, wr: 0.4575 };
+const MEMU = { L: 21.34, pitch: 21.9, W: 3.24, bc: 7.3, ax: 1.45, wr: 0.457 };
+const BOXN = { L: 10.0, pitch: 10.71, W: 3.2, bc: 3.26, ax: 1.0, wr: 0.5 };
+/** Mail rake order from the locomotive (LHB): power car, general, sleepers, AC, pantry … power car. */
+const MAIL_ORDER = ['power', 'general', 'general', 'sleeper', 'sleeper', 'sleeper', 'sleeper', 'ac', 'ac', 'ac', 'pantry', 'ac', 'ac', 'sleeper', 'general', 'power'];
+const EXPRESS_ORDER = ['power', 'general', 'sleeper', 'sleeper', 'sleeper', 'ac', 'ac', 'pantry', 'ac', 'ac', 'sleeper', 'general', 'power', 'general'];
 
 /** Train runs: line (plan y), direction, coaches, platform stop chainage, timing offset (s). */
 /** `pf`: the platform this run serves when the crowd scenario drives the trains. */
@@ -19,7 +39,7 @@ const RUNS = [
   { y: 224, dir: 1, coaches: 16, stopX: -60, kind: 'mail', phase: 0, pf: 'PF1' },
   { y: 212, dir: -1, coaches: 14, stopX: 40, kind: 'express', phase: 55, pf: 'PF2' },
   { y: 128, dir: 1, coaches: 12, stopX: 70, kind: 'emu', phase: 105, pf: 'PF3' },
-  { y: 116, dir: -1, coaches: 30, stopX: null, kind: 'freight', phase: 30 },
+  { y: 116, dir: -1, coaches: 40, stopX: null, kind: 'freight', phase: 30 },
   // Scenario only: passenger train at Platform 4 (the freight is held while a scenario runs)
   { y: 116, dir: -1, coaches: 16, stopX: 170, kind: 'mail', phase: 0, pf: 'PF4', scenarioOnly: true },
 ];
@@ -32,24 +52,32 @@ const REST_S = 18;
 const CYCLE_S = APPROACH_S + DWELL_S + DEPART_S + REST_S;
 const FREIGHT_SPEED = 14; // m/s
 const SPAN = [-900, 1500];
+const COUPLER_Y = 1.105;
 
 /**
  * @param {{ groups: Record<string, THREE.Group>, materials: import('../visualization/MaterialManager.js').MaterialManager }} deps
  */
 export function buildTrains({ groups, materials }) {
   const tex = materials.tex;
-  const liveries = {
-    mail: materials.standard(0xffffff, { map: tex.coachSide('red'), roughness: 0.45, metalness: 0.15 }),
-    express: materials.standard(0xffffff, { map: tex.coachSide('blue'), roughness: 0.45, metalness: 0.15 }),
-    emu: materials.standard(0xffffff, { map: tex.coachSide('white'), roughness: 0.4, metalness: 0.15 }),
+  const coachMats = {};
+  /** Coach side material for a livery and coach type (created once). */
+  const coachMat = (livery, type) =>
+    (coachMats[`${livery}-${type}`] ??= materials.standard(0xffffff, { map: tex.coachSide(livery, type), roughness: 0.45, metalness: 0.15 }));
+  const mats = {
+    loco: materials.standard(0xffffff, { map: tex.locoSide(), roughness: 0.45, metalness: 0.15 }),
+    roof: materials.standard(0x9aa1a9, { metalness: 0.55, roughness: 0.45 }),
+    dark: materials.standard(0x22262b, { metalness: 0.5, roughness: 0.6 }),
+    steel: materials.standard(0xb8bec5, { metalness: 0.85, roughness: 0.3 }),
+    glass: materials.standard(0x0f172a, { metalness: 0.7, roughness: 0.12 }),
+    lamp: materials.standard(0xfff7d6, { emissive: 0xfff1b8, emissiveIntensity: 1.2 }),
+    red: materials.standard(0xdc2626, { emissive: 0xb91c1c, emissiveIntensity: 0.9 }),
+    band: materials.standard(0xc62828, { roughness: 0.5 }),
+    white: materials.standard(0xe8eaed, { roughness: 0.5 }),
+    yellow: materials.standard(0xf2c230, { roughness: 0.6 }),
+    insul: materials.standard(0x8b5a2b, { roughness: 0.5 }),
+    wagon: materials.standard(0x7a3b22, { roughness: 0.85, metalness: 0.2 }),
+    violet: materials.standard(0x6d28d9, { roughness: 0.5 }),
   };
-  const locoMat = materials.standard(0xffffff, { map: tex.locoSide(), roughness: 0.45, metalness: 0.15 });
-  const roofMat = materials.standard(0x9aa1a9, { metalness: 0.55, roughness: 0.45 });
-  const darkMat = materials.standard(0x22262b, { metalness: 0.5, roughness: 0.6 });
-  const steelMat = materials.standard(0xb8bec5, { metalness: 0.85, roughness: 0.3 });
-  const glassMat = materials.standard(0x0f172a, { metalness: 0.7, roughness: 0.12 });
-  const lampMat = materials.standard(0xfff7d6, { emissive: 0xfff1b8, emissiveIntensity: 1.2 });
-  const wagonMat = materials.standard(0x7a3b22, { roughness: 0.85, metalness: 0.2 });
 
   /** Box with its long sides textured and ends / top / bottom sampling the body colour. */
   const bodyGeo = (L, H, W) => {
@@ -62,95 +90,258 @@ export function buildTrains({ groups, materials }) {
     return g;
   };
   const at = (geo, x, y, z = 0) => geo.translate(x, y, z);
-  const wheelGeo = () => new THREE.CylinderGeometry(0.46, 0.46, 0.12, 14).rotateX(Math.PI / 2);
+  const box = (l, h, w) => new THREE.BoxGeometry(l, h, w);
+  const cylX = (r, len, seg = 12) => new THREE.CylinderGeometry(r, r, len, seg).rotateZ(Math.PI / 2);
+  const cylZ = (r, len, seg = 14) => new THREE.CylinderGeometry(r, r, len, seg).rotateX(Math.PI / 2);
+  const cylY = (r, len, seg = 10) => new THREE.CylinderGeometry(r, r, len, seg);
+  /** Round bar from a to b (pantograph arms, rods). */
+  const bar = (a, b, r) => {
+    const A = new THREE.Vector3(...a);
+    const B = new THREE.Vector3(...b);
+    const g = cylY(r, A.distanceTo(B), 6);
+    g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), B.clone().sub(A).normalize()));
+    return g.translate((A.x + B.x) / 2, (A.y + B.y) / 2, (A.z + B.z) / 2);
+  };
 
-  /** Bogie: frame, springs and two wheelsets, centred at local x. */
-  const bogie = (dark, steel, x) => {
-    dark.push(at(new THREE.BoxGeometry(2.9, 0.42, 2.2), x, 0.62));
-    for (const wx of [-1.25, 1.25]) {
-      for (const wz of [-RAIL_OFFSET, RAIL_OFFSET]) steel.push(at(wheelGeo(), x + wx, 0.46, wz));
-      dark.push(at(new THREE.CylinderGeometry(0.08, 0.08, 1.9, 8).rotateX(Math.PI / 2), x + wx, 0.46));
+  /** One wheelset: two wheels on the rails, axle, and axle boxes outside the wheels. */
+  const wheelset = (P, x, r) => {
+    for (const z of [-RAIL_OFFSET, RAIL_OFFSET]) {
+      P.steel.push(at(cylZ(r, 0.13), x, r, z));
+      P.dark.push(at(cylZ(r * 0.62, 0.15), x, r, z * 1.002)); // web / disc centre
+    }
+    P.dark.push(at(cylZ(0.09, 2.0, 8), x, r));
+    for (const z of [-1.08, 1.08]) P.dark.push(at(box(0.38, 0.32, 0.26), x, r, z));
+  };
+  /** Co-Co loco bogie (Flexicoil): side frames, three wheelsets, coil springs, traction motors. */
+  const locoBogie = (P, x) => {
+    const r = 0.546;
+    for (const z of [-1.08, 1.08]) P.dark.push(at(box(4.9, 0.42, 0.22), x, 0.95, z));
+    for (const bx of [-1.85, 0, 1.85]) {
+      wheelset(P, x + bx, r);
+      for (const z of [-1.08, 1.08]) P.steel.push(at(cylY(0.13, 0.36), x + bx, 1.3, z));
+      P.dark.push(at(box(0.8, 0.6, 1.3), x + bx + 0.5, 0.75)); // traction motor
+    }
+    for (const bx of [-2.6, 2.6]) P.dark.push(at(box(0.25, 0.32, 2.4), x + bx, 0.95));
+  };
+  /** FIAT / CASNUB style two-axle bogie: side frames, transom, coil springs, air springs. */
+  const coachBogie = (P, x, ax, r, air) => {
+    for (const z of [-1.0, 1.0]) P.dark.push(at(box(ax * 2 + 0.9, 0.3, 0.24), x, r + 0.32, z));
+    P.dark.push(at(box(0.5, 0.3, 2.1), x, r + 0.32));
+    for (const bx of [-ax, ax]) {
+      wheelset(P, x + bx, r);
+      for (const z of [-1.0, 1.0]) P.steel.push(at(cylY(0.11, 0.3), x + bx, r + 0.55, z));
+    }
+    if (air) for (const z of [-1.0, 1.0]) P.dark.push(at(cylY(0.3, 0.32, 14), x, r + 0.72, z)); // air springs
+  };
+  /** CBC coupler head at an end (x), pointing out (s = +1 front, −1 rear). */
+  const coupler = (P, x, s) => {
+    P.dark.push(at(box(0.7, 0.3, 0.34), x + s * 0.35, COUPLER_Y));
+    P.dark.push(at(box(0.18, 0.42, 0.5), x + s * 0.72, COUPLER_Y));
+  };
+
+  /** Pantograph on the roof at x: raised to the contact wire, or folded down. */
+  const pantograph = (P, x, roofY, raised) => {
+    P.dark.push(at(box(1.9, 0.14, 1.5), x, roofY + 0.07));
+    for (const z of [-0.6, 0.6]) {
+      P.insul.push(at(cylY(0.09, 0.42, 8), x - 0.8, roofY + 0.2, z));
+      P.insul.push(at(cylY(0.09, 0.42, 8), x + 0.8, roofY + 0.2, z));
+    }
+    const base = roofY + 0.4;
+    const head = raised ? CONTACT_H - RAIL_TOP : base + 0.25;
+    const knee = raised ? [x + 1.0, (base + head) / 2] : [x + 1.15, base + 0.12];
+    for (const z of [-0.45, 0.45]) {
+      P.steel.push(bar([x - 0.7, base, z], [knee[0], knee[1], z * 0.6], 0.035));
+      P.steel.push(bar([knee[0], knee[1], z * 0.6], [x, head, z * 0.3], 0.03));
+    }
+    P.steel.push(at(box(0.16, 0.06, 1.85), x, head));
+    P.dark.push(at(box(0.08, 0.05, 1.5), x, head + 0.05));
+  };
+
+  /** WAP-7 locomotive, front at local x = 0, running towards +x. */
+  const loco = (P) => {
+    const L = LOCO_L;
+    const cx = -L / 2;
+    P.loco.push(at(bodyGeo(L - 0.5, 2.75, 3.05), cx, 2.55)); // body side 1.18–3.93 m
+    P.roof.push(at(box(L - 1.8, 0.3, 2.75), cx, 4.07));
+    // Cab ends: raked windscreen with centre pillar, red band, dark lower face
+    for (const [ex, s] of [
+      [-0.25, 1],
+      [-L + 0.25, -1],
+    ]) {
+      for (const z of [-0.62, 0.62]) P.glass.push(at(box(0.08, 0.92, 1.12), ex + s * 0.02, 3.3, z));
+      P.dark.push(at(box(0.09, 0.95, 0.12), ex + s * 0.025, 3.3));
+      P.band.push(at(box(0.04, 0.24, 3.06), ex + s * 0.02, 2.13));
+      P.dark.push(at(box(0.04, 0.62, 3.06), ex + s * 0.02, 1.5));
+      // Twin headlights in a pod on the cab roof, marker lamps low on the face
+      P.dark.push(at(box(0.32, 0.3, 0.95), ex - s * 0.05, 4.05));
+      for (const z of [-0.22, 0.22]) P.lamp.push(at(cylX(0.11, 0.06), ex + s * 0.12, 4.05, z));
+      for (const z of [-1.15, 1.15]) (s > 0 ? P.lamp : P.red).push(at(box(0.06, 0.16, 0.22), ex + s * 0.03, 1.78, z));
+      // Buffers, CBC coupler and cowcatcher
+      for (const z of [-0.978, 0.978]) {
+        P.steel.push(at(cylX(0.11, 0.55), ex + s * 0.3, COUPLER_Y, z));
+        P.steel.push(at(cylX(0.24, 0.06), ex + s * 0.58, COUPLER_Y, z));
+      }
+      coupler(P, ex, s);
+      const cow = box(0.1, 0.62, 2.9).rotateZ(s * 0.45);
+      P.dark.push(at(cow, ex + s * 0.55, 0.42));
+      // Cab door steps and grab rails on both sides
+      for (const z of [-1.56, 1.56]) {
+        P.dark.push(at(box(0.6, 0.06, 0.24), ex - s * 1.4, 0.95, z));
+        P.steel.push(at(cylY(0.025, 1.2, 6), ex - s * 1.05, 2.0, z * 1.01));
+      }
+    }
+    // Roof: two pantographs (rear raised), roof insulators and the HV bus bar between them,
+    // cooling and transformer hatches
+    pantograph(P, -L + 3.6, 4.22, true);
+    pantograph(P, -3.6, 4.22, false);
+    P.steel.push(at(cylX(0.04, L - 8.4, 6), cx, 4.75));
+    for (const bx of [-6.2, cx, -L + 6.2]) P.insul.push(at(cylY(0.08, 0.5, 8), bx, 4.47));
+    for (const bx of [-7.2, -9.4, -11.6, -13.8]) P.roof.push(at(box(1.9, 0.16, 2.0), bx, 4.3));
+    // Underframe: transformer tank, air reservoirs, battery boxes
+    P.dark.push(at(box(L - 1.2, 0.3, 2.9), cx, 1.05));
+    P.dark.push(at(box(4.6, 0.85, 2.3), cx, 0.65));
+    for (const z of [-1.2, 1.2]) P.steel.push(at(cylX(0.24, 3.6), cx - 3.6, 0.72, z));
+    for (const z of [-1.3, 1.3]) P.dark.push(at(box(1.6, 0.5, 0.4), cx + 3.4, 0.72, z));
+    for (const bx of [-L / 2 + 6.0, -L / 2 - 6.0]) locoBogie(P, bx);
+  };
+
+  /** LHB coach (or a MEMU car with `memu`), its front end at local x. */
+  const coach = (P, x, type, livery, opts = {}) => {
+    const D = opts.memu ? MEMU : LHB;
+    const cx = x - D.L / 2;
+    const key = `body:${livery}-${type}`;
+    (P[key] ??= []).push(at(bodyGeo(D.L, 2.8, D.W), cx, 2.5)); // body side 1.10–3.90 m
+    // Curved roof up to 4.04 m above rail
+    P.roof.push(at(new THREE.CylinderGeometry(D.W / 2, D.W / 2, D.L, 18, 1, false, 0, Math.PI).rotateZ(Math.PI / 2).scale(1, 0.29, 1), cx, 3.9));
+    if (type === 'ac' || type === 'pantry' || opts.memu) {
+      // Roof-mounted AC package units near both ends
+      for (const vx of [-D.L / 2 + 3.4, D.L / 2 - 3.4]) {
+        P.roof.push(at(box(2.6, 0.3, 1.7), cx + vx, 4.18));
+        for (const k of [-0.6, 0.6]) P.dark.push(at(cylY(0.32, 0.05, 14), cx + vx + k, 4.34));
+      }
+    } else if (type !== 'power' && type !== 'parcel') {
+      for (let k = 0; k < 7; k++) P.roof.push(at(cylY(0.2, 0.2, 10), cx - D.L / 2 + 3 + k * 2.95, 4.08)); // roof ventilators
+    } else {
+      P.dark.push(at(box(3.2, 0.35, 1.4), cx - 4, 4.12)); // generator exhaust housings
+      for (const k of [-1.2, 1.2]) P.steel.push(at(cylY(0.15, 0.6, 10), cx - 4 + k, 4.45));
+    }
+    // Underframe: sole bar, equipment boxes, brake / air tanks, door steps
+    P.dark.push(at(box(D.L - 0.4, 0.22, D.W - 0.2), cx, 1.0));
+    for (const [ex, ew] of [
+      [-2.6, 2.8],
+      [1.2, 2.2],
+      [3.9, 1.6],
+    ]) P.dark.push(at(box(ew, 0.55, 2.2), cx + ex, 0.62));
+    P.steel.push(at(cylX(0.22, 2.4), cx - 0.2, 0.62, 1.05));
+    for (const dx of [-D.L / 2 + 1.25, D.L / 2 - 1.25]) {
+      for (const z of [-D.W / 2 - 0.02, D.W / 2 + 0.02]) P.dark.push(at(box(1.0, 0.36, 0.08), cx + dx, 0.82, z));
+    }
+    // End walls: vestibule doors and enclosed gangway frames
+    for (const s of [-1, 1]) {
+      const ex = cx + (s * D.L) / 2;
+      // A driving cab end has no gangway door
+      if (opts.cab !== s) P.dark.push(at(box(0.08, 2.1, 1.0), ex + s * 0.02, 2.25));
+      coupler(P, ex, s);
+    }
+    for (const s of [-1, 1]) coachBogie(P, cx + s * D.bc, D.ax, D.wr, true);
+    // Driving cab (MEMU end car)
+    if (opts.cab) {
+      const ex = opts.cab > 0 ? x : x - D.L;
+      const s = opts.cab;
+      for (const z of [-0.7, 0.7]) P.glass.push(at(box(0.08, 0.9, 1.15), ex + s * 0.03, 3.2, z));
+      P.violet.push(at(box(0.05, 0.5, D.W), ex + s * 0.03, 2.2));
+      for (const z of [-0.95, 0.95]) P.lamp.push(at(cylX(0.12, 0.06), ex + s * 0.06, 1.75, z));
+      P.lamp.push(at(cylX(0.14, 0.06), ex + s * 0.06, 3.85));
+      P.dark.push(at(box(0.1, 0.55, 2.8).rotateZ(s * 0.4), ex + s * 0.35, 0.45)); // cowcatcher
+    }
+    if (opts.panto) pantograph(P, cx + 3, 4.0, true);
+    // Gangway bellows to the next vehicle
+    if (!opts.last) P.dark.push(at(box(D.pitch - D.L + 0.3, 2.2, 1.35), x - D.L - (D.pitch - D.L) / 2, 2.35));
+    // Rear of the train: red tail lamp and the "X" board
+    if (opts.last) {
+      const ex = x - D.L;
+      P.red.push(at(cylX(0.1, 0.06), ex - 0.05, 1.9, 0.6));
+      P.yellow.push(at(box(0.03, 0.5, 0.5), ex - 0.04, 2.5, -0.5));
+      P.dark.push(at(box(0.035, 0.6, 0.07).rotateX(0.785), ex - 0.06, 2.5, -0.5));
+      P.dark.push(at(box(0.035, 0.6, 0.07).rotateX(-0.785), ex - 0.06, 2.5, -0.5));
     }
   };
+
+  /** BOXN open wagon, front end at local x. */
+  const wagon = (P, x, last) => {
+    const D = BOXN;
+    const cx = x - D.L / 2;
+    P.wagon.push(at(box(D.L, 1.95, D.W), cx, 2.27));
+    for (let k = 1; k < 8; k++) P.dark.push(at(box(0.12, 1.85, D.W + 0.06), x - (D.L * k) / 8, 2.27)); // side stiffeners
+    P.dark.push(at(box(D.L - 0.6, 0.08, D.W - 0.4), cx, 3.2));
+    P.dark.push(at(box(D.L, 0.2, D.W - 0.3), cx, 1.2));
+    for (const s of [-1, 1]) {
+      coupler(P, cx + (s * D.L) / 2, s);
+      coachBogie(P, cx + s * D.bc, D.ax, D.wr, false);
+    }
+    if (last) P.red.push(at(cylX(0.1, 0.06), x - D.L - 0.05, 1.9, 0.6));
+  };
+
+  /** Merge each part list into one mesh with its material, under group g. */
+  const addMeshes = (g, P) => {
+    for (const [k, list] of Object.entries(P)) {
+      if (!list.length) continue;
+      const merged = mergeGeometries(list, false);
+      for (const geo of list) geo.dispose();
+      const mat = k.startsWith('body:') ? coachMat(...k.slice(5).split('-')) : mats[k];
+      const m = new THREE.Mesh(merged, mat);
+      m.castShadow = k !== 'lamp' && k !== 'glass' && k !== 'red';
+      g.add(m);
+    }
+  };
+  const newParts = () => ({ body: [], loco: [], roof: [], dark: [], steel: [], glass: [], lamp: [], red: [], band: [], white: [], yellow: [], insul: [], wagon: [], violet: [] });
+
+  // Two parcel vans standing on the parcel siding, their front at the buffer stop by the office
+  {
+    const g = new THREE.Group();
+    g.position.set(0, RAIL_TOP, PARCEL_SIDING[0][1] * ZS);
+    const P = newParts();
+    for (let i = 0; i < 2; i++) coach(P, PARCEL_BUFFER_X - 1.2 - i * LHB.pitch, 'parcel', 'red', { last: i === 1 });
+    addMeshes(g, P);
+    groups.struct.add(g);
+  }
 
   const trains = RUNS.map((run) => {
     const g = new THREE.Group();
     g.position.set(0, RAIL_TOP, run.y * ZS);
     groups.struct.add(g);
 
-    const parts = { body: [], loco: [], roof: [], dark: [], steel: [], glass: [], lamp: [], wagon: [] };
+    /** @type {Record<string, THREE.BufferGeometry[]>} */
+    const P = newParts();
 
-    // --- WAP-7 style locomotive at the head (x = 0 is the front, rake trails to -x) ---
-    parts.loco.push(at(bodyGeo(LOCO_L, 3.0, 3.1), -LOCO_L / 2, 2.55));
-    parts.roof.push(at(new THREE.BoxGeometry(LOCO_L - 1.2, 0.35, 2.7), -LOCO_L / 2, 4.2));
-    // Roof equipment: resistor / cooling hatches, line insulators and the lowered front pantograph
-    for (const rx of [-7, -9.5, -12]) parts.roof.push(at(new THREE.BoxGeometry(2, 0.22, 1.9), rx, 4.48));
-    parts.dark.push(at(new THREE.BoxGeometry(1.6, 0.18, 1.4), -4.5, 4.46));
-    parts.steel.push(at(new THREE.BoxGeometry(2.2, 0.06, 1.6), -4.5, 4.62));
-    parts.steel.push(at(new THREE.BoxGeometry(0.1, 0.06, 1.8), -4.5, 4.7));
-    parts.glass.push(at(new THREE.BoxGeometry(0.08, 0.95, 2.5), 0.02, 3.3));
-    parts.glass.push(at(new THREE.BoxGeometry(0.08, 0.95, 2.5), -LOCO_L - 0.02, 3.3));
-    for (const z of [-0.95, 0.95]) parts.lamp.push(at(new THREE.BoxGeometry(0.06, 0.18, 0.28), 0.04, 1.75, z));
-    parts.dark.push(at(new THREE.BoxGeometry(LOCO_L - 2, 0.5, 2.6), -LOCO_L / 2, 1.0));
-    for (const bx of [-3.4, -LOCO_L + 3.4]) bogie(parts.dark, parts.steel, bx);
-    // Pantograph raised to the 25 kV contact wire
-    const panX = -LOCO_L + 4.5;
-    const top = 4.38;
-    const head = CONTACT_H - RAIL_TOP;
-    for (const z of [-0.6, 0.6]) {
-      parts.steel.push(at(new THREE.CylinderGeometry(0.04, 0.04, head - top, 6), panX - 0.6, (top + head) / 2, z));
-      parts.steel.push(at(new THREE.CylinderGeometry(0.04, 0.04, head - top, 6), panX + 0.6, (top + head) / 2, z));
-    }
-    parts.steel.push(at(new THREE.BoxGeometry(0.12, 0.06, 1.8), panX, head, 0));
-    parts.dark.push(at(new THREE.BoxGeometry(1.6, 0.18, 1.4), panX, top, 0));
-
-    let x = -LOCO_L - GAP;
-    if (run.kind === 'freight') {
-      // BOXN open wagons with side stiffeners
+    let x;
+    if (run.kind === 'emu') {
+      // MEMU: driving motor cars at both ends (cabs), a motor car with a pantograph every four
+      x = 0;
       for (let i = 0; i < run.coaches; i++) {
-        parts.wagon.push(at(new THREE.BoxGeometry(14, 2.4, 3.0), x - 7, 2.1));
-        for (let k = 1; k < 8; k++) parts.dark.push(at(new THREE.BoxGeometry(0.12, 2.2, 3.06), x - (14 * k) / 8, 2.1));
-        parts.dark.push(at(new THREE.BoxGeometry(13.4, 0.08, 2.6), x - 7, 3.25));
-        for (const bx of [-2.4, -11.6]) bogie(parts.dark, parts.steel, x + bx);
-        x -= 14 + GAP;
+        const last = i === run.coaches - 1;
+        coach(P, x, 'memu', 'white', { memu: true, cab: i === 0 ? 1 : last ? -1 : 0, panto: i % 4 === 0, last });
+        x -= MEMU.pitch;
       }
     } else {
-      for (let i = 0; i < run.coaches; i++) {
-        const cx = x - COACH_L / 2;
-        parts.body.push(at(bodyGeo(COACH_L, 2.9, 3.1), cx, 2.45));
-        // Rounded LHB roof
-        parts.roof.push(
-          at(new THREE.CylinderGeometry(1.55, 1.55, COACH_L, 16, 1, false, 0, Math.PI).rotateZ(Math.PI / 2).scale(1, 0.34, 1), cx, 3.9)
-        );
-        // Roof-mounted AC package units and exhaust vents
-        for (const vx of [-COACH_L / 2 + 3, COACH_L / 2 - 3]) parts.roof.push(at(new THREE.BoxGeometry(2.4, 0.32, 1.6), cx + vx, 4.42));
-        for (const vx of [-5, -1.5, 1.5, 5]) parts.roof.push(at(new THREE.BoxGeometry(0.7, 0.14, 0.7), cx + vx, 4.4));
-        parts.dark.push(at(new THREE.BoxGeometry(COACH_L - 3, 0.55, 2.5), cx, 0.95));
-        for (const bx of [-2.8, -COACH_L + 2.8]) bogie(parts.dark, parts.steel, x + bx);
-        // Gangway bellows to the next vehicle
-        parts.dark.push(at(new THREE.BoxGeometry(GAP + 0.3, 2.3, 1.6), x + GAP / 2, 2.45));
-        x -= COACH_L + GAP;
+      loco(P);
+      x = -LOCO_L - 0.45;
+      if (run.kind === 'freight') {
+        for (let i = 0; i < run.coaches; i++) {
+          wagon(P, x, i === run.coaches - 1);
+          x -= BOXN.pitch;
+        }
+      } else {
+        const order = run.kind === 'express' ? EXPRESS_ORDER : MAIL_ORDER;
+        const livery = run.kind === 'express' ? 'blue' : 'red';
+        for (let i = 0; i < run.coaches; i++) {
+          coach(P, x, order[i % order.length], livery, { last: i === run.coaches - 1 });
+          x -= LHB.pitch;
+        }
       }
     }
 
-    const mats = {
-      body: liveries[run.kind] ?? liveries.mail,
-      loco: locoMat,
-      roof: roofMat,
-      dark: darkMat,
-      steel: steelMat,
-      glass: glassMat,
-      lamp: lampMat,
-      wagon: wagonMat,
-    };
-    for (const [k, list] of Object.entries(parts)) {
-      if (!list.length) continue;
-      const merged = mergeGeometries(list, false);
-      for (const geo of list) geo.dispose();
-      const m = new THREE.Mesh(merged, mats[k]);
-      m.castShadow = k !== 'lamp' && k !== 'glass';
-      g.add(m);
-    }
+    addMeshes(g, P);
 
     const length = -x;
     // Turn (not mirror) trains running towards -x so liveries and lettering read correctly

@@ -1,0 +1,176 @@
+import * as THREE from 'three';
+import { GOODS_PLATFORMS, GOODS_SHEDS } from '../../../data/site.js';
+import { FONT_SANS } from '../../../resources/fonts.js';
+import { addBox, PH, RL, ZS } from './helpers3d.js';
+
+/**
+ * Goods sheds in the yards (visual): a raised goods platform and a roofed shed over it and its
+ * line(s), built the same way as the platform shelters — blue profiled-sheet gable roof with a
+ * maroon ridge and barge boards, umbrella-type cantilever trusses off a central column line on a
+ * lattice spine girder, purlins at the panel points, end-bay bracing, gutters, and a yellow
+ * "माल गोदाम / GOODS SHED" board in each gable. The eaves clear a loaded wagon. Member sizes
+ * and spacing: ENGINEERING REFERENCE REQUIRED – NOT VERIFIED.
+ */
+
+/** Eave underside above ground (m): clears a wagon (≈4.3 m above rail) with room to spare. */
+const EAVE = RL + 6.2;
+
+export function buildGoodsSheds({ groups, materials }) {
+  const faceMat = materials.standard(0x7b2e24, { roughness: 0.9 });
+  const deckMat = materials.standard(0xe9e6df, { roughness: 0.9 });
+  const edgeMat = materials.standard(0xf2c230, { roughness: 0.7 });
+  const frameMat = materials.standard(0x2f5d8a, { metalness: 0.5, roughness: 0.45 });
+  const colMat = materials.standard(0x2f5d8a, { metalness: 0.5, roughness: 0.45 });
+  const bandMat = materials.standard(0xf2c230, { roughness: 0.6 });
+  const trimMat = materials.standard(0x7a2420, { metalness: 0.3, roughness: 0.55 });
+  const gutterMat = materials.standard(0xd9dde2, { metalness: 0.5, roughness: 0.45 });
+  const sheetTex = materials.trackTexture(materials.tex.corrugated().clone());
+  sheetTex.needsUpdate = true;
+  const sheetMat = materials.trackMaterial(new THREE.MeshStandardMaterial({ color: 0x3f93d6, map: sheetTex, metalness: 0.4, roughness: 0.5 }));
+
+  // Goods platforms: maroon face, light deck, yellow edge
+  for (const p of GOODS_PLATFORMS) {
+    addBox(p.x0, p.y0, p.x1, p.y1, 0, PH - 0.05, faceMat, groups.struct);
+    addBox(p.x0, p.y0, p.x1, p.y1, PH - 0.05, PH, deckMat, groups.struct, false);
+    for (const y of [p.y0, p.y1 - 0.5 / ZS]) addBox(p.x0, y, p.x1, y + 0.5 / ZS, PH, PH + 0.01, edgeMat, groups.struct, false);
+  }
+
+  // Gable board, as on the station's sheds
+  const boardTex = materials.canvasTexture(512, 200, (g, w, h) => {
+    g.fillStyle = '#f5cf1f';
+    g.fillRect(0, 0, w, h);
+    g.strokeStyle = '#111827';
+    g.lineWidth = 9;
+    g.strokeRect(5, 5, w - 10, h - 10);
+    g.fillStyle = '#111827';
+    g.textAlign = 'center';
+    g.font = 'bold 60px "Noto Sans Devanagari", "Mangal", sans-serif';
+    g.fillText('माल गोदाम', w / 2, 82);
+    g.font = `800 54px ${FONT_SANS}`;
+    g.fillText('GOODS SHED', w / 2, 160);
+  });
+  const boardMat = materials.trackMaterial(new THREE.MeshStandardMaterial({ map: boardTex, roughness: 0.6 }));
+
+  const unit = new THREE.BoxGeometry(1, 1, 1);
+  const beams = [];
+  const d = new THREE.Object3D();
+  const beam = (ax, ay, az, bx, by, bz, t) => {
+    const a = new THREE.Vector3(ax, ay, az);
+    const b = new THREE.Vector3(bx, by, bz);
+    d.position.copy(a).add(b).multiplyScalar(0.5);
+    d.quaternion.setFromUnitVectors(new THREE.Vector3(1, 0, 0), b.clone().sub(a).normalize());
+    d.scale.set(a.distanceTo(b), t, t);
+    d.updateMatrix();
+    beams.push(d.matrix.clone());
+  };
+  const cols = [];
+
+  for (const s of GOODS_SHEDS) {
+    const z0 = s.y0 * ZS;
+    const z1 = s.y1 * ZS;
+    const zr = (z0 + z1) / 2;
+    const zc = s.yc * ZS;
+    const rise = THREE.MathUtils.clamp(0.1 * (zr - z0), 0.6, 1.4);
+    const under = (z) => EAVE + rise * (1 - Math.min(1, Math.abs(z - zr) / (zr - z0)));
+    const ridge = EAVE + rise;
+    const len = s.x1 - s.x0;
+    const cx = (s.x0 + s.x1) / 2;
+
+    // Roof planes, gutters, ridge and barge boards
+    for (const za of [z0, z1]) {
+      const L = Math.hypot(zr - za, rise);
+      const geo = new THREE.BoxGeometry(len, 0.05, L + 0.15);
+      const uv = geo.attributes.uv;
+      for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * (len / 0.9), uv.getY(i));
+      const m = new THREE.Mesh(geo, sheetMat);
+      m.position.set(cx, (under(za) + ridge) / 2 + 0.05, (za + zr) / 2);
+      m.rotation.x = Math.atan2(rise, Math.abs(zr - za)) * (zr > za ? -1 : 1);
+      m.castShadow = true;
+      m.receiveShadow = true;
+      groups.struct.add(m);
+      addBox(s.x0, za / ZS - 0.12 / ZS, s.x1, za / ZS + 0.12 / ZS, under(za) - 0.1, under(za) + 0.06, gutterMat, groups.struct, false);
+      for (const x of [s.x0 - 0.04, s.x1 + 0.04]) {
+        const b = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.34, L + 0.2), trimMat);
+        b.position.copy(m.position).setX(x);
+        b.rotation.x = m.rotation.x;
+        groups.struct.add(b);
+      }
+    }
+    addBox(s.x0, zr / ZS - 0.25 / ZS, s.x1, zr / ZS + 0.25 / ZS, ridge + 0.03, ridge + 0.16, trimMat, groups.struct, false);
+
+    // Gable boards facing out along the line at both ends
+    for (const [x, dir] of [
+      [s.x0, -1],
+      [s.x1, 1],
+    ]) {
+      const face = new THREE.Mesh(new THREE.PlaneGeometry(3.0, 1.17), boardMat);
+      face.position.set(x + dir * 0.14, ridge - 0.95, zr);
+      face.rotation.y = dir * (Math.PI / 2);
+      groups.struct.add(face);
+      addBox(x + dir * 0.06 - 0.03, (zr - 1.6) / ZS, x + dir * 0.06 + 0.03, (zr + 1.6) / ZS, ridge - 1.6, ridge - 0.3, trimMat, groups.struct, false);
+    }
+
+    // Steelwork: cantilever trusses every 6 m off the column line, spine girder, purlins, bracing
+    const u = (z) => under(z) - 0.08;
+    const panels = (ze) => {
+      const n = Math.max(3, Math.round(Math.abs(ze - zc) / 1.4));
+      return Array.from({ length: n + 1 }, (_, i) => zc + ((ze - zc) * i) / n);
+    };
+    const sides = [z0, z1].map(panels);
+    const top = u(zc);
+    for (let x = s.x0 + 3; x <= s.x1 - 2; x += 6) {
+      for (const zs of sides) {
+        const ze = zs[zs.length - 1];
+        const depth = (z) => 1.1 * (1 - Math.abs(z - zc) / Math.abs(ze - zc)) + 0.14;
+        for (let i = 1; i < zs.length; i++) {
+          const a = zs[i - 1];
+          const b = zs[i];
+          beam(x, u(a), a, x, u(b), b, 0.11);
+          beam(x, u(a) - depth(a), a, x, u(b) - depth(b), b, 0.09);
+          beam(x, u(b), b, x, u(b) - depth(b), b, 0.05);
+          beam(x, u(a), a, x, u(b) - depth(b), b, 0.05);
+        }
+      }
+    }
+    beam(s.x0 + 1, top - 0.05, zc, s.x1 - 1, top - 0.05, zc, 0.15);
+    beam(s.x0 + 1, top - 1.1, zc, s.x1 - 1, top - 1.1, zc, 0.15);
+    for (let x = s.x0 + 1, k = 0; x < s.x1 - 2.5; x += 1.5, k++) beam(x, k % 2 ? top - 0.05 : top - 1.1, zc, x + 1.5, k % 2 ? top - 1.1 : top - 0.05, zc, 0.05);
+    for (const zs of sides) for (const z of zs) beam(s.x0 - 0.2, u(z) + 0.04, z, s.x1 + 0.2, u(z) + 0.04, z, 0.07);
+    for (const xa of [s.x0 + 3, s.x1 - 2 - 6]) {
+      for (const zs of sides) {
+        const za = zs[0];
+        const zb = zs[zs.length - 1];
+        beam(xa, u(za) + 0.02, za, xa + 6, u(zb) + 0.02, zb, 0.035);
+        beam(xa, u(zb) + 0.02, zb, xa + 6, u(za) + 0.02, za, 0.035);
+      }
+    }
+    // Columns every 12 m on the platform, knee braces to the spine
+    for (let x = s.x0 + 3; x <= s.x1 - 2; x += 12) {
+      cols.push([x, zc, top]);
+      for (const dx of [-1.8, 1.8]) beam(x, top - 2.5, zc, x + dx, top - 1.1, zc, 0.08);
+    }
+  }
+
+  const frames = new THREE.InstancedMesh(unit, frameMat, beams.length);
+  beams.forEach((m, i) => frames.setMatrixAt(i, m));
+  frames.castShadow = true;
+  groups.struct.add(frames);
+
+  // Columns stand on the goods platform, painted in contrast from floor to 900 mm
+  const n = Math.max(1, cols.length);
+  const colIM = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.2, 0.2, 1, 10), colMat, n);
+  const bandIM = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.205, 0.205, 0.9, 10), bandMat, n);
+  cols.forEach(([x, z, topY], i) => {
+    d.quaternion.identity();
+    d.position.set(x, (PH + topY) / 2, z);
+    d.scale.set(1, topY - PH, 1);
+    d.updateMatrix();
+    colIM.setMatrixAt(i, d.matrix);
+    d.position.set(x, PH + 0.45, z);
+    d.scale.set(1, 1, 1);
+    d.updateMatrix();
+    bandIM.setMatrixAt(i, d.matrix);
+  });
+  colIM.castShadow = true;
+  groups.struct.add(colIM, bandIM);
+}

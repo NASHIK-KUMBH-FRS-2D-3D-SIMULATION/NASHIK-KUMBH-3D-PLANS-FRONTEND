@@ -141,18 +141,41 @@ export const YARD_LINKS = Object.freeze([
   { z: 'YD2', pts: turnoutCurve([480, 290], [560, 380]) },
   { z: 'YD2', pts: turnoutCurve([580, 380], [630, 412]) },
   { z: 'YD4', pts: turnoutCurve([940, 86], [1000, 116]) },
+  // Yard 1 has access at both ends: its yard line also joins the long siding at the Devlali end
+  { z: 'GDS', pts: turnoutCurve([1020, 262], [1070, 248]) },
 ]);
 
 /** Where each yard track starts (the end of its turnout) and ends, x. */
 export const YD1_START = Object.freeze({ 248: 340, 262: 400, 290: 460 });
+/** Yard 1 track ends: 248 runs on to the end shunt, 262 turns out to it, 290 ends at a buffer stop. */
+export const YD1_END = Object.freeze({ 248: 880, 262: 1020, 290: 860 });
+
+/**
+ * Goods sheds in the yards (visual; positions placed clear of the surveyed camera poles): a
+ * raised goods platform with a roofed shed over it and its line(s), built like the platform
+ * shelters. Plan coordinates; `yc` is the column line.
+ */
+export const GOODS_PLATFORMS = Object.freeze([
+  { z: 'YD1', x0: 480, x1: 760, y0: 296, y1: 316 },
+  { z: 'YD2', x0: 520, x1: 850, y0: 388, y1: 404 },
+]);
+export const GOODS_SHEDS = Object.freeze([
+  { z: 'YD1', x0: 500, x1: 690, y0: 282, y1: 320, yc: 306 },
+  { z: 'YD2', x0: 530, x1: 640, y0: 372, y1: 420, yc: 396 },
+  { z: 'YD3', x0: 700, x1: 850, y0: 372, y1: 420, yc: 396 },
+]);
 export const GOODS_START = Object.freeze({ 380: 560, 412: 630 });
 
 /**
- * Parcel siding: a dead end with its buffer stop by the parcel office, running west along the
- * parcel area and joining the PF-1 line beyond the platform end (turnout facing Manmad, where OSM
- * shows the station-side line leaving), so it never crosses Platform 1 or the parcel office.
+ * Parcel siding: a dead-end dock line along the back (station-side) face of the parcel platform
+ * (the PF-1 extension), its buffer stop right beside the parcel office — parcels go from the
+ * office door to the vans on the siding or to trains at PF-1 without crossing any track. It joins
+ * the PF-1 line beyond the platform end (turnout facing Manmad), as OSM shows the parcel line
+ * running on the platform side and joining the PF-1 line past the platform.
  */
-export const PARCEL_SIDING = Object.freeze([[-334, 316], ...turnoutCurve([-470, 316], [-600, 224])]);
+export const PARCEL_SIDING = Object.freeze([[-336, 272], ...turnoutCurve([-440, 272], [-560, 224])]);
+/** Buffer stop at the parcel office end of the parcel siding (plan x). */
+export const PARCEL_BUFFER_X = -336;
 
 export const HAX = Object.freeze({
   HA1: [255, 347],

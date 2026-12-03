@@ -8,7 +8,7 @@ import { isDeckAt, PH, ROOF, shelterProfile, ZS } from './helpers3d.js';
 
 /**
  * Everyday station detail that makes an Indian platform read as real (SIMULATED furniture and
- * crowd, not surveyed): blue steel shelter frames, benches, yellow platform-number boards,
+ * crowd, not surveyed): blue steel shelter roof trusses, benches, yellow platform-number boards,
  * LED train indicator boards, and passengers seated on the benches.
  */
 
@@ -131,36 +131,70 @@ export function buildStationDetail({ groups, materials }) {
     dummy.quaternion.identity();
   };
 
-  // ---- Blue steel shelter frames under the pitched roof: rafters, knee braces, purlins ----
-  // Member sizes and spacing: ENGINEERING REFERENCE REQUIRED – NOT VERIFIED (RDSO shelter drawings)
+  // ---- Shelter roof steelwork, as on Indian Railways platform shelters (umbrella type) ----
+  // Cantilever roof trusses every 7.5 m off the column line, each side out to the eave: top chord
+  // under the sheets, bottom chord tapering to the eave tip, verticals and Pratt diagonals. The
+  // trusses between columns (columns every 15 m) sit on a longitudinal lattice spine girder along
+  // the column tops; knee braces from each column to the spine; purlins at every panel point;
+  // X-bracing in the roof plane in the end bays. Member sizes and spacing: ENGINEERING
+  // REFERENCE REQUIRED – NOT VERIFIED (RDSO shelter drawings not obtained).
   const segs = shelterSegments();
   const benches = [];
   const stalls = [];
   const battens = [];
   const boards = [];
-  const tops = [];
   for (const seg of segs) {
     const pr = shelterProfile(seg);
     const zc = seg.yc * ZS;
     const u = (z) => pr.underside(z) - 0.08;
+    const top = u(zc);
+    const spineTop = top - 0.05;
+    const spineBot = top - 0.95;
+    // Panel points across the roof, from the column line out to each eave
+    const panels = (ze) => {
+      const n = Math.max(3, Math.round(Math.abs(ze - zc) / 1.25));
+      return Array.from({ length: n + 1 }, (_, i) => zc + ((ze - zc) * i) / n);
+    };
+    const sides = [pr.z0, pr.z1].map(panels);
     for (let x = seg.x0 + 4; x <= seg.x1 - 3; x += 7.5) {
-      for (const ze of [pr.z0, pr.z1]) {
-        beam(x, u(ze), ze, x, u(pr.zr), pr.zr, 0.16); // rafter under the sheets
-        tops.push([x, ze, pr]); // frame strip over the sheets
-      }
-      const onCol = Math.abs((x - seg.x0 - 4) % 15) < 0.01;
-      if (onCol) {
-        const kneeH = pr.underside(zc) - 1.3;
-        for (const ze of [pr.z0, pr.z1]) {
-          const zk = zc + (ze - zc) * 0.45;
-          beam(x, kneeH, zc, x, u(zk), zk, 0.09);
+      for (const zs of sides) {
+        const ze = zs[zs.length - 1];
+        const depth = (z) => 0.95 * (1 - Math.abs(z - zc) / Math.abs(ze - zc)) + 0.12;
+        for (let i = 1; i < zs.length; i++) {
+          const z0 = zs[i - 1];
+          const z1 = zs[i];
+          beam(x, u(z0), z0, x, u(z1), z1, 0.1); // top chord
+          beam(x, u(z0) - depth(z0), z0, x, u(z1) - depth(z1), z1, 0.08); // bottom chord
+          beam(x, u(z1), z1, x, u(z1) - depth(z1), z1, 0.05); // vertical
+          // Pratt diagonal: from the top at the inner node down to the bottom at the outer node
+          beam(x, u(z0), z0, x, u(z1) - depth(z1), z1, 0.05);
         }
+        beam(x, u(zc), zc, x, u(zc) - depth(zc), zc, 0.1); // truss post at the column line
       }
     }
-    for (const ze of [pr.z0, pr.z1]) {
-      for (const t of [0.12, 0.5, 0.85]) {
-        const z = ze + (pr.zr - ze) * t;
-        beam(seg.x0, pr.underside(z) - 0.04, z, seg.x1, pr.underside(z) - 0.04, z, 0.1);
+    // Longitudinal lattice spine girder along the column tops (carries the intermediate trusses)
+    beam(seg.x0 + 2, spineTop, zc, seg.x1 - 2, spineTop, zc, 0.14);
+    beam(seg.x0 + 2, spineBot, zc, seg.x1 - 2, spineBot, zc, 0.14);
+    for (let x = seg.x0 + 2, k = 0; x < seg.x1 - 3.5; x += 1.5, k++) {
+      beam(x, k % 2 ? spineTop : spineBot, zc, x + 1.5, k % 2 ? spineBot : spineTop, zc, 0.05);
+    }
+    // Knee braces from each column up to the spine girder, both ways along the platform
+    for (let x = seg.x0 + 4; x <= seg.x1 - 3; x += 15) {
+      for (const dx of [-1.8, 1.8]) beam(x, spineBot - 1.3, zc, x + dx, spineBot, zc, 0.07);
+    }
+    // Purlins at every panel point, under the sheets, end to end
+    for (const zs of sides) {
+      for (const z of zs) beam(seg.x0 - 0.2, u(z) + 0.04, z, seg.x1 + 0.2, u(z) + 0.04, z, 0.07);
+    }
+    // Roof-plane X-bracing in the two end bays
+    for (const xa of [seg.x0 + 4, Math.max(seg.x0 + 4, seg.x0 + 4 + 7.5 * Math.floor((seg.x1 - 3 - seg.x0 - 4) / 7.5) - 7.5)]) {
+      const xb = xa + 7.5;
+      if (xb > seg.x1 - 2) continue;
+      for (const zs of sides) {
+        const za = zs[0];
+        const zb = zs[zs.length - 1];
+        beam(xa, u(za) + 0.02, za, xb, u(zb) + 0.02, zb, 0.035);
+        beam(xa, u(zb) + 0.02, zb, xb, u(za) + 0.02, za, 0.035);
       }
     }
     // Between the columns: mostly benches, with a stall in some bays
@@ -184,15 +218,6 @@ export function buildStationDetail({ groups, materials }) {
   beams.forEach((m, i) => frames.setMatrixAt(i, m));
   frames.castShadow = true;
   groups.struct.add(frames);
-  // Frame strips seen on top of the sheets (eave to ridge), drawn after the rafters
-  const topBeams = beams.length;
-  for (const [x, ze, pr] of tops) {
-    const out = ze < pr.zr ? -0.2 : 0.2;
-    beam(x, pr.underside(ze) + 0.12, ze + out, x, pr.ridge + 0.12, pr.zr, 0.12);
-  }
-  const strips = new THREE.InstancedMesh(unit, materials.standard(0x24507a, { metalness: 0.45, roughness: 0.5 }), beams.length - topBeams);
-  beams.slice(topBeams).forEach((m, i) => strips.setMatrixAt(i, m));
-  groups.struct.add(strips);
 
   // ---- Benches (steel frame, maroon slats) ----
   const benchGeo = mergeGeometries(

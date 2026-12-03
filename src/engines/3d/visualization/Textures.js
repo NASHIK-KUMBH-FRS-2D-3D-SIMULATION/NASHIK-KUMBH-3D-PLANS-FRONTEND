@@ -144,60 +144,101 @@ export function createTextures(materials) {
       }),
 
     /**
-     * Indian Railways LHB coach side: red body, grey window band, sliding doors near both ends.
+     * Indian Railways coach side (one texture spans a whole coach side, 23.5 m × 2.8 m; doors near
+     * both ends as on LHB stock). Type sets the windows: sealed AC windows, barred sleeper /
+     * general windows, a power car's louvres, a pantry car's vents, a MEMU car's wide windows.
      * @param {'red' | 'blue' | 'white'} livery
+     * @param {'ac' | 'sleeper' | 'general' | 'power' | 'pantry' | 'memu' | 'parcel'} type
      */
-    coachSide: (livery = 'red') =>
-      make(`coach-${livery}`, 1024, 128, (g, w, h) => {
-        if (livery === 'red') {
-          // LHB coach: red body, dark tinted windows, thin gold line, sliding doors near both ends
-          g.fillStyle = '#b3261e';
-          g.fillRect(0, 0, w, h);
-          g.fillStyle = '#d9b44a';
-          g.fillRect(0, 76, w, 3);
-          for (let i = 0; i < 12; i++) {
-            const x = 128 + i * 66;
-            if (i === 6) continue;
-            g.fillStyle = '#3a0f0f';
-            g.fillRect(x, 34, 42, 34);
-            g.fillStyle = 'rgba(255,255,255,0.12)';
-            g.fillRect(x + 2, 36, 16, 30);
-          }
-          g.fillStyle = '#f2c230';
-          g.fillRect(w / 2 - 34, 40, 68, 16);
-          for (const x of [30, w - 82]) {
-            g.fillStyle = '#9e2019';
-            g.fillRect(x, 18, 52, 104);
-            g.fillStyle = '#3a0f0f';
-            g.fillRect(x + 10, 30, 32, 30);
-          }
-          g.fillStyle = '#f5e6c8';
-          g.font = 'bold 14px sans-serif';
-          g.textAlign = 'center';
-          g.fillText('भारतीय रेल', w / 2, 96);
-          return;
-        }
+    coachSide: (livery = 'red', type = 'ac') =>
+      make(`coach-${livery}-${type}`, 1024, 128, (g, w, h) => {
         const body = { red: '#b3261e', blue: '#1f4fa3', white: '#eef1f4' }[livery];
-        const band = { red: '#5d6670', blue: '#d9dde2', white: '#7c3aed' }[livery];
+        const band = { red: '#8f1d17', blue: '#d9dde2', white: '#6d28d9' }[livery];
+        const line = { red: '#d9b44a', blue: '#e5e7eb', white: '#1e293b' }[livery];
+        const glass = '#14181f';
         g.fillStyle = body;
         g.fillRect(0, 0, w, h);
+        // Window band and a thin line below it, end to end
         g.fillStyle = band;
-        g.fillRect(0, 34, w, 34);
-        g.fillStyle = livery === 'white' ? '#1e293b' : '#e5e7eb';
-        g.fillRect(0, 96, w, 4);
-        for (let i = 0; i < 11; i++) {
-          const x = 120 + i * 72;
-          g.fillStyle = '#111827';
-          g.fillRect(x, 38, 50, 26);
-          g.fillStyle = 'rgba(148,163,184,0.45)';
-          g.fillRect(x + 2, 40, 22, 22);
+        g.fillRect(0, 32, w, 38);
+        g.fillStyle = line;
+        g.fillRect(0, 76, w, 3);
+        // Roof gutter line and the underframe edge
+        g.fillStyle = 'rgba(0,0,0,0.25)';
+        g.fillRect(0, 0, w, 4);
+        g.fillRect(0, h - 6, w, 6);
+        const win = (x, y, ww, hh, bars) => {
+          g.fillStyle = glass;
+          g.fillRect(x, y, ww, hh);
+          g.fillStyle = 'rgba(255,255,255,0.14)';
+          g.fillRect(x + 2, y + 2, Math.max(4, ww * 0.35), hh - 4);
+          if (bars) {
+            g.fillStyle = 'rgba(205,210,216,0.85)';
+            for (let k = 1; k <= bars; k++) g.fillRect(x, y + (hh * k) / (bars + 1) - 1, ww, 2);
+          }
+        };
+        if (type === 'ac' || type === 'memu') {
+          const n = type === 'memu' ? 9 : 11;
+          const pitch = type === 'memu' ? 84 : 72;
+          for (let i = 0; i < n; i++) win(120 + i * pitch, 36, type === 'memu' ? 60 : 50, 30, 0);
+        } else if (type === 'sleeper' || type === 'general') {
+          // Small openable windows with bars and a shutter frame above, as on non-AC coaches
+          for (let i = 0; i < 18; i++) {
+            const x = 112 + i * 44;
+            g.fillStyle = 'rgba(0,0,0,0.25)';
+            g.fillRect(x - 2, 33, 32, 4);
+            win(x, 38, 28, 28, 3);
+          }
+        } else if (type === 'power') {
+          // Generator room louvres and two small windows (LHB end-on-generation power car)
+          g.fillStyle = '#9aa0a8';
+          for (const x of [150, 330, 560, 740]) {
+            g.fillRect(x, 26, 130, 60);
+            g.fillStyle = '#6b7178';
+            for (let k = 0; k < 8; k++) g.fillRect(x + 4, 30 + k * 7, 122, 3);
+            g.fillStyle = '#9aa0a8';
+          }
+          win(470, 38, 40, 26, 2);
+          win(880, 38, 34, 26, 2);
+        } else if (type === 'parcel') {
+          // Parcel van: no passenger windows, two wide sliding cargo doors each side
+          for (const x of [300, 640]) {
+            g.fillStyle = 'rgba(0,0,0,0.3)';
+            g.fillRect(x - 3, 18, 96, 104);
+            g.fillStyle = body;
+            g.fillRect(x, 20, 90, 100);
+            g.fillStyle = '#c0c6cc';
+            g.fillRect(x + 4, 20, 3, 100);
+            g.fillRect(x + 83, 20, 3, 100);
+          }
+          g.fillStyle = band;
+          g.fillRect(0, 32, 280, 38);
+        } else if (type === 'pantry') {
+          for (let i = 0; i < 5; i++) win(140 + i * 88, 38, 44, 26, 0);
+          g.fillStyle = '#9aa0a8';
+          for (let i = 0; i < 4; i++) g.fillRect(600 + i * 80, 40, 56, 24);
         }
-        for (const x of [36, w - 84]) {
-          g.fillStyle = 'rgba(0,0,0,0.35)';
-          g.fillRect(x, 20, 48, 96);
-          g.fillStyle = '#1f2937';
-          g.fillRect(x + 8, 30, 32, 28);
+        // Sliding entrance doors near both ends, each with its window and grab handle
+        for (const x of [30, w - 82]) {
+          g.fillStyle = 'rgba(0,0,0,0.28)';
+          g.fillRect(x - 2, 16, 56, 108);
+          g.fillStyle = body;
+          g.fillRect(x, 18, 52, 104);
+          g.fillStyle = glass;
+          g.fillRect(x + 10, 30, 32, 30);
+          g.fillStyle = '#c0c6cc';
+          g.fillRect(x + 44, 64, 3, 30);
         }
+        // Lettering: Indian Railways in Hindi and English, and the coach type
+        g.fillStyle = livery === 'white' ? '#1e293b' : '#f5e6c8';
+        g.textAlign = 'center';
+        g.font = 'bold 11px "Noto Sans Devanagari", sans-serif';
+        g.fillText('भारतीय रेल', w * 0.4, 96);
+        g.font = 'bold 10px sans-serif';
+        g.fillText('INDIAN RAILWAYS', w * 0.6, 96);
+        const label = { ac: 'AC 3 TIER', sleeper: 'SLEEPER', general: 'GENERAL', power: 'POWER CAR', pantry: 'PANTRY CAR', memu: 'MEMU', parcel: 'PARCEL VAN' }[type];
+        g.font = 'bold 9px sans-serif';
+        g.fillText(label, w * 0.5, 112);
       }),
 
     /** WAP-7 electric locomotive side: light grey body, twin red stripes, "INDIAN RAILWAYS" lettering. */
@@ -205,11 +246,11 @@ export function createTextures(materials) {
       make('loco', 1024, 256, (g, w, h) => {
         g.fillStyle = '#e8eaed';
         g.fillRect(0, 0, w, h);
+        // Single red band above a dark lower body, as on the common WAP-7 livery
         g.fillStyle = '#c62828';
-        g.fillRect(0, 150, w, 16);
-        g.fillRect(0, 176, w, 9);
+        g.fillRect(0, 156, w, 22);
         g.fillStyle = '#2b2f36';
-        g.fillRect(0, 214, w, 42);
+        g.fillRect(0, 196, w, 60);
         // Cab doors and windows at both ends
         for (const x of [70, w - 130]) {
           g.fillStyle = '#c9ccd1';
@@ -233,6 +274,15 @@ export function createTextures(materials) {
         g.font = 'bold 44px sans-serif';
         g.textAlign = 'center';
         g.fillText('INDIAN RAILWAYS', w / 2, 144);
+        // Class and number plates by both cabs
+        g.font = 'bold 22px sans-serif';
+        g.fillStyle = '#f2c230';
+        for (const x of [190, w - 190]) {
+          g.fillRect(x - 58, 206, 116, 30);
+          g.fillStyle = '#1b1f26';
+          g.fillText('WAP-7 30478', x, 229);
+          g.fillStyle = '#f2c230';
+        }
       }),
   };
 }

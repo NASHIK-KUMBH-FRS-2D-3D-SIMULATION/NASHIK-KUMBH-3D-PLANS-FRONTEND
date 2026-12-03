@@ -2,7 +2,7 @@ import { memo, useMemo } from 'react';
 import { cy, LCS } from '../../data/frame.js';
 import { FOBS, rampGeo, RLEN } from '../../data/fobs.js';
 import { CR } from '../../data/ofc.js';
-import { AREAS, BLDS, GATES, GOODS_START, PARCEL_SIDING, PLATS, ROADS, WALKS, YARD_LINKS, YD1_START, YTRK } from '../../data/site.js';
+import { AREAS, BLDS, GATES, GOODS_PLATFORMS, GOODS_SHEDS, GOODS_START, PARCEL_SIDING, PLATS, ROADS, WALKS, YARD_LINKS, YD1_END, YD1_START, YTRK } from '../../data/site.js';
 import { ZM } from '../../data/zones.js';
 
 const NSS = { vectorEffect: 'non-scaling-stroke' };
@@ -198,7 +198,24 @@ export const TracksLayer = memo(function TracksLayer({ cur }) {
       <Track pts={[[-640, 212], [1300, 212]]} lab="PF-2 line" cur={cur} />
       <Track pts={[[-640, 224], [1300, 224]]} lab="PF-1 line" cur={cur} />
       {YTRK.YD1.map((y) => (
-        <Track key={`yd1-${y}`} pts={[[YD1_START[y], y], [880, y]]} z="YD1" cur={cur} />
+        <Track key={`yd1-${y}`} pts={[[YD1_START[y], y], [Math.min(880, YD1_END[y]), y]]} z="YD1" cur={cur} />
+      ))}
+      <Track pts={[[880, 262], [1020, 262]]} z="GDS" cur={cur} />
+      <rect x={YD1_END[290]} y={286} width={4} height={8} fill="#dc2626" />
+      {/* Goods platforms and roofed goods sheds in the yards */}
+      {GOODS_PLATFORMS.map((p, i) => (
+        <rect key={`gp-${i}`} x={p.x0} y={p.y0} width={p.x1 - p.x0} height={p.y1 - p.y0} fill="var(--plat, #d6d3cb)" stroke="#7b2e24" strokeWidth={0.6} className={fadeClass(p.z, cur)} />
+      ))}
+      {GOODS_SHEDS.map((s, i) => (
+        <g key={`gs-${i}`} className={fadeClass(s.z, cur)}>
+          <rect x={s.x0} y={s.y0} width={s.x1 - s.x0} height={s.y1 - s.y0} fill="#3f93d6" fillOpacity={0.18} stroke="#2f5d8a" strokeWidth={0.8} strokeDasharray="4 2" />
+          <line x1={s.x0} y1={(s.y0 + s.y1) / 2} x2={s.x1} y2={(s.y0 + s.y1) / 2} stroke="#7a2420" strokeWidth={0.6} />
+          {cur && cur === s.z ? (
+            <text x={(s.x0 + s.x1) / 2} y={s.y0 - 2} fontSize={4.5} textAnchor="middle" className="lab2 rl fade on">
+              GOODS SHED (roofed) · goods platform
+            </text>
+          ) : null}
+        </g>
       ))}
       {YARD_LINKS.map((l, i) => (
         <Track key={`yl-${i}`} pts={l.pts} z={l.z} cur={cur} />
@@ -223,10 +240,10 @@ export const TracksLayer = memo(function TracksLayer({ cur }) {
       ))}
       <rect x={716} y={82} width={4} height={8} fill="#dc2626" />
       <Track pts={PARCEL_SIDING} z="PCL" cur={cur} />
-      <rect x={-337} y={312} width={4} height={8} fill="#dc2626" />
+      <rect x={-337} y={268} width={4} height={8} fill="#dc2626" />
       {cur === 'PCL' ? (
-        <text x={-470} y={324} fontSize={5} className="lab2 rl fade on">
-          PARCEL SIDING (buffer stop at the parcel office)
+        <text x={-436} y={280} fontSize={4.5} className="lab2 rl fade on">
+          PARCEL SIDING · buffer stop at the parcel office
         </text>
       ) : null}
     </g>

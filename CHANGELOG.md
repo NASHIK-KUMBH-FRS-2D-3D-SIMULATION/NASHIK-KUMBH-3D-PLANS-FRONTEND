@@ -503,3 +503,44 @@
   trucks — and people around them (drivers, porters, passengers walking to their vehicles).
   `ParcelYardBuilder` became `ParkingBuilder`.
 - Header: Follow, 2D / 3D and the light / dark switch sit in one bordered group.
+
+## 2026-12-03 — Indian trains end to end, cleaner alerts bell
+
+- Trains rebuilt to published dimensions: WAP-7 (20.56 m, Co-Co on two 3-axle bogies with
+  1.85 m axle spacing, 1.092 m wheels; white body, single red band, dark lower body; twin
+  windscreens, headlight pod, marker lamps, buffers, CBC coupler, cowcatcher, cab steps and
+  grab rails; two pantographs — rear raised — roof insulators, HV bus bar, transformer tank and
+  air reservoirs; class/number plates). LHB coaches (23.54 m body, 24.0 m pitch, 3.24 m wide,
+  4.04 m high; FIAT bogies 2.56 m wheelbase, 14.9 m centres, coil + air springs; CBC couplers
+  at 1.105 m; gangway bellows; door steps; underframe boxes and tanks). Mail / express rakes
+  have power cars at both ends, general, sleeper, AC 3-tier and pantry coaches with their own
+  window types and roof gear (AC units or ventilators), and a red tail lamp with the "X" board
+  on the last coach. The MEMU no longer has a locomotive: driving cabs at both ends and
+  pantographs on the motor cars. Freight: 40 BOXN wagons (10.71 m) on two-axle bogies.
+- Alerts bell: a bordered tile matching the header groups, badge on its corner.
+
+## 2026-12-03 — Shelter roof trusses, parcel siding at the parcel office
+
+- Platform shelter steelwork as on Indian Railways umbrella-type shelters: cantilever roof
+  trusses every 7.5 m off the column line (top chord under the sheets, bottom chord tapering to
+  the eave, verticals and Pratt diagonals), a lattice spine girder along the column tops carrying
+  the intermediate trusses, knee braces from each column, purlins at every panel point and
+  roof-plane X-bracing in the end bays. The blue strips drawn on top of the sheets are gone.
+- Parcel siding re-planned so it works the way a parcel office does: a dead-end dock line along
+  the back face of the parcel platform (PF-1 extension), buffer stop beside the parcel office,
+  joining the PF-1 line beyond the platform end — parcels move between office, vans and PF-1
+  without crossing a track; the road side keeps the parcel parking. Two LHB parcel vans stand on
+  the siding.
+
+## 2026-12-03 — Roofed goods sheds in the yards, Yard 1 access at both ends
+
+- Goods sheds (`ShedBuilder.js`, data `GOODS_SHEDS` / `GOODS_PLATFORMS` in `data/site.js`):
+  raised goods platforms with roofed sheds built like the platform shelters — blue profiled-sheet
+  gable roof, maroon ridge and barge boards, umbrella trusses on a central column line with a
+  lattice spine, purlins, end-bay bracing, gutters, columns banded yellow, and a
+  "माल गोदाम / GOODS SHED" board in each gable; eaves clear a loaded wagon. One beside the
+  goods-shed line in Yard 1, two over the goods lines in Yards 2 / 3 (placed clear of the
+  surveyed camera poles). Shown on the 2D plan as roofed footprints with their platforms.
+- Yard 1 has access at both ends (survey "both-end access", OSM): its yard line also turns out
+  to the long siding at the Devlali end; the goods-shed line ends at a buffer stop. Wagons at the
+  goods shed are covered wagons.
