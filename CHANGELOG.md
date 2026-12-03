@@ -287,3 +287,23 @@
   - boards "महाराष्ट्र राज्य मार्ग परिवहन महामंडळ / नाशिक रोड बसस्थानक" and "नाशिकरोड बस स्थानक"
   - two MSRTC buses at the bays
 - **Street View:** the bus stand and post office are walkable. Building "go inside" icons sit on rooftops, and icons show between 18 m and 150 m away (or while the pegman is dragged).
+
+## Hanging objects connected; Follow: Off / Inside / Outside
+- **Camera supports** (no camera hangs in the air):
+  - every FOB has a services purlin along its centreline at bottom-chord level, and the 28 FOB roof cameras hang from it on a drop rod
+  - the 23 indoor cameras (waiting halls, lobby, 2nd entry hall) have drop rods to the ceiling
+  - the 2 frontage-canopy cameras have drop rods to the canopy underside
+  - LED battens now sit on the rafter underside
+- **Follow is one three-way switch in the header: Off | Inside | Outside** (`SegmentSwitch` in `ui/Switch.jsx`, keyboard arrows supported).
+  - **Outside:** the existing aerial fly-through.
+  - **Inside:** a new eye-level walk from the main entrance, end to end:
+    1. forecourt → main entrance → booking hall → Platform 1
+    2. Platform 1 → FOB-3 stairs
+    3. up FOB-3, across, down to Platform 2/3
+    4. along the island → FOB-5 stairs
+    5. up FOB-5, across, down to Platform 4
+    6. Platform 4 to the Devlali end
+  - The Inside walk uses the real FOB stair links, a look-ahead gaze and centripetal curves, and its walking lines clear benches, columns and stair bands.
+  - While walking inside, buildings are drawn from inside and daylit, labels are limited to 45 m, and map icons are hidden.
+  - Switching Inside ↔ Outside restarts on the new route without turning Follow off. Each route resumes from where it was stopped.
+  - Store: `followKind` and `setFollow('off' | 'inside' | 'outside')`. App test updated.
