@@ -597,3 +597,17 @@
   the parcel parking at the back, at the platform canopy's height — paved floor, blue columns
   banded yellow, blue profiled-sheet roof with maroon fascia and gutter, and
   "PARCEL OFFICE ⇄ PARKING / पार्सल कार्यालय ⇄ पार्किंग" signs; shown on the 2D plan.
+
+## 2026-12-03 — M-shaped (butterfly) shelter roofs with lattice girders
+
+- Roof shape as drawn for the station: the column line carries the valley; the roof rises
+  outward to a peak near each edge and turns down a short way to the eave (`roofProfile` in
+  `helpers3d.js`; valley at the old eave level, so platform headroom is unchanged). New
+  `roofKit.js`, shared by the platform shelters and the goods sheds: profiled-sheet planes per
+  leg, maroon peak caps, valley and eave gutters, gable ends closed in blue sheet along the M
+  with maroon barge boards and tie; lattice girder bents of constant depth (0.6 m) following the
+  roof — chords parallel to the sheets (blue), verticals and diagonal bracing (maroon), a short
+  lattice drop at each edge — on a lattice spine girder under the valley (columns stop under it,
+  knee braces), purlins and end-bay bracing.
+- Lights, platform number / LED boards, trilingual hanging signs and roof-hung CCTV cameras hang
+  under the roof steel (`underSteel`); name boards hang under the valley at the gable ends.
