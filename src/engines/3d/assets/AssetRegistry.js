@@ -57,6 +57,36 @@ export const ASSET_REGISTRY = Object.freeze({
     license: 'Project Internal',
     fallbackProcedural: true,
   }),
+  human_thanh: Object.freeze({
+    id: 'human_thanh',
+    url: '/models/humans/Thanh.glb',
+    scale: 1,
+    pivot: [0, 0, 0],
+    lodDistances: { high: 55, medium: 140 },
+    source: 'ReadyPlayerMe / local GLB human model',
+    license: 'Project Local',
+    fallbackProcedural: true,
+  }),
+  human_tham: Object.freeze({
+    id: 'human_tham',
+    url: '/models/humans/Tham.glb',
+    scale: 1,
+    pivot: [0, 0, 0],
+    lodDistances: { high: 55, medium: 140 },
+    source: 'ReadyPlayerMe / local GLB human model',
+    license: 'Project Local',
+    fallbackProcedural: true,
+  }),
+  human_tham_color: Object.freeze({
+    id: 'human_tham_color',
+    url: '/models/humans/ThamColor.glb',
+    scale: 1,
+    pivot: [0, 0, 0],
+    lodDistances: { high: 55, medium: 140 },
+    source: 'ReadyPlayerMe / local GLB human model',
+    license: 'Project Local',
+    fallbackProcedural: true,
+  }),
 });
 
 /**

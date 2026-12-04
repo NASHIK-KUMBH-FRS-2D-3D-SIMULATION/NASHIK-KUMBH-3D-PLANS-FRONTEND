@@ -20,18 +20,19 @@ export function buildGoodsSheds({ groups, materials }) {
   const faceMat = materials.standard(0x7b2e24, { roughness: 0.9 });
   const deckMat = materials.standard(0xe9e6df, { roughness: 0.9 });
   const edgeMat = materials.standard(0xf2c230, { roughness: 0.7 });
-  const frameMat = materials.standard(0x2f5d8a, { metalness: 0.5, roughness: 0.45 });
-  const colMat = materials.standard(0x2f5d8a, { metalness: 0.5, roughness: 0.45 });
+  const frameMat = materials.standard(0xaab2bc, { metalness: 0.55, roughness: 0.4 });
+  const colMat = materials.standard(0xaab2bc, { metalness: 0.55, roughness: 0.4 });
   const bandMat = materials.standard(0xf2c230, { roughness: 0.6 });
-  const trimMat = materials.standard(0x7a2420, { metalness: 0.3, roughness: 0.55 });
+  const trimMat = materials.standard(0x5c6570, { metalness: 0.4, roughness: 0.5 });
   const gutterMat = materials.standard(0xd9dde2, { metalness: 0.5, roughness: 0.45 });
   const sheetTex = materials.trackTexture(materials.tex.corrugated().clone());
   sheetTex.needsUpdate = true;
-  const sheetMat = materials.trackMaterial(new THREE.MeshStandardMaterial({ color: 0x3f93d6, map: sheetTex, metalness: 0.4, roughness: 0.5 }));
+  const sheetMat = materials.trackMaterial(new THREE.MeshStandardMaterial({ color: 0x2478cc, map: sheetTex, metalness: 0.42, roughness: 0.48 }));
+  const underSheetMat = materials.trackMaterial(new THREE.MeshStandardMaterial({ color: 0x646d75, map: sheetTex, metalness: 0.48, roughness: 0.52 }));
   const gableTex = materials.trackTexture(materials.tex.corrugated().clone());
   gableTex.needsUpdate = true;
   gableTex.repeat.set(1.25, 1);
-  const gableMat = materials.trackMaterial(new THREE.MeshStandardMaterial({ color: 0x3f93d6, map: gableTex, metalness: 0.4, roughness: 0.5, side: THREE.DoubleSide }));
+  const gableMat = materials.trackMaterial(new THREE.MeshStandardMaterial({ color: 0x2478cc, map: gableTex, metalness: 0.42, roughness: 0.48, side: THREE.DoubleSide }));
 
   // Goods platforms: maroon face, light deck, yellow edge
   for (const p of GOODS_PLATFORMS) {
@@ -77,10 +78,10 @@ export function buildGoodsSheds({ groups, materials }) {
   };
 
   for (const s of GOODS_SHEDS) {
-    // Same M-shaped roof as the platform shelters, valley on the column line, high enough to
+    // Same butterfly roof as the platform shelters, valley on the column line, high enough to
     // clear a loaded wagon under the lattice girders
     const pr = roofProfile(s.y0 * ZS, s.y1 * ZS, s.yc * ZS, VALLEY);
-    buildRoofCover({ x0: s.x0, x1: s.x1, pr, group: groups.struct, mats: { sheet: sheetMat, gable: gableMat, trim: trimMat, gutter: gutterMat } });
+    buildRoofCover({ x0: s.x0, x1: s.x1, pr, group: groups.struct, mats: { sheet: sheetMat, underSheet: underSheetMat, gable: gableMat, trim: trimMat, gutter: gutterMat } });
     buildRoofSteel({ x0: s.x0, x1: s.x1, pr, start: 3, spacing: 6, colSpacing: 12, beam, web });
     // Gable boards under the valley tie at both ends, facing out along the line
     for (const [x, dir] of [
@@ -101,7 +102,7 @@ export function buildGoodsSheds({ groups, materials }) {
   beams.forEach((m, i) => frames.setMatrixAt(i, m));
   frames.castShadow = true;
   groups.struct.add(frames);
-  const webMesh = new THREE.InstancedMesh(unit, materials.standard(0x8f2a22, { metalness: 0.4, roughness: 0.5 }), Math.max(1, webs.length));
+  const webMesh = new THREE.InstancedMesh(unit, materials.standard(0x969fa8, { metalness: 0.5, roughness: 0.45 }), Math.max(1, webs.length));
   webs.forEach((m, i) => webMesh.setMatrixAt(i, m));
   webMesh.count = webs.length;
   groups.struct.add(webMesh);
@@ -127,20 +128,20 @@ export function buildGoodsSheds({ groups, materials }) {
 
 /**
  * Covered passage from the platform frontage, beside the parcel office, to the parcel parking:
- * paved floor, blue steel columns on both sides, a blue profiled-sheet roof at the platform
- * canopy's height with a maroon fascia and gutter, and direction signs at both ends.
+ * paved floor, galvanized steel columns on both sides, a muted profiled-sheet roof at the platform
+ * canopy's height with a trim fascia and gutter, and direction signs at both ends.
  */
 export function buildParcelPassage({ groups, materials }) {
   const P = PARCEL_PASSAGE;
   if (!P) return;
   const floorMat = materials.standard(0xd9d6cf, { roughness: 0.9 });
-  const colMat = materials.standard(0x2f5d8a, { metalness: 0.5, roughness: 0.45 });
+  const colMat = materials.standard(0xaab2bc, { metalness: 0.55, roughness: 0.4 });
   const bandMat = materials.standard(0xf2c230, { roughness: 0.6 });
-  const trimMat = materials.standard(0x7a2420, { metalness: 0.3, roughness: 0.55 });
+  const trimMat = materials.standard(0x5c6570, { metalness: 0.4, roughness: 0.5 });
   const sheetTex = materials.trackTexture(materials.tex.corrugated().clone());
   sheetTex.needsUpdate = true;
   sheetTex.repeat.set(1, ((P.y1 - P.y0) * ZS) / 0.9);
-  const sheetMat = materials.trackMaterial(new THREE.MeshStandardMaterial({ color: 0x3f93d6, map: sheetTex, metalness: 0.4, roughness: 0.5, side: THREE.DoubleSide }));
+  const sheetMat = materials.trackMaterial(new THREE.MeshStandardMaterial({ color: 0x2478cc, map: sheetTex, metalness: 0.42, roughness: 0.48, side: THREE.DoubleSide }));
   const H = 4.4; // same as the platform frontage canopy
   addBox(P.x0, P.y0, P.x1, P.y1, 0, 0.12, floorMat, groups.ground, false);
   // Mono-pitch roof falling towards the parcel office side, fascia and gutter

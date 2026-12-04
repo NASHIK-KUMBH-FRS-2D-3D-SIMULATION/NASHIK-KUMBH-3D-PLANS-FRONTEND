@@ -45,12 +45,46 @@ export function createTextures(materials) {
   };
 
   return {
-    /** Grey granite ballast stones. */
+    /** Grey granite ballast stones (crushed angular aggregate). */
     ballast: () =>
-      make('ballast', 256, 256, (g, w, h) => {
-        g.fillStyle = '#7d7a75';
+      make('ballast', 512, 512, (g, w, h) => {
+        g.fillStyle = '#5e5b56';
         g.fillRect(0, 0, w, h);
-        speckle(g, w, h, 2600, ['#5f5c58', '#8f8b85', '#a19c95', '#6e6a65', '#b3aea6', '#4f4c49'], 1.5, 4.5, 7);
+        const r = rng(7);
+        const cols = ['#7a7670', '#8c8881', '#9e9990', '#696560', '#b0aba2', '#4c4945', '#827b72', '#a8a298'];
+        for (let i = 0; i < 8500; i++) {
+          const cx = r() * w;
+          const cy = r() * h;
+          const rad = 2.2 + r() * 4.8;
+          const sides = 4 + Math.floor(r() * 3);
+          const rot = r() * Math.PI * 2;
+          // Dark crevice shadow under each stone
+          g.fillStyle = 'rgba(28, 26, 24, 0.45)';
+          g.beginPath();
+          for (let k = 0; k < sides; k++) {
+            const a = rot + (k * Math.PI * 2) / sides;
+            const rr = rad * (0.7 + r() * 0.45);
+            const px = cx + 1 + Math.cos(a) * rr;
+            const py = cy + 1.2 + Math.sin(a) * rr;
+            if (k === 0) g.moveTo(px, py);
+            else g.lineTo(px, py);
+          }
+          g.closePath();
+          g.fill();
+          // Angular stone facet
+          g.fillStyle = cols[Math.floor(r() * cols.length)];
+          g.beginPath();
+          for (let k = 0; k < sides; k++) {
+            const a = rot + (k * Math.PI * 2) / sides;
+            const rr = rad * (0.65 + r() * 0.45);
+            const px = cx + Math.cos(a) * rr;
+            const py = cy + Math.sin(a) * rr;
+            if (k === 0) g.moveTo(px, py);
+            else g.lineTo(px, py);
+          }
+          g.closePath();
+          g.fill();
+        }
       }),
 
     /** Platform / pavement concrete with subtle wear and expansion joints. */
@@ -83,13 +117,13 @@ export function createTextures(materials) {
         speckle(g, w, h, 3000, ['#4c4f53', '#6a6d72', '#55585c', '#787b80'], 0.5, 1.6, 23);
       }),
 
-    /** Corrugated steel roof sheet (ribs run across the width). */
+    /** Corrugated steel roof sheet (neutral galvanized ribs running across the width). */
     corrugated: () =>
       make('corrugated', 64, 64, (g, w, h) => {
         const grad = g.createLinearGradient(0, 0, w / 4, 0);
-        grad.addColorStop(0, '#9fb3c8');
-        grad.addColorStop(0.5, '#e6edf4');
-        grad.addColorStop(1, '#9fb3c8');
+        grad.addColorStop(0, '#a6aeb6');
+        grad.addColorStop(0.5, '#eef1f4');
+        grad.addColorStop(1, '#a6aeb6');
         g.fillStyle = grad;
         for (let x = 0; x < w; x += w / 4) {
           g.save();
@@ -241,48 +275,155 @@ export function createTextures(materials) {
         g.fillText(label, w * 0.5, 112);
       }),
 
-    /** WAP-7 electric locomotive side: light grey body, twin red stripes, "INDIAN RAILWAYS" lettering. */
+    /** WAP-7 electric locomotive side: crisp white body, continuous red stripe, black skirt, भारतीय रेल 30809 livery. */
     locoSide: () =>
       make('loco', 1024, 256, (g, w, h) => {
-        g.fillStyle = '#e8eaed';
+        // White body
+        g.fillStyle = '#f3f5f7';
         g.fillRect(0, 0, w, h);
-        // Single red band above a dark lower body, as on the common WAP-7 livery
-        g.fillStyle = '#c62828';
-        g.fillRect(0, 156, w, 22);
-        g.fillStyle = '#2b2f36';
-        g.fillRect(0, 196, w, 60);
-        // Cab doors and windows at both ends
-        for (const x of [70, w - 130]) {
-          g.fillStyle = '#c9ccd1';
-          g.fillRect(x, 40, 60, 160);
-          g.fillStyle = '#1b1f26';
-          g.fillRect(x + 12, 52, 36, 48);
+        // Subtle metallic upper roof brow strip
+        g.fillStyle = '#d4d8de';
+        g.fillRect(0, 0, w, 12);
+        // Continuous bright red band across the side
+        g.fillStyle = '#dc2626';
+        g.fillRect(0, 148, w, 26);
+        // Black solebar / skirt along bottom
+        g.fillStyle = '#17191e';
+        g.fillRect(0, 214, w, 42);
+
+        // Trapezoidal angled cab side windows at both ends (like WAP-7)
+        for (const [x0, x1, slope] of [
+          [24, 56, 8],
+          [w - 56, w - 24, -8],
+        ]) {
+          g.fillStyle = '#9aa3ad';
+          g.beginPath();
+          g.moveTo(x0 + (slope > 0 ? slope : 0) - 3, 44);
+          g.lineTo(x1 + (slope < 0 ? slope : 0) + 3, 44);
+          g.lineTo(x1 + 3, 98);
+          g.lineTo(x0 - 3, 98);
+          g.closePath();
+          g.fill();
+          g.fillStyle = '#141920';
+          g.beginPath();
+          g.moveTo(x0 + (slope > 0 ? slope : 0), 48);
+          g.lineTo(x1 + (slope < 0 ? slope : 0), 48);
+          g.lineTo(x1, 94);
+          g.lineTo(x0, 94);
+          g.closePath();
+          g.fill();
         }
-        for (const x of [24, w - 54]) {
-          g.fillStyle = '#1b1f26';
-          g.fillRect(x, 56, 30, 40);
+
+        // Cab doors at both ends with inset door window and grab-handle details
+        for (const x of [72, w - 122]) {
+          g.strokeStyle = '#9aa3ad';
+          g.lineWidth = 3;
+          g.strokeRect(x, 38, 50, 174);
+          g.fillStyle = '#e7eaee';
+          g.fillRect(x + 2, 40, 46, 170);
+          g.fillStyle = '#8b95a0';
+          g.fillRect(x + 8, 48, 34, 46);
+          g.fillStyle = '#141920';
+          g.fillRect(x + 11, 51, 28, 40);
+          // Grab rail bracket marks beside door
+          g.fillStyle = '#64748b';
+          for (const gx of [x - 7, x + 53]) {
+            g.fillRect(gx, 66, 4, 88);
+          }
         }
-        // Machine-room louvres
-        g.fillStyle = '#9aa0a8';
-        for (const x of [330, 420, 600, 690]) {
-          g.fillRect(x, 50, 66, 70);
-          g.fillStyle = '#7d838c';
-          for (let k = 0; k < 7; k++) g.fillRect(x + 4, 56 + k * 9, 58, 3);
-          g.fillStyle = '#9aa0a8';
-        }
-        g.fillStyle = '#2b2f36';
-        g.font = 'bold 44px sans-serif';
+
+        // Ribbed machine-room louver panels (left twin bays + right bay) & central small window
+        const drawLouvers = (lx, ly, lw, lh, rows) => {
+          g.fillStyle = '#dde1e6';
+          g.fillRect(lx, ly, lw, lh);
+          g.strokeStyle = '#9aa3ad';
+          g.lineWidth = 2;
+          g.strokeRect(lx, ly, lw, lh);
+          g.fillStyle = '#949ba4';
+          const step = lh / rows;
+          for (let k = 1; k < rows; k++) g.fillRect(lx + 4, ly + k * step, lw - 8, 2.5);
+        };
+        drawLouvers(236, 44, 62, 92, 10);
+        drawLouvers(308, 44, 62, 92, 10);
+        drawLouvers(808, 48, 72, 68, 8);
+        // Small central engine-room window with mullion
+        g.fillStyle = '#9aa3ad';
+        g.fillRect(476, 52, 40, 56);
+        g.fillStyle = '#1b222c';
+        g.fillRect(480, 56, 32, 48);
+        g.fillStyle = '#9aa3ad';
+        g.fillRect(480, 79, 32, 2);
+
+        // "भारतीय रेल" on the white upper body above the red stripe
+        g.fillStyle = '#1e242b';
+        g.font = 'bold 42px "Noto Sans Devanagari", "Mangal", sans-serif';
         g.textAlign = 'center';
-        g.fillText('INDIAN RAILWAYS', w / 2, 144);
-        // Class and number plates by both cabs
-        g.font = 'bold 22px sans-serif';
-        g.fillStyle = '#f2c230';
-        for (const x of [190, w - 190]) {
-          g.fillRect(x - 58, 206, 116, 30);
-          g.fillStyle = '#1b1f26';
-          g.fillText('WAP-7 30478', x, 229);
-          g.fillStyle = '#f2c230';
-        }
+        g.fillText('भारतीय रेल', w * 0.63, 98);
+
+        // Locomotive number "30809" below the red stripe & near rear cab
+        g.fillStyle = '#1e242b';
+        g.font = 'bold 26px sans-serif';
+        g.fillText('30809', w * 0.63, 202);
+        g.font = 'bold 18px sans-serif';
+        g.fillText('30809', w * 0.87, 198);
+        g.fillText('WAP7', w * 0.13, 198);
+
+        // White stencils on black solebar skirt (CAB1, LIFT, CAB2)
+        g.fillStyle = '#e5e7eb';
+        g.font = 'bold 16px sans-serif';
+        g.fillText('CAB1', 110, 238);
+        g.fillText('LIFT', 240, 238);
+        g.fillText('LIFT', 560, 238);
+        g.fillText('LIFT', 780, 238);
+        g.fillText('CAB2', w - 110, 238);
+      }),
+
+    /** WAP-7 cab nose front panel: white upper face, Indian flag, continuous red stripe, WAP7 / 30809, black skirt. */
+    locoFront: (cab = 'CAB1') =>
+      make(`loco-front-${cab}`, 256, 256, (g, w, h) => {
+        g.fillStyle = '#f3f5f7';
+        g.fillRect(0, 0, w, h);
+        // Red stripe matching side band height
+        g.fillStyle = '#dc2626';
+        g.fillRect(0, 148, w, 26);
+        // Black lower skirt
+        g.fillStyle = '#17191e';
+        g.fillRect(0, 214, w, 42);
+        // Indian National Flag decal on left-center of nose above the red band
+        const fx = 52;
+        const fy = 104;
+        const fw = 54;
+        const fh = 34;
+        g.fillStyle = '#ff9933';
+        g.fillRect(fx, fy, fw, fh / 3);
+        g.fillStyle = '#ffffff';
+        g.fillRect(fx, fy + fh / 3, fw, fh / 3);
+        g.fillStyle = '#138808';
+        g.fillRect(fx, fy + (2 * fh) / 3, fw, fh / 3);
+        g.strokeStyle = '#000080';
+        g.lineWidth = 2;
+        g.beginPath();
+        g.arc(fx + fw / 2, fy + fh / 2, 4.5, 0, Math.PI * 2);
+        g.stroke();
+        g.strokeStyle = '#9ca3af';
+        g.lineWidth = 1.5;
+        g.strokeRect(fx, fy, fw, fh);
+        // Twin circular headlight pod housing outline at nose center
+        g.fillStyle = '#d1d5db';
+        g.fillRect(114, 108, 62, 26);
+        g.strokeStyle = '#6b7280';
+        g.strokeRect(114, 108, 62, 26);
+        // "WAP7" and "30809" below red band
+        g.fillStyle = '#1e242b';
+        g.font = 'bold 24px sans-serif';
+        g.textAlign = 'left';
+        g.fillText('WAP7', 16, 202);
+        g.textAlign = 'right';
+        g.fillText('30809', w - 16, 202);
+        g.fillStyle = '#e5e7eb';
+        g.font = 'bold 14px sans-serif';
+        g.textAlign = 'center';
+        g.fillText(cab, w / 2, 238);
       }),
   };
 }

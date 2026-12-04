@@ -43,9 +43,10 @@ export function buildPlatforms({ groups, materials }) {
   const lineMat = materials.standard(0xf7f7f5, { roughness: 0.7 });
   const tactileMat = materials.standard(0xe0b11c, { roughness: 0.85 });
   const railMat = materials.standard(0x9aa3ad, { metalness: 0.6, roughness: 0.4 });
-  const colMat = materials.standard(0x2f5d8a, { metalness: 0.5, roughness: 0.45 });
+  const colMat = materials.standard(0xaab2bc, { metalness: 0.55, roughness: 0.4 });
   const bandMat = materials.standard(0xf2c230, { roughness: 0.6 });
-  const plateMat = materials.standard(0x4b5563, { metalness: 0.6, roughness: 0.5 });
+  const plateMat = materials.standard(0x7c8590, { metalness: 0.6, roughness: 0.42 });
+  const pedMat = materials.standard(0xc8c4bc, { roughness: 0.92 });
 
   const ramp = PH * 6; // 1 in 6 from ground to platform level
   const rails = [];
@@ -138,18 +139,24 @@ export function buildPlatforms({ groups, materials }) {
     groups.struct.add(im);
   }
 
-  // ---- Pitched shelter roofs ----
-  const sheetMat = materials.standard(0x3f93d6, {
+  // ---- Pitched shelter roofs (Indian Railways blue outer sheet, dark steel-grey underside) ----
+  const sheetMat = materials.standard(0x2478cc, {
     map: tiled(materials.tex.corrugated(), 1, 1, 1),
-    metalness: 0.4,
-    roughness: 0.5,
+    metalness: 0.42,
+    roughness: 0.48,
   });
   sheetMat.map.repeat.set(1, 1);
-  const ridgeMat = materials.standard(0x7a2420, { metalness: 0.3, roughness: 0.55 });
+  const underSheetMat = materials.standard(0x646d75, {
+    map: tiled(materials.tex.corrugated(), 1, 1, 1),
+    metalness: 0.48,
+    roughness: 0.52,
+  });
+  underSheetMat.map.repeat.set(1, 1);
+  const ridgeMat = materials.standard(0x5c6570, { metalness: 0.4, roughness: 0.5 });
   const bargeMat = ridgeMat;
-  // Gable cladding: the same blue profiled sheet, ribs vertical (shape UVs are in metres)
+  // Gable cladding: Indian Railways blue profiled sheet
   const gableMat = materials.trackMaterial(
-    new THREE.MeshStandardMaterial({ color: 0x3f93d6, map: tiled(materials.tex.corrugated(), 1, 1, 1), metalness: 0.4, roughness: 0.5, side: THREE.DoubleSide })
+    new THREE.MeshStandardMaterial({ color: 0x2478cc, map: tiled(materials.tex.corrugated(), 1, 1, 1), metalness: 0.42, roughness: 0.48, side: THREE.DoubleSide })
   );
   gableMat.map.repeat.set(1.25, 1);
   // Gable-end name board, lettered as on the station's shelters
@@ -180,8 +187,8 @@ export function buildPlatforms({ groups, materials }) {
     const len = seg.x1 - seg.x0;
     const pr = shelterProfile(seg);
     const cx = (seg.x0 + seg.x1) / 2;
-    // M-shaped (butterfly) roof: sheets, peak caps, valley and eave gutters, closed gable ends
-    buildRoofCover({ x0: seg.x0, x1: seg.x1, pr, group: groups.struct, mats: { sheet: sheetMat, gable: gableMat, trim: bargeMat, gutter: gutterMat } });
+    // Butterfly roof: sheets, peak caps, valley and eave gutters, closed gable ends
+    buildRoofCover({ x0: seg.x0, x1: seg.x1, pr, group: groups.struct, mats: { sheet: sheetMat, underSheet: underSheetMat, gable: gableMat, trim: bargeMat, gutter: gutterMat } });
     // Sawtooth valance along both eaves
     for (const za of [pr.z0, pr.z1]) {
       const vt = materials.trackTexture(materials.tex.valance().clone());
@@ -218,35 +225,54 @@ export function buildPlatforms({ groups, materials }) {
     }
   }
 
-  // Shelter columns on base plates, painted in contrast from floor to 900 mm
-  const n = Math.max(1, colPts.length);
-  const colIM = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.17, 0.17, 1, 10), colMat, n);
-  const bandIM = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.175, 0.175, 0.9, 10), bandMat, n);
-  const plateIM = new THREE.InstancedMesh(new THREE.BoxGeometry(0.5, 0.03, 0.5), plateMat, n);
-  [colIM, bandIM, plateIM].forEach((m) => (m.count = colPts.length));
-  colPts.forEach(([x, y, top], i) => {
-    const [X, Z] = toXZ(x, y);
+  // Galvanized twin-channel battened shelter columns on concrete pedestals with gussets (Image 2)
+  const colParts = [];
+  const plateParts = [];
+  const pedParts = [];
+  const bandParts = [];
+  const pushM = (arr, px, py, pz, sx, sy, sz) => {
     d.quaternion.identity();
-    d.position.set(X, (PH + top) / 2, Z);
-    d.scale.set(1, top - PH, 1);
+    d.position.set(px, py, pz);
+    d.scale.set(sx, sy, sz);
     d.updateMatrix();
-    colIM.setMatrixAt(i, d.matrix);
-    d.scale.set(1, 1, 1);
-    d.position.set(X, PH + 0.45, Z);
-    d.updateMatrix();
-    bandIM.setMatrixAt(i, d.matrix);
-    d.position.set(X, PH + 0.015, Z);
-    d.updateMatrix();
-    plateIM.setMatrixAt(i, d.matrix);
-  });
-  colIM.castShadow = true;
-  groups.struct.add(colIM, bandIM, plateIM);
+    arr.push(d.matrix.clone());
+  };
+  for (const [x, y, top] of colPts) {
+    const [X, Z] = toXZ(x, y);
+    const pedTop = PH + 0.32;
+    // Concrete pedestal & steel baseplate with 4 gusset fins
+    pushM(pedParts, X, PH + 0.16, Z, 0.72, 0.32, 0.76);
+    pushM(plateParts, X, pedTop + 0.02, Z, 0.56, 0.04, 0.62);
+    for (const dz of [-0.24, 0.24]) pushM(plateParts, X, pedTop + 0.16, Z + dz, 0.36, 0.24, 0.045);
+    // Twin vertical steel channel uprights separated across-track to support the V-truss
+    const hCol = top - pedTop;
+    for (const dz of [-0.16, 0.16]) pushM(colParts, X, pedTop + hCol / 2, Z + dz, 0.20, hCol, 0.09);
+    // Horizontal batten plates along the column creating rectangular ladder openings
+    for (let h = pedTop + 0.55; h < top - 0.35; h += 0.66) {
+      for (const dx of [-0.095, 0.095]) pushM(colParts, X + dx, h, Z, 0.035, 0.18, 0.42);
+    }
+    // Yellow safety collar near the foot (IRWM 410(2)(a))
+    pushM(bandParts, X, pedTop + 0.28, Z, 0.23, 0.48, 0.44);
+    // Top V-head gusset plate connecting twin column uprights to the butterfly truss
+    pushM(plateParts, X, top + 0.18, Z, 0.12, 0.72, 0.92);
+  }
+  const addIM = (list, mat, shadow) => {
+    if (!list.length) return;
+    const im = new THREE.InstancedMesh(unit, mat, list.length);
+    list.forEach((m, i) => im.setMatrixAt(i, m));
+    im.castShadow = shadow;
+    groups.struct.add(im);
+  };
+  addIM(pedParts, pedMat, false);
+  addIM(plateParts, plateMat, false);
+  addIM(colParts, colMat, true);
+  addIM(bandParts, bandMat, false);
 
   // Station frontage canopy + support columns
-  const canopyMat = materials.standard(0x7d97b8, {
+  const canopyMat = materials.standard(0x3a7ec4, {
     map: tiled(materials.tex.corrugated(), 440, 1, 2.4),
     metalness: 0.45,
-    roughness: 0.45,
+    roughness: 0.46,
   });
   if (FRONTAGE_CANOPY) {
     const C = FRONTAGE_CANOPY;

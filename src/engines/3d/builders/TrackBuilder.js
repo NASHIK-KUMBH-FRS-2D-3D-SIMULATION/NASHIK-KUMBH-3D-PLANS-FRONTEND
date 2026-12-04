@@ -9,7 +9,7 @@ import { addBox, RL, toXZ } from './helpers3d.js';
 /** Vertical layout of the permanent way (m above ground); rail top is the model's rail level. */
 export const RAIL_TOP = RL;
 export const SLEEPER_TOP = RL - 0.16;
-export const BALLAST_TOP = RL - 0.26;
+export const BALLAST_TOP = RL - 0.18;
 
 /**
  * Broad gauge 1676 mm measured between the running (inner) faces of the rail heads
@@ -24,13 +24,15 @@ export const CONTACT_H = RL + CONTACT_WIRE_HEIGHT_M;
 const MESSENGER_H = CONTACT_H + 0.85;
 const MAST_H = 7.6;
 
-/** Ballast bed cross-section: wide base, sloped shoulders, flat crib (metres). */
+/** Ballast bed cross-section: wide base, sloped shoulders, full crib embedding sleepers neatly (metres). */
 function ballastShape() {
   const s = new THREE.Shape();
-  s.moveTo(-2.05, -0.02);
-  s.lineTo(2.05, -0.02);
-  s.lineTo(1.55, BALLAST_TOP);
-  s.lineTo(-1.55, BALLAST_TOP);
+  s.moveTo(-2.2, -0.02);
+  s.lineTo(2.2, -0.02);
+  s.lineTo(1.62, BALLAST_TOP);
+  s.lineTo(1.38, BALLAST_TOP + 0.008);
+  s.lineTo(-1.38, BALLAST_TOP + 0.008);
+  s.lineTo(-1.62, BALLAST_TOP);
   s.closePath();
   return s;
 }
@@ -60,18 +62,20 @@ function railShape() {
 
 /**
  * Builds ballast beds, flat-bottom rails, PSC sleepers, buffer stops and the overhead
- * electrification (masts, cantilevers, catenary, droppers) for all main and yard lines.
+ * electrification (twin-channel battened masts, OHE plates, cantilevers, catenary, droppers).
  */
 export function buildTracks({ groups, materials }) {
   const ballastTex = materials.trackTexture(materials.tex.ballast().clone());
   ballastTex.needsUpdate = true;
-  ballastTex.repeat.set(0.7, 0.7);
-  const ballastMat = materials.standard(0xffffff, { map: ballastTex, bumpMap: ballastTex, bumpScale: 2.5, roughness: 1 });
-  const railMat = materials.standard(0x8a8f96, { metalness: 0.85, roughness: 0.38 });
-  const sleeperMat = materials.standard(0xb9b5ae, { roughness: 0.9 });
-  const steelMat = materials.standard(0x9aa3ad, { metalness: 0.7, roughness: 0.45 });
-  const wireMat = materials.standard(0x8b5a2b, { metalness: 0.6, roughness: 0.5 });
-  const footMat = materials.standard(0xa8a39b, { roughness: 0.95 });
+  ballastTex.repeat.set(1.5, 1.5);
+  const ballastMat = materials.standard(0xffffff, { map: ballastTex, bumpMap: ballastTex, bumpScale: 0.14, roughness: 0.96 });
+  const railMat = materials.standard(0x8a8f96, { metalness: 0.85, roughness: 0.36 });
+  const sleeperMat = materials.standard(0xc2beb6, { roughness: 0.88 });
+  const clipMat = materials.standard(0x2d333b, { metalness: 0.7, roughness: 0.5 });
+  const steelMat = materials.standard(0xa9b2bc, { metalness: 0.72, roughness: 0.38 });
+  const clampMat = materials.standard(0x6b7280, { metalness: 0.75, roughness: 0.42 });
+  const wireMat = materials.standard(0x7c5028, { metalness: 0.65, roughness: 0.45 });
+  const footMat = materials.standard(0xb8b3aa, { roughness: 0.95 });
   const red = materials.standard(0xdc2626);
 
   const bedShape = ballastShape();
@@ -112,6 +116,25 @@ export function buildTracks({ groups, materials }) {
   };
 
   for (const y of MAIN_LINES_Y) track([[X_LIMITS[0], y], [X_LIMITS[1], y]]);
+  // Continuous inter-track aggregate bed between closely paired parallel main lines
+  const sortedMain = [...MAIN_LINES_Y].sort((a, b) => a - b);
+  for (let i = 1; i < sortedMain.length; i++) {
+    const [, za] = toXZ(0, sortedMain[i - 1]);
+    const [, zb] = toXZ(0, sortedMain[i]);
+    const gap = zb - za;
+    if (gap > 2.5 && gap < 6.0) {
+      const len = X_LIMITS[1] - X_LIMITS[0] + 1.2;
+      const w = gap - 2.6;
+      const cx = (X_LIMITS[0] + X_LIMITS[1]) / 2;
+      const cz = (za + zb) / 2;
+      const apron = new THREE.BoxGeometry(len, 0.11, w);
+      const uv = apron.attributes.uv;
+      for (let k = 0; k < uv.count; k++) uv.setXY(k, uv.getX(k) * len, uv.getY(k) * w);
+      apron.translate(cx, 0.035, cz);
+      bedGeos.push(apron);
+    }
+  }
+
   // Yard tracks and their turnouts (OSM positions), buffer stops at the dead ends
   for (const t of YARD_TRACKS) {
     track([[t.x0, t.y], [t.x1, t.y]]);
@@ -126,36 +149,54 @@ export function buildTracks({ groups, materials }) {
     addBox(PARCEL_BUFFER_X - 1, yb - 4, PARCEL_BUFFER_X + 2, yb + 4, 0, 1.2, red, groups.rail);
   }
 
-  const beds = new THREE.Mesh(mergeGeometries(bedGeos), ballastMat);
+  // Normalize attributes before merging ExtrudeGeometry + BoxGeometry
+  const normBeds = bedGeos.map((g) => (g.index ? g.toNonIndexed() : g));
+  const beds = new THREE.Mesh(mergeGeometries(normBeds, false), ballastMat);
   beds.receiveShadow = true;
-  const railsMesh = new THREE.Mesh(mergeGeometries(railGeos), railMat);
+  const railsMesh = new THREE.Mesh(mergeGeometries(railGeos, false), railMat);
   groups.rail.add(beds, railsMesh);
-  [...bedGeos, ...railGeos].forEach((g) => g.dispose());
+  [...bedGeos, ...normBeds, ...railGeos].forEach((g) => g.dispose());
 
-  // Pre-stressed concrete sleepers, bedded into the ballast
+  // Pre-stressed concrete sleepers, bedded neatly into the aggregate, plus Pandrol-style fastening clips
   const sleeperIM = new THREE.InstancedMesh(new THREE.BoxGeometry(0.25, 0.2, 2.75), sleeperMat, sleepers.length);
+  const clipGeo = mergeGeometries([
+    new THREE.BoxGeometry(0.22, 0.035, 0.24).translate(0, 0.11, -RAIL_OFFSET),
+    new THREE.BoxGeometry(0.22, 0.035, 0.24).translate(0, 0.11, RAIL_OFFSET),
+  ]);
+  const clipIM = new THREE.InstancedMesh(clipGeo, clipMat, sleepers.length);
   const dummy = new THREE.Object3D();
   sleepers.forEach(([x, z, a], i) => {
     dummy.position.set(x, SLEEPER_TOP - 0.1, z);
     dummy.rotation.set(0, -a, 0);
     dummy.updateMatrix();
     sleeperIM.setMatrixAt(i, dummy.matrix);
+    clipIM.setMatrixAt(i, dummy.matrix);
   });
   sleeperIM.receiveShadow = true;
-  groups.rail.add(sleeperIM);
+  groups.rail.add(sleeperIM, clipIM);
 
-  // ---- 25 kV overhead equipment on the main lines ----
+  // ---- 25 kV overhead equipment on the main lines (twin-channel battened masts, Image 1) ----
   const clear = (x) =>
     decks.every((d) => Math.abs(x - d) > 10) && LCS.every((l) => Math.abs(x - l.x) > 9);
   const spanXs = [];
   for (let x = X_LIMITS[0] + 30; x <= X_LIMITS[1] - 20; x += 54) if (clear(x)) spanXs.push(x);
 
-  const footGeo = new THREE.BoxGeometry(0.9, 0.5, 0.9);
+  const footGeo = new THREE.BoxGeometry(0.9, 0.52, 0.9);
   const unit = new THREE.BoxGeometry(1, 1, 1);
   const masts = [];
   const feet = [];
+  const clamps = [];
   const arms = [];
   const wires = [];
+  const ohePlates = [];
+
+  const pushBox = (list, cx, cy, cz, sx, sy, sz) => {
+    dummy.quaternion.identity();
+    dummy.position.set(cx, cy, cz);
+    dummy.scale.set(sx, sy, sz);
+    dummy.updateMatrix();
+    list.push(dummy.matrix.clone());
+  };
 
   const pushBeam = (list, ax, ay, az, bx, by, bz, t) => {
     const a = new THREE.Vector3(ax, ay, az);
@@ -180,37 +221,84 @@ export function buildTracks({ groups, materials }) {
     const s = Math.sign(zT - zM); // from the mast towards the track
     xs.forEach((x, i) => {
       const st = (i % 2 ? 1 : -1) * STAGGER;
-      // Lattice mast: two channel uprights laced with zig-zag bracing, as on Indian main lines
-      for (const dx of [-0.17, 0.17]) pushBeam(masts, x + dx, 0.5, zM, x + dx, MAST_H, zM, 0.1);
-      for (let h = 0.5, k = 0; h < MAST_H - 0.4; h += 0.45, k++) {
-        const s0 = k % 2 ? 0.17 : -0.17;
-        pushBeam(masts, x + s0, h, zM, x - s0, h + 0.45, zM, 0.035);
+
+      // Twin-channel battened OHE mast: two parallel steel uprights with regular horizontal
+      // rectangular batten plates (ladder openings) and gusseted base plate on concrete plinth
+      for (const dx of [-0.17, 0.17]) {
+        pushBox(masts, x + dx, (0.52 + MAST_H) / 2, zM, 0.095, MAST_H - 0.52, 0.24);
       }
-      pushBeam(masts, x - 0.24, MAST_H, zM, x + 0.24, MAST_H, zM, 0.14);
+      // Horizontal rectangular batten plates on both front & back faces (clean rectangular windows)
+      for (let h = 0.85; h <= MAST_H - 0.25; h += 0.56) {
+        for (const dz of [-0.105, 0.105]) {
+          pushBox(masts, x, h, zM + dz, 0.44, 0.16, 0.035);
+        }
+      }
+      // Top cap plate and gusseted steel base plate at foot
+      pushBox(masts, x, MAST_H + 0.03, zM, 0.48, 0.06, 0.30);
+      pushBox(clamps, x, 0.54, zM, 0.62, 0.05, 0.56);
+      for (const dx of [-0.24, 0.24]) pushBox(clamps, x + dx, 0.68, zM, 0.05, 0.28, 0.42);
+
+      // Concrete foundation plinth
       dummy.scale.set(1, 1, 1);
-      dummy.position.set(x, 0.25, zM);
+      dummy.quaternion.identity();
+      dummy.position.set(x, 0.26, zM);
       dummy.updateMatrix();
       feet.push(dummy.matrix.clone());
-      // Cantilever: bracket and register tubes off insulators at the mast, diagonal stay, and a
-      // steady arm holding the contact wire at its stagger. Assembly dimensions: ENGINEERING
-      // REFERENCE REQUIRED – NOT VERIFIED (RDSO OHE drawings / TI-IN-0042 not obtained).
-      const zi = zM + s * 0.85;
-      pushBeam(insulators, x, MESSENGER_H + 0.35, zM + s * 0.2, x, MESSENGER_H + 0.33, zi, 1);
-      pushBeam(insulators, x, CONTACT_H + 0.25, zM + s * 0.2, x, CONTACT_H + 0.24, zi, 1);
-      pushBeam(arms, x, MESSENGER_H + 0.33, zi, x, MESSENGER_H + 0.15, zT + s * 0.3, 0.07);
-      pushBeam(arms, x, CONTACT_H + 0.24, zi, x, CONTACT_H + 0.12, zT - s * 0.6, 0.06);
-      pushBeam(arms, x, CONTACT_H + 0.24, zi + s * 0.3, x, MESSENGER_H + 0.3, zM + (zT - zM) * 0.6, 0.04);
-      pushBeam(arms, x, CONTACT_H + 0.12, zT - s * 0.6, x, CONTACT_H + 0.02, zT + st, 0.025); // steady arm
-      pushBeam(arms, x, MESSENGER_H + 0.15, zT + s * 0.3, x, MESSENGER_H, zT, 0.03); // messenger support
+
+      // Yellow OHE number plate around the mast at y = 2.95 m
+      dummy.position.set(x, 2.95, zM);
+      dummy.scale.set(1, 1, 1);
+      dummy.updateMatrix();
+      ohePlates.push(dummy.matrix.clone());
+
+      // Mast clamp brackets on the track-side face
+      const yUpper = MESSENGER_H + 0.36;
+      const yLower = CONTACT_H + 0.18;
+      pushBox(clamps, x, yUpper, zM + s * 0.15, 0.46, 0.16, 0.14);
+      pushBox(clamps, x, yLower, zM + s * 0.15, 0.46, 0.18, 0.14);
+
+      // Cantilever assembly matching Image 1:
+      // 1) Upper horizontal stay arm: stub -> ribbed insulator -> galvanized stay tube
+      const zInsEnd = zM + s * 1.05;
+      const yStayOut = MESSENGER_H + 0.16;
+      const zOut = zT + s * 0.32;
+      pushBeam(arms, x, yUpper, zM + s * 0.18, x, yUpper, zM + s * 0.30, 0.055);
+      pushBeam(insulators, x, yUpper, zM + s * 0.30, x, yUpper - 0.01, zInsEnd, 1);
+      pushBeam(arms, x, yUpper - 0.01, zInsEnd, x, yStayOut, zOut, 0.052);
+
+      // 2) Lower inclined bracket boom: stub -> angled ribbed insulator -> inclined boom tube
+      const boomEndY = yStayOut;
+      const boomEndZ = zOut;
+      const boomStartY = yLower;
+      const boomStartZ = zM + s * 0.18;
+      const lerpBoom = (u) => [
+        boomStartY + (boomEndY - boomStartY) * u,
+        boomStartZ + (boomEndZ - boomStartZ) * u,
+      ];
+      const [yBoom0, zBoom0] = lerpBoom(0.04);
+      const [yBoom1, zBoom1] = lerpBoom(0.24);
+      pushBeam(arms, x, boomStartY, boomStartZ, x, yBoom0, zBoom0, 0.06);
+      pushBeam(insulators, x, yBoom0, zBoom0, x, yBoom1, zBoom1, 1);
+      pushBeam(arms, x, yBoom1, zBoom1, x, boomEndY, boomEndZ, 0.062);
+
+      // 3) Register arm, diagonal dropper tie, steady arm and messenger support
+      const regZ = zT - s * 0.72;
+      const regY = CONTACT_H + 0.14;
+      const [yMid, zMid] = lerpBoom(0.62);
+      pushBeam(arms, x, yMid, zMid, x, regY, regZ, 0.036);
+      pushBeam(arms, x, yUpper - 0.06, zM + s * 1.65, x, yMid, zMid, 0.032);
+      pushBeam(arms, x, regY, regZ, x, CONTACT_H + 0.02, zT + st, 0.026); // steady arm to contact wire
+      pushBeam(arms, x, yStayOut, zOut, x, MESSENGER_H, zT, 0.03); // messenger clamp
     });
+
     // Contact wire (straight) and messenger (sagging between masts) with droppers
     for (let i = 1; i < xs.length; i++) {
       const xa = xs[i - 1];
       const xb = xs[i];
       const sa = (i - 1) % 2 ? STAGGER : -STAGGER;
-      pushBeam(wires, xa, CONTACT_H, zT + sa, xb, CONTACT_H, zT - sa, 0.014);
+      pushBeam(wires, xa, CONTACT_H, zT + sa, xb, CONTACT_H, zT - sa, 0.015);
       // Earth wire along the mast tops, on the field side
-      pushBeam(wires, xa, MAST_H - 0.15, zM - s * 0.2, xb, MAST_H - 0.15, zM - s * 0.2, 0.012);
+      pushBeam(wires, xa, MAST_H - 0.15, zM - s * 0.18, xb, MAST_H - 0.15, zM - s * 0.18, 0.012);
       const sag = (u) => MESSENGER_H - 0.45 * 4 * u * (1 - u);
       const n = 6;
       for (let k = 0; k < n; k++) {
@@ -219,7 +307,7 @@ export function buildTracks({ groups, materials }) {
         pushBeam(wires, xa + (xb - xa) * u0, sag(u0), zT, xa + (xb - xa) * u1, sag(u1), zT, 0.016);
         const xd = xa + (xb - xa) * u1;
         const zc = zT + sa - 2 * sa * u1;
-        if (k < n - 1) pushBeam(wires, xd, CONTACT_H, zc, xd, sag(u1), zT, 0.007);
+        if (k < n - 1) pushBeam(wires, xd, CONTACT_H, zc, xd, sag(u1), zT, 0.008);
       }
     }
   }
@@ -232,13 +320,38 @@ export function buildTracks({ groups, materials }) {
     groups.rail.add(im);
   };
   inst(unit, steelMat, masts, true);
+  inst(unit, clampMat, clamps, false);
   inst(footGeo, footMat, feet, false);
   inst(unit, steelMat, arms, false);
   inst(unit, wireMat, wires, false);
-  // Brown porcelain insulators: core with five sheds, unit length along x (scaled per instance)
+
+  // Yellow OHE 1024 mast identification plates
+  if (ohePlates.length) {
+    const oheTex = materials.canvasTexture(128, 128, (g, w, h) => {
+      g.fillStyle = '#f5c400';
+      g.fillRect(0, 0, w, h);
+      g.strokeStyle = '#111827';
+      g.lineWidth = 4;
+      g.strokeRect(2, 2, w - 4, h - 4);
+      g.fillStyle = '#111827';
+      g.textAlign = 'center';
+      g.textBaseline = 'middle';
+      g.font = 'bold 36px sans-serif';
+      g.fillText('OHE', w / 2, 42);
+      g.font = 'bold 40px sans-serif';
+      g.fillText('1024', w / 2, 90);
+    });
+    const plateMat = materials.standard(0xffffff, { map: oheTex, roughness: 0.55 });
+    inst(new THREE.BoxGeometry(0.46, 0.52, 0.28), plateMat, ohePlates, false);
+  }
+
+  // Brown porcelain ribbed insulators: 8 sheds + end clevis collars, unit length along x
   const insGeo = mergeGeometries([
-    new THREE.CylinderGeometry(0.035, 0.035, 1, 6).rotateZ(Math.PI / 2),
-    ...[-0.36, -0.18, 0, 0.18, 0.36].map((u) => new THREE.CylinderGeometry(0.085, 0.085, 0.035, 10).rotateZ(Math.PI / 2).translate(u, 0, 0)),
+    new THREE.CylinderGeometry(0.038, 0.038, 1, 8).rotateZ(Math.PI / 2),
+    ...[-0.45, 0.45].map((u) => new THREE.CylinderGeometry(0.055, 0.055, 0.08, 8).rotateZ(Math.PI / 2).translate(u, 0, 0)),
+    ...[-0.36, -0.26, -0.16, -0.06, 0.06, 0.16, 0.26, 0.36].map((u) =>
+      new THREE.CylinderGeometry(0.102, 0.092, 0.032, 12).rotateZ(Math.PI / 2).translate(u, 0, 0)
+    ),
   ]);
-  inst(insGeo, materials.standard(0x7a4128, { roughness: 0.35 }), insulators, false);
+  inst(insGeo, materials.standard(0x5c3622, { roughness: 0.32 }), insulators, false);
 }

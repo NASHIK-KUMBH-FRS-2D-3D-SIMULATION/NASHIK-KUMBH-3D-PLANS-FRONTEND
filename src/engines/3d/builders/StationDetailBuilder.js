@@ -1,7 +1,9 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { BAND_NAMES, LANE } from '../../../data/frame.js';
+import { BOARD, STATION } from '../../../data/station.js';
 import { PF1_BLOCKS, shelterSegments } from '../../../data/structures.js';
+import { FONT_SANS } from '../../../resources/fonts.js';
 import { PLAN } from '../../../domain/plan.js';
 import { HAIR, KURTA, SAREE, SHIRT, SHOE, SKIN, TROUSER } from '../simulation/peoplePalette.js';
 import { PLATS } from '../../../data/site.js';
@@ -11,8 +13,8 @@ import { verandahRoofAt } from './EntranceBuilder.js';
 
 /**
  * Everyday station detail that makes an Indian platform read as real (SIMULATED furniture and
- * crowd, not surveyed): blue steel shelter roof trusses, benches, yellow platform-number boards,
- * LED train indicator boards, and passengers seated on the benches.
+ * crowd, not surveyed): galvanized butterfly roof trusses, benches, platform-number boards,
+ * station naming boards, red LED dot-matrix indicator boards, and passengers seated on benches.
  */
 
 function rng(seed) {
@@ -108,13 +110,14 @@ export function personGeometry(r, seated) {
   const g = mergeGeometries(parts, false);
   parts.forEach((p) => p.dispose());
   g.userData.top = top;
+  g.userData.kind = kind;
   return g;
 }
 
 /**
- * @param {{ groups: Record<string, THREE.Group>, materials: import('../visualization/MaterialManager.js').MaterialManager }} deps
+ * @param {{ groups: Record<string, THREE.Group>, materials: import('../visualization/MaterialManager.js').MaterialManager, humans?: import('../simulation/HumanModelPool.js').HumanModelPool | null }} deps
  */
-export function buildStationDetail({ groups, materials }) {
+export function buildStationDetail({ groups, materials, humans = null }) {
   const r = rng(404);
   const dummy = new THREE.Object3D();
   const unit = new THREE.BoxGeometry(1, 1, 1);
@@ -168,14 +171,14 @@ export function buildStationDetail({ groups, materials }) {
         battens.push([x, underSteel(pr, z) - 0.25, z]); // hung under the roof steel
       }
     }
-    for (let x = seg.x0 + 30; x < seg.x1 - 20; x += 120) boards.push({ x, z: zc, band: seg.band, pr });
+    for (let x = seg.x0 + 18; x < seg.x1 - 14; x += 38) boards.push({ x, z: zc, band: seg.band, pr, idx: boards.length });
   }
-  const frameMat = materials.standard(0x2f5d8a, { metalness: 0.5, roughness: 0.45 });
+  const frameMat = materials.standard(0xaab2bc, { metalness: 0.55, roughness: 0.4 });
   const frames = new THREE.InstancedMesh(unit, frameMat, beams.length);
   beams.forEach((m, i) => frames.setMatrixAt(i, m));
   frames.castShadow = true;
   groups.struct.add(frames);
-  const webMesh = new THREE.InstancedMesh(unit, materials.standard(0x8f2a22, { metalness: 0.4, roughness: 0.5 }), Math.max(1, webs.length));
+  const webMesh = new THREE.InstancedMesh(unit, materials.standard(0x969fa8, { metalness: 0.5, roughness: 0.45 }), Math.max(1, webs.length));
   webs.forEach((m, i) => webMesh.setMatrixAt(i, m));
   webMesh.count = webs.length;
   webMesh.castShadow = true;
@@ -278,60 +281,193 @@ export function buildStationDetail({ groups, materials }) {
   lampIM.castShadow = true;
   groups.struct.add(lampIM);
 
-  // ---- Platform-number boards (yellow, black lettering, Hindi + English) and LED indicators ----
-  // Platform number: 600 mm square, white figure on blue (older IRWM Ch IV para 425(b); current
-  // IRWM Jan 2026 para 424 defers to RB Signage Guidelines 2023 — NOT VERIFIED against them)
+  // ---- Inside-platform naming boards, platform-number boards, and red LED dot-matrix display boards (Image 3) ----
   const boardTex = (label) =>
     materials.canvasTexture(128, 128, (g, w, h) => {
       g.fillStyle = '#1f4e9a';
       g.fillRect(0, 0, w, h);
+      g.strokeStyle = '#ffffff';
+      g.lineWidth = 4;
+      g.strokeRect(4, 4, w - 8, h - 8);
       g.fillStyle = '#ffffff';
       g.textAlign = 'center';
       g.textBaseline = 'middle';
-      g.font = 'bold 84px sans-serif';
-      g.fillText(label, w / 2, h / 2 + 4);
+      g.font = 'bold 20px sans-serif';
+      g.fillText('PF', w / 2, 26);
+      g.font = 'bold 74px sans-serif';
+      g.fillText(label, w / 2, h / 2 + 16);
     });
-  const ledTex = materials.canvasTexture(512, 96, (g, w, h) => {
-    g.fillStyle = '#0b0f14';
+
+  /** Draw a red LED dot-matrix board texture (matching Image 3: dark cabinet, glowing red pixel matrix). */
+  const ledMatrixTex = (topLine, subLine = '') =>
+    materials.canvasTexture(512, 224, (g, w, h) => {
+      g.fillStyle = '#090b0e';
+      g.fillRect(0, 0, w, h);
+      g.strokeStyle = '#1e232a';
+      g.lineWidth = 8;
+      g.strokeRect(4, 4, w - 8, h - 8);
+      // Glowing red LED text
+      g.fillStyle = '#ff2b2b';
+      g.shadowColor = '#ff1a1a';
+      g.shadowBlur = 10;
+      g.textAlign = 'center';
+      g.textBaseline = 'middle';
+      if (subLine) {
+        g.font = 'bold 88px monospace';
+        g.fillText(topLine, w / 2, 76);
+        g.fillStyle = '#ff5030';
+        g.font = 'bold 54px monospace';
+        g.fillText(subLine, w / 2, 164);
+      } else {
+        g.font = 'bold 138px monospace';
+        g.fillText(topLine, w / 2, h / 2 + 4);
+      }
+      g.shadowBlur = 0;
+      // Dot-matrix pixel mask grid so characters read as discrete LED diodes
+      g.fillStyle = 'rgba(7, 9, 12, 0.72)';
+      for (let x = 0; x < w; x += 6) g.fillRect(x, 0, 2, h);
+      for (let y = 0; y < h; y += 6) g.fillRect(0, y, w, 2);
+    });
+
+  /** Wide multi-line Train Arrival/Departure LED board texture. */
+  const trainLedTex = (pfLabel) =>
+    materials.canvasTexture(512, 128, (g, w, h) => {
+      g.fillStyle = '#090b0e';
+      g.fillRect(0, 0, w, h);
+      g.strokeStyle = '#1e232a';
+      g.lineWidth = 6;
+      g.strokeRect(3, 3, w - 6, h - 6);
+      g.textAlign = 'left';
+      g.textBaseline = 'middle';
+      g.fillStyle = '#ff3030';
+      g.font = 'bold 34px monospace';
+      g.fillText(`12138 PUNJAB EXP   ${pfLabel}  ON TIME`, 18, 42);
+      g.fillStyle = '#ffb020';
+      g.fillText(`12110 PANCHAVATI   ${pfLabel}   10:15`, 18, 90);
+      g.fillStyle = 'rgba(7, 9, 12, 0.65)';
+      for (let x = 0; x < w; x += 5) g.fillRect(x, 0, 1.8, h);
+      for (let y = 0; y < h; y += 5) g.fillRect(0, y, w, 1.8);
+    });
+
+  /** Interior yellow station naming board texture. */
+  const insideNameTex = materials.canvasTexture(512, 224, (g, w, h) => {
+    g.fillStyle = '#f5c400';
     g.fillRect(0, 0, w, h);
-    g.fillStyle = '#ffb020';
-    const rr = rng(9);
-    for (let row = 0; row < 3; row++) {
-      for (let x = 14; x < w - 14; x += 6) if (rr() < 0.45) g.fillRect(x, 16 + row * 26, 4, 14);
-    }
+    g.strokeStyle = '#111827';
+    g.lineWidth = 8;
+    g.strokeRect(4, 4, w - 8, h - 8);
+    g.fillStyle = '#111827';
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    g.font = 'bold 54px "Noto Sans Devanagari", "Mangal", sans-serif';
+    g.fillText(BOARD.mr, w / 2, 54, w - 36);
+    g.fillText(BOARD.hi, w / 2, 114, w - 36);
+    g.font = `800 48px ${FONT_SANS}`;
+    g.fillText(BOARD.enAlt, w / 2, 176, w - 36);
   });
-  const ledMat = materials.standard(0x222222, { map: ledTex, emissive: 0xffffff, emissiveMap: ledTex, emissiveIntensity: 0.6 });
-  const rodMat = materials.standard(0x4b5563, { metalness: 0.6, roughness: 0.4 });
+  const insideNameMat = materials.standard(0xffffff, { map: insideNameTex, roughness: 0.58 });
+  const housingMat = materials.standard(0x14171c, { metalness: 0.45, roughness: 0.5 });
+  const rodMat = materials.standard(0x6b7280, { metalness: 0.65, roughness: 0.38 });
+  const stnCode = STATION.code === 'NK' ? 'NR' : STATION.code;
+
   // Platform numbers from the station's platform names ("Platform 2" → "2")
   const num = (b) => (BAND_NAMES[b]?.en.match(/\d+/) ?? [''])[0];
   const labelFor = { PF4: [num('PF4')], ISL: [num('PF2'), num('PF3')], PF1: [num('PF1')] };
   const boardMats = {};
+  const ledMats = {};
+  const ledMatFor = (top, sub = '') => {
+    const k = `${top}|${sub}`;
+    if (!ledMats[k]) {
+      const t = ledMatrixTex(top, sub);
+      ledMats[k] = materials.standard(0x111111, { map: t, emissive: 0xffffff, emissiveMap: t, emissiveIntensity: 0.85, roughness: 0.4 });
+    }
+    return ledMats[k];
+  };
+  const trainLedMats = {};
+  const trainLedMatFor = (pf) => {
+    if (!trainLedMats[pf]) {
+      const t = trainLedTex(pf);
+      trainLedMats[pf] = materials.standard(0x111111, { map: t, emissive: 0xffffff, emissiveMap: t, emissiveIntensity: 0.78, roughness: 0.4 });
+    }
+    return trainLedMats[pf];
+  };
+
   /** Drop rods from a hung item's top up to the roof underside at that point. */
-  const hang = (pr, x, z, topY) => {
+  const hang = (pr, x, z, topY, rad = 0.022) => {
     const L = underSteel(pr, z) - topY;
     if (L <= 0.02) return;
-    const rod = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, L, 5), rodMat);
+    const rod = new THREE.Mesh(new THREE.CylinderGeometry(rad, rad, L, 6), rodMat);
     rod.position.set(x, topY + L / 2, z);
     groups.struct.add(rod);
   };
+
+  const COACH_CODES = ['B1  B2', 'S1  S2', 'A1  B1', 'GEN', 'S3  S4'];
   for (const bd of boards) {
     const nums = labelFor[bd.band];
-    nums.forEach((n, k) => {
-      boardMats[n] = boardMats[n] ?? materials.standard(0xffffff, { map: boardTex(n), roughness: 0.6 });
-      const off = nums.length > 1 ? (k ? 3.5 : -3.5) : 0;
-      const m = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.6, 0.04), boardMats[n]);
-      const top = underSteel(bd.pr, bd.z + off) - 0.3;
-      m.position.set(bd.x, top - 0.3, bd.z + off);
-      m.rotation.y = Math.PI / 2;
-      groups.struct.add(m);
-      for (const dz of [-0.22, 0.22]) hang(bd.pr, bd.x, bd.z + off + dz, top);
-    });
-    const led = new THREE.Mesh(new THREE.BoxGeometry(2.8, 0.5, 0.12), ledMat);
-    const ledTop = Math.min(underSteel(bd.pr, bd.z - 1.1), underSteel(bd.pr, bd.z + 1.1), underSteel(bd.pr, bd.z)) - 0.3;
-    led.position.set(bd.x + 8, ledTop - 0.25, bd.z);
-    led.rotation.y = Math.PI / 2;
-    groups.struct.add(led);
-    for (const dz of [-1.1, 1.1]) hang(bd.pr, bd.x + 8, bd.z + dz, ledTop);
+    const pfStr = nums.length > 1 ? `PF ${nums.join('/')}` : `PF ${nums[0]}`;
+
+    // 1) Central Red LED Dot-Matrix Board (Image 3): black cabinet + visor + central drop pipe
+    const ledTop = Math.min(underSteel(bd.pr, bd.z - 0.8), underSteel(bd.pr, bd.z + 0.8), underSteel(bd.pr, bd.z)) - 0.34;
+    const topTxt = bd.idx % 3 === 0 ? stnCode : bd.idx % 3 === 1 ? pfStr : COACH_CODES[bd.idx % COACH_CODES.length];
+    const subTxt = bd.idx % 3 === 0 ? `${pfStr}  12138` : bd.idx % 3 === 1 ? '11058 EXP' : pfStr;
+    const ledMat = ledMatFor(topTxt, bd.idx % 3 === 0 ? '' : subTxt);
+
+    const box = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.64, 1.48), housingMat);
+    box.position.set(bd.x, ledTop - 0.32, bd.z);
+    groups.struct.add(box);
+    const hood = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.04, 1.56), housingMat);
+    hood.position.set(bd.x, ledTop - 0.01, bd.z);
+    groups.struct.add(hood);
+    for (const sx of [-1, 1]) {
+      const face = new THREE.Mesh(new THREE.PlaneGeometry(1.36, 0.54), ledMat);
+      face.position.set(bd.x + sx * 0.085, ledTop - 0.32, bd.z);
+      face.rotation.y = (sx * Math.PI) / 2;
+      groups.struct.add(face);
+    }
+    hang(bd.pr, bd.x, bd.z, ledTop, 0.032);
+
+    // 2) Platform Number Boards (blue/white) & Wide Train Status LED Boards on alternating bays
+    if (bd.idx % 2 === 0) {
+      nums.forEach((n, k) => {
+        boardMats[n] = boardMats[n] ?? materials.standard(0xffffff, { map: boardTex(n), roughness: 0.6 });
+        const off = nums.length > 1 ? (k ? 3.2 : -3.2) : 2.2;
+        const m = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.64, 0.64), boardMats[n]);
+        const top = underSteel(bd.pr, bd.z + off) - 0.28;
+        m.position.set(bd.x + 5, top - 0.32, bd.z + off);
+        groups.struct.add(m);
+        for (const dz of [-0.22, 0.22]) hang(bd.pr, bd.x + 5, bd.z + off + dz, top);
+      });
+    } else {
+      const tLedTop = Math.min(underSteel(bd.pr, bd.z - 1.2), underSteel(bd.pr, bd.z + 1.2), underSteel(bd.pr, bd.z)) - 0.3;
+      const tCab = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.58, 2.55), housingMat);
+      tCab.position.set(bd.x + 7, tLedTop - 0.29, bd.z);
+      groups.struct.add(tCab);
+      const tMat = trainLedMatFor(`PF-${nums[0]}`);
+      for (const sx of [-1, 1]) {
+        const tf = new THREE.Mesh(new THREE.PlaneGeometry(2.42, 0.48), tMat);
+        tf.position.set(bd.x + 7 + sx * 0.075, tLedTop - 0.29, bd.z);
+        tf.rotation.y = (sx * Math.PI) / 2;
+        groups.struct.add(tf);
+      }
+      for (const dz of [-1.0, 1.0]) hang(bd.pr, bd.x + 7, bd.z + dz, tLedTop);
+    }
+
+    // 3) Interior Yellow Station Naming Board hung inside the platform walkway
+    if (bd.idx % 2 === 0) {
+      const nameOff = nums.length > 1 ? (bd.idx % 4 === 0 ? 4.2 : -4.2) : (bd.band === 'PF1' ? -2.4 : 2.4);
+      const nz = bd.z + nameOff;
+      const nTop = underSteel(bd.pr, nz) - 0.32;
+      const nCab = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.92, 2.1), housingMat);
+      nCab.position.set(bd.x - 8, nTop - 0.46, nz);
+      groups.struct.add(nCab);
+      for (const sx of [-1, 1]) {
+        const nf = new THREE.Mesh(new THREE.PlaneGeometry(2.04, 0.86), insideNameMat);
+        nf.position.set(bd.x - 8 + sx * 0.03, nTop - 0.46, nz);
+        nf.rotation.y = (sx * Math.PI) / 2;
+        groups.struct.add(nf);
+      }
+      for (const dz of [-0.75, 0.75]) hang(bd.pr, bd.x - 8, nz + dz, nTop);
+    }
   }
 
   // ---- Passengers seated on the benches (everyone else walks: see CrowdSimulation) ----
@@ -345,17 +481,32 @@ export function buildStationDetail({ groups, materials }) {
     }
   }
   const crowdMeshes = [];
+  const seatedRecords = [];
   const place = (variants, list) => {
     variants.forEach((geo, v) => {
-      const mine = list.filter((_, i) => i % variants.length === v);
+      const mine = list.map((s, idx) => ({ s, idx })).filter(({ idx }) => idx % variants.length === v);
       if (!mine.length) return;
       const im = new THREE.InstancedMesh(geo, crowdMat, mine.length);
-      mine.forEach(([x, z, y, rot], i) => {
+      im.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+      mine.forEach(({ s: [x, z, y, rot], idx }, i) => {
+        const sc = 0.92 + r() * 0.14;
         dummy.position.set(x, y, z);
         dummy.rotation.set(0, rot, 0);
-        dummy.scale.setScalar(0.92 + r() * 0.14);
+        dummy.scale.setScalar(sc);
         dummy.updateMatrix();
         im.setMatrixAt(i, dummy.matrix);
+        seatedRecords.push({
+          id: `sit-${idx}`,
+          kind: geo.userData.kind ?? 'man',
+          hash: idx,
+          pos: new THREE.Vector3(x, y, z),
+          yaw: rot,
+          scale: sc,
+          im,
+          slot: i,
+          matrix: dummy.matrix.clone(),
+          hidden: false,
+        });
       });
       im.computeBoundingSphere();
       groups.people.add(im);
@@ -385,14 +536,56 @@ export function buildStationDetail({ groups, materials }) {
   far.visible = false;
   groups.people.add(far);
 
+  const zeroM = new THREE.Matrix4().makeScale(0, 0, 0);
   let near = true;
-  /** Detailed figures near the ground; the light stand-ins from high above. */
-  const update = (camPos) => {
+  /** Detailed figures near the ground; lifelike GLB seated humans close-up; light stand-ins from high above. */
+  const update = (camPos, elapsed = 0) => {
     const n = camPos.y < 140;
-    if (n === near) return;
-    near = n;
-    for (const m of crowdMeshes) m.visible = n;
-    far.visible = !n;
+    if (n !== near) {
+      near = n;
+      for (const m of crowdMeshes) m.visible = n;
+      far.visible = !n;
+    }
+    if (!n || !humans?.ready) {
+      let restored = false;
+      for (const rec of seatedRecords) {
+        if (rec.hidden) {
+          rec.im.setMatrixAt(rec.slot, rec.matrix);
+          rec.hidden = false;
+          restored = true;
+        }
+      }
+      if (restored) for (const m of crowdMeshes) m.instanceMatrix.needsUpdate = true;
+      return;
+    }
+    const r2 = 30 * 30;
+    let changed = false;
+    for (const rec of seatedRecords) {
+      const want = rec.pos.distanceToSquared(camPos) < r2;
+      const claimed =
+        want &&
+        humans.claim({
+          id: rec.id,
+          kind: rec.kind,
+          hash: rec.hash,
+          pos: rec.pos,
+          yaw: rec.yaw,
+          scale: rec.scale,
+          phase: 0,
+          mode: 'sit',
+          time: elapsed,
+        });
+      if (claimed && !rec.hidden) {
+        rec.im.setMatrixAt(rec.slot, zeroM);
+        rec.hidden = true;
+        changed = true;
+      } else if (!claimed && rec.hidden) {
+        rec.im.setMatrixAt(rec.slot, rec.matrix);
+        rec.hidden = false;
+        changed = true;
+      }
+    }
+    if (changed) for (const m of crowdMeshes) m.instanceMatrix.needsUpdate = true;
   };
 
   return { crowdMeshes, update };

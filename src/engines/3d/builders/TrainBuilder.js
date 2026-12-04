@@ -55,17 +55,20 @@ export function buildTrains({ groups, materials }) {
   const coachMat = (livery, type) =>
     (coachMats[`${livery}-${type}`] ??= materials.standard(0xffffff, { map: tex.coachSide(livery, type), roughness: 0.45, metalness: 0.15 }));
   const mats = {
-    loco: materials.standard(0xffffff, { map: tex.locoSide(), roughness: 0.45, metalness: 0.15 }),
-    roof: materials.standard(0x9aa1a9, { metalness: 0.55, roughness: 0.45 }),
-    dark: materials.standard(0x22262b, { metalness: 0.5, roughness: 0.6 }),
+    loco: materials.standard(0xffffff, { map: tex.locoSide(), roughness: 0.42, metalness: 0.12 }),
+    locoFront1: materials.standard(0xffffff, { map: tex.locoFront('CAB1'), roughness: 0.42, metalness: 0.12 }),
+    locoFront2: materials.standard(0xffffff, { map: tex.locoFront('CAB2'), roughness: 0.42, metalness: 0.12 }),
+    roof: materials.standard(0xc2c7ce, { metalness: 0.55, roughness: 0.4 }),
+    dark: materials.standard(0x1b1e23, { metalness: 0.5, roughness: 0.58 }),
     steel: materials.standard(0xb8bec5, { metalness: 0.85, roughness: 0.3 }),
+    panto: materials.standard(0x9a8046, { metalness: 0.72, roughness: 0.35 }),
     glass: materials.standard(0x0f172a, { metalness: 0.7, roughness: 0.12 }),
     lamp: materials.standard(0xfff7d6, { emissive: 0xfff1b8, emissiveIntensity: 1.2 }),
     red: materials.standard(0xdc2626, { emissive: 0xb91c1c, emissiveIntensity: 0.9 }),
-    band: materials.standard(0xc62828, { roughness: 0.5 }),
-    white: materials.standard(0xe8eaed, { roughness: 0.5 }),
+    band: materials.standard(0xdc2626, { roughness: 0.48 }),
+    white: materials.standard(0xf2f4f7, { roughness: 0.45 }),
     yellow: materials.standard(0xf2c230, { roughness: 0.6 }),
-    insul: materials.standard(0x8b5a2b, { roughness: 0.5 }),
+    insul: materials.standard(0x6b3a24, { roughness: 0.32 }),
     wagon: materials.standard(0x7a3b22, { roughness: 0.85, metalness: 0.2 }),
     violet: materials.standard(0x6d28d9, { roughness: 0.5 }),
   };
@@ -130,64 +133,96 @@ export function buildTrains({ groups, materials }) {
     P.dark.push(at(box(0.18, 0.42, 0.5), x + s * 0.72, COUPLER_Y));
   };
 
-  /** Pantograph on the roof at x: raised to the contact wire, or folded down. */
+  /** Ribbed brown porcelain roof insulator at (x, y, z), vertical height h. */
+  const ribbedInsul = (P, x, y, z, h = 0.45) => {
+    P.insul.push(at(cylY(0.055, h, 8), x, y, z));
+    for (let k = -2; k <= 2; k++) P.insul.push(at(cylY(0.105, 0.032, 10), x, y + k * (h * 0.17), z));
+  };
+
+  /** Pantograph on the roof at x: raised to the contact wire, or folded down (bronze-gold arms, Image 4). */
   const pantograph = (P, x, roofY, raised) => {
     P.dark.push(at(box(1.9, 0.14, 1.5), x, roofY + 0.07));
     for (const z of [-0.6, 0.6]) {
-      P.insul.push(at(cylY(0.09, 0.42, 8), x - 0.8, roofY + 0.2, z));
-      P.insul.push(at(cylY(0.09, 0.42, 8), x + 0.8, roofY + 0.2, z));
+      ribbedInsul(P, x - 0.8, roofY + 0.22, z, 0.38);
+      ribbedInsul(P, x + 0.8, roofY + 0.22, z, 0.38);
     }
-    const base = roofY + 0.4;
-    const head = raised ? CONTACT_H - RAIL_TOP : base + 0.25;
-    const knee = raised ? [x + 1.0, (base + head) / 2] : [x + 1.15, base + 0.12];
+    const base = roofY + 0.42;
+    const head = raised ? CONTACT_H - RAIL_TOP : base + 0.24;
+    const knee = raised ? [x + 1.05, (base + head) / 2] : [x + 1.15, base + 0.12];
     for (const z of [-0.45, 0.45]) {
-      P.steel.push(bar([x - 0.7, base, z], [knee[0], knee[1], z * 0.6], 0.035));
-      P.steel.push(bar([knee[0], knee[1], z * 0.6], [x, head, z * 0.3], 0.03));
+      P.panto.push(bar([x - 0.72, base, z], [knee[0], knee[1], z * 0.6], 0.036));
+      P.panto.push(bar([knee[0], knee[1], z * 0.6], [x, head, z * 0.28], 0.03));
     }
-    P.steel.push(at(box(0.16, 0.06, 1.85), x, head));
-    P.dark.push(at(box(0.08, 0.05, 1.5), x, head + 0.05));
+    // Diagonal cross-brace & twin collector contact strips
+    P.panto.push(bar([x - 0.72, base, -0.45], [knee[0], knee[1], 0.27], 0.022));
+    P.panto.push(at(box(0.22, 0.05, 1.9), x, head));
+    P.dark.push(at(box(0.08, 0.05, 1.55), x - 0.05, head + 0.05));
+    P.dark.push(at(box(0.08, 0.05, 1.55), x + 0.05, head + 0.05));
   };
 
-  /** WAP-7 locomotive, front at local x = 0, running towards +x. */
+  /** WAP-7 locomotive, front at local x = 0, running towards +x (matching Image 4). */
   const loco = (P) => {
     const L = LOCO_L;
     const cx = -L / 2;
     P.loco.push(at(bodyGeo(L - 0.5, 2.75, 3.05), cx, 2.55)); // body side 1.18–3.93 m
-    P.roof.push(at(box(L - 1.8, 0.3, 2.75), cx, 4.07));
-    // Cab ends: raked windscreen with centre pillar, red band, dark lower face
+    P.roof.push(at(box(L - 1.9, 0.3, 2.86), cx, 4.07));
+    // Front & rear nose panels (CAB1 / CAB2 with Indian Flag, red band, WAP7, 30809)
+    P.locoFront1.push(new THREE.PlaneGeometry(3.04, 2.74).rotateY(Math.PI / 2).translate(-0.235, 2.55, 0));
+    P.locoFront2.push(new THREE.PlaneGeometry(3.04, 2.74).rotateY(-Math.PI / 2).translate(-L + 0.235, 2.55, 0));
+
+    // Cab ends: sloped cab brow, twin windscreens with black protective grilles, twin nose headlights, cowcatcher
     for (const [ex, s] of [
       [-0.25, 1],
       [-L + 0.25, -1],
     ]) {
-      for (const z of [-0.62, 0.62]) P.glass.push(at(box(0.08, 0.92, 1.12), ex + s * 0.02, 3.3, z));
-      P.dark.push(at(box(0.09, 0.95, 0.12), ex + s * 0.025, 3.3));
-      P.band.push(at(box(0.04, 0.24, 3.06), ex + s * 0.02, 2.13));
-      P.dark.push(at(box(0.04, 0.62, 3.06), ex + s * 0.02, 1.5));
-      // Twin headlights in a pod on the cab roof, marker lamps low on the face
-      P.dark.push(at(box(0.32, 0.3, 0.95), ex - s * 0.05, 4.05));
-      for (const z of [-0.22, 0.22]) P.lamp.push(at(cylX(0.11, 0.06), ex + s * 0.12, 4.05, z));
-      for (const z of [-1.15, 1.15]) (s > 0 ? P.lamp : P.red).push(at(box(0.06, 0.16, 0.22), ex + s * 0.03, 1.78, z));
-      // Buffers, CBC coupler and cowcatcher
+      // Sloped cab brow between nose top (3.92m) and main roof (4.22m)
+      P.roof.push(at(box(0.75, 0.26, 2.86).rotateZ(-s * 0.36), ex - s * 0.36, 4.02));
+      // Twin front windshields + black centre mullion + protective black wire grilles (Image 4)
+      for (const z of [-0.62, 0.62]) {
+        P.glass.push(at(box(0.08, 0.90, 1.08), ex + s * 0.025, 3.32, z));
+        // Protective grille frame & bars over windshield
+        for (const dz of [-0.36, -0.12, 0.12, 0.36]) P.dark.push(at(box(0.03, 0.90, 0.028), ex + s * 0.075, 3.32, z + dz));
+        for (const dy of [-0.30, 0, 0.30]) P.dark.push(at(box(0.03, 0.028, 1.08), ex + s * 0.075, 3.32 + dy, z));
+      }
+      P.dark.push(at(box(0.09, 0.94, 0.12), ex + s * 0.03, 3.32));
+
+      // Twin circular nose headlights in silver pod at center-nose (Image 4)
+      P.steel.push(at(box(0.10, 0.26, 0.62), ex + s * 0.03, 2.66, 0.14));
+      for (const dz of [-0.14, 0.14]) P.lamp.push(at(cylX(0.09, 0.06), ex + s * 0.08, 2.66, 0.14 + dz));
+
+      // Cab roof flasher/headlight hood & dual air horns
+      P.dark.push(at(box(0.36, 0.24, 0.68), ex - s * 0.38, 4.24));
+      P.lamp.push(at(cylX(0.09, 0.05), ex - s * 0.19, 4.24));
+      for (const z of [-0.45, 0.45]) P.dark.push(at(cylX(0.05, 0.28), ex - s * 0.55, 4.22, z));
+
+      // Marker lamps low on the face
+      for (const z of [-1.15, 1.15]) (s > 0 ? P.lamp : P.red).push(at(box(0.06, 0.14, 0.22), ex + s * 0.04, 1.78, z));
+
+      // Buffers, CBC coupler and slotted cowcatcher (Image 4)
       for (const z of [-0.978, 0.978]) {
-        P.steel.push(at(cylX(0.11, 0.55), ex + s * 0.3, COUPLER_Y, z));
-        P.steel.push(at(cylX(0.24, 0.06), ex + s * 0.58, COUPLER_Y, z));
+        P.dark.push(at(cylX(0.11, 0.52), ex + s * 0.28, COUPLER_Y, z));
+        P.dark.push(at(cylX(0.22, 0.06), ex + s * 0.54, COUPLER_Y, z));
       }
       coupler(P, ex, s);
-      const cow = box(0.1, 0.62, 2.9).rotateZ(s * 0.45);
-      P.dark.push(at(cow, ex + s * 0.55, 0.42));
-      // Cab door steps and grab rails on both sides
+      P.dark.push(at(box(0.1, 0.62, 2.86).rotateZ(s * 0.38), ex + s * 0.52, 0.42));
+      for (let gz = -1.2; gz <= 1.2; gz += 0.3) P.dark.push(at(box(0.12, 0.58, 0.05).rotateZ(s * 0.38), ex + s * 0.55, 0.42, gz));
+
+      // Cab door steps and vertical grab rails on both sides
       for (const z of [-1.56, 1.56]) {
-        P.dark.push(at(box(0.6, 0.06, 0.24), ex - s * 1.4, 0.95, z));
-        P.steel.push(at(cylY(0.025, 1.2, 6), ex - s * 1.05, 2.0, z * 1.01));
+        P.dark.push(at(box(0.65, 0.06, 0.24), ex - s * 1.4, 0.95, z));
+        P.steel.push(at(cylY(0.025, 1.25, 6), ex - s * 1.05, 2.02, z * 1.01));
       }
     }
-    // Roof: two pantographs (rear raised), roof insulators and the HV bus bar between them,
-    // cooling and transformer hatches
+    // Roof: two pantographs (rear raised), ribbed brown insulators, HV busbar, cooling grilles & roof rails
     pantograph(P, -L + 3.6, 4.22, true);
     pantograph(P, -3.6, 4.22, false);
-    P.steel.push(at(cylX(0.04, L - 8.4, 6), cx, 4.75));
-    for (const bx of [-6.2, cx, -L + 6.2]) P.insul.push(at(cylY(0.08, 0.5, 8), bx, 4.47));
-    for (const bx of [-7.2, -9.4, -11.6, -13.8]) P.roof.push(at(box(1.9, 0.16, 2.0), bx, 4.3));
+    P.steel.push(at(cylX(0.04, L - 8.4, 6), cx, 4.74));
+    for (const bx of [-6.0, -8.2, cx, -L + 8.2, -L + 6.0]) ribbedInsul(P, bx, 4.46, 0, 0.48);
+    for (const bx of [-7.1, -9.4, -11.7, -13.9]) P.roof.push(at(box(1.75, 0.16, 2.0), bx, 4.28));
+    for (const z of [-1.18, 1.18]) {
+      P.steel.push(at(cylX(0.022, L - 9.2, 6), cx, 4.54, z));
+      for (const px of [-6.4, -8.8, -11.4, -14.0]) P.steel.push(at(cylY(0.02, 0.34, 6), px, 4.38, z));
+    }
     // Underframe: transformer tank, air reservoirs, battery boxes
     P.dark.push(at(box(L - 1.2, 0.3, 2.9), cx, 1.05));
     P.dark.push(at(box(4.6, 0.85, 2.3), cx, 0.65));
@@ -285,7 +320,7 @@ export function buildTrains({ groups, materials }) {
       g.add(m);
     }
   };
-  const newParts = () => ({ body: [], loco: [], roof: [], dark: [], steel: [], glass: [], lamp: [], red: [], band: [], white: [], yellow: [], insul: [], wagon: [], violet: [] });
+  const newParts = () => ({ body: [], loco: [], locoFront1: [], locoFront2: [], roof: [], dark: [], steel: [], panto: [], glass: [], lamp: [], red: [], band: [], white: [], yellow: [], insul: [], wagon: [], violet: [] });
 
   // Two parcel vans standing on the parcel siding, their front at the buffer stop by the office
   if (PARCEL_SIDING.length) {

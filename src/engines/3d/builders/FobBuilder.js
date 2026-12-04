@@ -15,7 +15,7 @@ export function buildFobs({ groups, materials, labels }) {
   // lattice parapets, blue steel roof frame over light sheets
   const deckMat = materials.standard(0xdce8e2, { roughness: 0.9 });
   const girderMat = materials.standard(0x8a3b2e, { roughness: 0.7, metalness: 0.2 });
-  const frameMat = materials.standard(0x2f5d8a, { metalness: 0.5, roughness: 0.45 });
+  const frameMat = materials.standard(0x7c8794, { metalness: 0.5, roughness: 0.42 });
   const railFMat = materials.standard(0xe9edf0, { metalness: 0.4, roughness: 0.45 });
   const colMat = materials.standard(0x8a3b2e, { metalness: 0.2, roughness: 0.65 });
   const glassMat = materials.trackMaterial(
@@ -134,7 +134,7 @@ export function buildFobs({ groups, materials, labels }) {
   const stiffMat = materials.standard(0x6e2c22, { roughness: 0.7, metalness: 0.25 });
   const pedestalMat = materials.standard(0xb9b5ae, { roughness: 0.95 });
   const gutterMat = materials.standard(0xd9dde2, { metalness: 0.5, roughness: 0.45 });
-  const fobSheetMat = materials.standard(0x4f8fd0, { map: materials.tex.corrugated(), metalness: 0.4, roughness: 0.5 });
+  const fobSheetMat = materials.standard(0x2b7bc9, { map: materials.tex.corrugated(), metalness: 0.42, roughness: 0.48 });
   /** Roof rise from eaves to ridge (m): ENGINEERING REFERENCE REQUIRED – NOT VERIFIED. */
   const FOB_ROOF_RISE = 0.9;
   /** Height of the services purlin (bottom-chord level) above the deck (m). */

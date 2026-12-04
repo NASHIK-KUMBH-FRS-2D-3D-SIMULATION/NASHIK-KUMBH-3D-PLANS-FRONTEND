@@ -91,9 +91,10 @@ function partGeometries() {
 
 /**
  * @param {{ groups: Record<string, THREE.Group>, materials: import('../visualization/MaterialManager.js').MaterialManager,
- *   fobJourneys: Array<{ pts: [number, number, number][], col: number, n: number, back: number }> }} deps
+ *   fobJourneys: Array<{ pts: [number, number, number][], col: number, n: number, back: number }>,
+ *   humans?: import('./HumanModelPool.js').HumanModelPool | null }} deps
  */
-export function buildCrowd({ groups, materials, fobJourneys }) {
+export function buildCrowd({ groups, materials, fobJourneys, humans = null }) {
   const r = rng(2026);
   const pick = (arr) => arr[Math.floor(r() * arr.length)];
 
@@ -274,6 +275,9 @@ export function buildCrowd({ groups, materials, fobJourneys }) {
     return out.multiply(tmp.makeRotationX(rx));
   };
 
+  let elapsedTime = 0;
+  const nearCandidates = [];
+
   /**
    * @param {number} dt
    * @param {THREE.Vector3} camPos
@@ -282,6 +286,7 @@ export function buildCrowd({ groups, materials, fobJourneys }) {
   const update = (dt, camPos, all = false) => {
     if (!groups.people.visible) return;
     const step = Math.min(dt, 0.1);
+    elapsedTime += step * walkK;
     frame++;
     // From high above (overview) draw the light stand-ins instead of posed bodies
     const nearNow = all || camPos.y < 140;
@@ -317,6 +322,11 @@ export function buildCrowd({ groups, materials, fobJourneys }) {
       far.instanceMatrix.needsUpdate = true;
       return;
     }
+
+    const useHumans = !all && !!humans?.ready;
+    nearCandidates.length = 0;
+    const nearR2 = 52 * 52;
+
     for (let i = 0; i < people.length; i++) {
       const p = people[i];
       if (!p.on) {
@@ -324,7 +334,9 @@ export function buildCrowd({ groups, materials, fobJourneys }) {
         continue;
       }
       if (p.still) {
-        if (!p.drawn || all) {
+        if (useHumans && p.pos.distanceToSquared(camPos) < nearR2) {
+          nearCandidates.push([p.pos.distanceToSquared(camPos), i]);
+        } else if (!p.drawn || all) {
           q.setFromAxisAngle(up, p.yaw);
           root.compose(tr.copy(p.pos), q, sc.setScalar(p.scale));
           poseBody(i, p, root, 0, true);
@@ -333,10 +345,11 @@ export function buildCrowd({ groups, materials, fobJourneys }) {
       }
       const v = p.speed * pace[p.area] * walkK;
       p.arc += v * step;
+      const d2 = p.pos.distanceToSquared(camPos);
       // People far from the camera are posed every 4th frame (they are a few pixels tall)
-      const far = p.pos.distanceToSquared(camPos) > 250 * 250;
-      if (far && !all && (frame + i) % 4) continue;
-      const k = far && !all ? 4 : 1;
+      const isFar = d2 > 250 * 250;
+      if (isFar && !all && (frame + i) % 4) continue;
+      const k = isFar && !all ? 4 : 1;
 
       const { pos, dir } = sampleJourney(p.rt, p.arc);
       const target = Math.atan2(dir.x, dir.z);
@@ -351,10 +364,40 @@ export function buildCrowd({ groups, materials, fobJourneys }) {
 
       // Gait: one full cycle per stride, so steps match the ground speed
       p.phase += ((step * k * v) / STRIDE) * Math.PI * 2;
+      if (useHumans && p.pos.distanceToSquared(camPos) < nearR2) {
+        nearCandidates.push([p.pos.distanceToSquared(camPos), i]);
+        continue;
+      }
       q.setFromAxisAngle(up, p.yaw);
       root.compose(tr.copy(pos), q, sc.setScalar(p.scale));
       poseBody(i, p, root, p.phase, false);
     }
+
+    if (useHumans && nearCandidates.length) {
+      nearCandidates.sort((a, b) => a[0] - b[0]);
+      for (const [, i] of nearCandidates) {
+        const p = people[i];
+        const claimed = humans.claim({
+          id: `crowd-${i}`,
+          kind: p.kind,
+          hash: i,
+          pos: p.pos,
+          yaw: p.yaw ?? 0,
+          scale: p.scale,
+          phase: p.phase,
+          mode: p.still ? 'stand' : 'walk',
+          time: elapsedTime,
+        });
+        if (claimed) {
+          if (p.drawn) hide(i, p);
+        } else if (!p.still || !p.drawn) {
+          q.setFromAxisAngle(up, p.yaw);
+          root.compose(tr.copy(p.pos), q, sc.setScalar(p.scale));
+          poseBody(i, p, root, p.still ? 0 : p.phase, !!p.still);
+        }
+      }
+    }
+
     for (const m of meshes) m.instanceMatrix.needsUpdate = true;
   };
 

@@ -349,9 +349,9 @@ export function buildStationIdentity({ groups, materials, labels }) {
   const sheetTex = tex(128, 32, (g, w, h) => {
     const gr = g.createLinearGradient(0, 0, w, 0);
     for (let k = 0; k <= 4; k++) {
-      gr.addColorStop(k / 4, '#2f7fc1');
-      if (k < 4) gr.addColorStop(k / 4 + 0.1, '#5aa0da');
-      if (k < 4) gr.addColorStop(k / 4 + 0.18, '#1f669f');
+      gr.addColorStop(k / 4, '#2478cc');
+      if (k < 4) gr.addColorStop(k / 4 + 0.1, '#4a9ae3');
+      if (k < 4) gr.addColorStop(k / 4 + 0.18, '#195ea8');
     }
     g.fillStyle = gr;
     g.fillRect(0, 0, w, h);

@@ -27,6 +27,7 @@ import { SceneManager } from './core/SceneManager.js';
 import { MemoryManager } from './optimization/MemoryManager.js';
 import { buildCrowd } from './simulation/CrowdSimulation.js';
 import { buildDenseCrowd } from './simulation/DenseCrowd.js';
+import { HumanModelPool } from './simulation/HumanModelPool.js';
 import { LightingManager } from './visualization/LightingManager.js';
 import { MaterialManager } from './visualization/MaterialManager.js';
 import { SkyManager } from './visualization/SkyManager.js';
@@ -67,6 +68,7 @@ export class Engine {
 
     const groups = this.sceneMgr.groups;
     const deps = { groups, materials: this.materials, labels: this.labels };
+    this.humans = new HumanModelPool(groups, this.renderer);
     this.site = buildSite(deps);
     buildTracks(deps);
     buildParking(deps);
@@ -79,11 +81,11 @@ export class Engine {
     this.net = buildNetwork({ ...deps, ptPos: this.cams.ptPos });
     this.bim = buildBim(deps);
     this.trains = buildTrains(deps);
-    this.detail = buildStationDetail(deps);
+    this.detail = buildStationDetail({ ...deps, humans: this.humans });
     this.identity = buildStationIdentity(deps);
 
-    // Walking passengers on every platform, FOB, forecourt and holding area (instanced, posed per frame)
-    this.crowd = buildCrowd({ ...deps, fobJourneys: this.fobs.journeys });
+    // Walking passengers on every platform, FOB, forecourt and holding area (instanced + lifelike GLB pool)
+    this.crowd = buildCrowd({ ...deps, fobJourneys: this.fobs.journeys, humans: this.humans });
     this.dense = buildDenseCrowd(deps);
     // Pins do not interrupt the fly-through; only the Follow switch stops it
     this.pins = new PinBuilder(this.scene, (z) => {
@@ -181,6 +183,7 @@ export class Engine {
     const avg = this.qualitySamples.slice(20).reduce((a, b) => a + b, 0) / (this.qualitySamples.length - 20);
     if (avg < 0.045) return;
     this.quality = 'reduced';
+    this.humans.setQualityBudget(true);
     this.renderer.setPixelRatio(Math.max(0.6, this.renderer.getPixelRatio() * 0.75));
     this.resize();
     const sh = this.lighting.sun.shadow;
@@ -215,6 +218,7 @@ export class Engine {
       this.dense.setCover(live?.cover ?? null);
     }
     this.crowdLoaded = !!live;
+    this.humans.beginFrame();
     this.crowd.update(dt, this.camera.position);
     this.dense.update(elapsed, this.camera.position);
     for (const car of this.fobs.lifts) {
@@ -239,7 +243,8 @@ export class Engine {
     this.pins.update(cur, !!cur || dist < 360, this.follow.active);
     if (this.street.active) this.pins.pins.forEach((p) => (p.visible = false));
     this.cams.updateLOD(camPos);
-    this.detail.update(camPos);
+    this.detail.update(camPos, elapsed);
+    this.humans.endFrame();
 
     // Plan convention (survey HTML): north = Manmad = −X, east = PF-4 side = −Z
     const f = this.camera.getWorldDirection(this.tmpDir);
@@ -512,6 +517,7 @@ export class Engine {
     this.renderer.domElement.removeEventListener('pointerdown', this.onPointerDown);
     this.renderer.domElement.removeEventListener('pointerup', this.onPointerUp);
     this.street.dispose();
+    this.humans.dispose();
     this.memory.disposeTree(this.scene);
     this.materials.dispose();
     this.sky.dispose();

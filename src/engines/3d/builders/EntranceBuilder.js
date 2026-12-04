@@ -395,7 +395,7 @@ export function buildEntrance({ root, materials, labels, board, tex, mat }) {
 
   // ---------------- Kherwadi: lean-to canopy at the booking window, name board in the forecourt ----------------
   function halt() {
-    const blue = tiled(materials.tex.corrugated(), 3, 1, 0x3f7fc0, { metalness: 0.35, roughness: 0.5 });
+    const blue = tiled(materials.tex.corrugated(), 3, 1, 0x2478cc, { metalness: 0.4, roughness: 0.48 });
     const maroon = materials.standard(0x7b2e24, { roughness: 0.75 });
     const post = materials.standard(0x2a3442, { metalness: 0.5, roughness: 0.5 });
     dado(b);
@@ -436,11 +436,11 @@ export function buildEntrance({ root, materials, labels, board, tex, mat }) {
 
   // ---------------- Kasbe Sukene: sheet gable roof, blue gable porch ----------------
   function porch() {
-    const grey = tiled(materials.tex.corrugated(), 4, 1, 0xa9aeb4, { metalness: 0.3, roughness: 0.55 });
-    const blue = tiled(materials.tex.corrugated(), 3, 1, 0x3f93d6, { metalness: 0.4, roughness: 0.5 });
+    const grey = tiled(materials.tex.corrugated(), 4, 1, 0xb6bcc2, { metalness: 0.35, roughness: 0.52 });
+    const blue = tiled(materials.tex.corrugated(), 3, 1, 0x2478cc, { metalness: 0.42, roughness: 0.48 });
     const maroon = materials.standard(0x7a2420, { metalness: 0.2, roughness: 0.6 });
     const wall = materials.standard(0xeee4c8, { roughness: 0.85, side: THREE.DoubleSide });
-    const colMat = materials.standard(0x2f5d8a, { metalness: 0.5, roughness: 0.45 });
+    const colMat = materials.standard(0x9aa3ad, { metalness: 0.55, roughness: 0.42 });
     const band = materials.standard(0xf2c230, { roughness: 0.6 });
     dado(b);
     // Gable roof over the building: ridge along the platform, cream gable ends, maroon barge boards
