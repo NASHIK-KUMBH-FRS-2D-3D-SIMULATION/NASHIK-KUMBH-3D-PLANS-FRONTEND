@@ -229,10 +229,6 @@ export class Engine {
     this.crowd.update(dt, this.camera.position);
     this.dense.update(elapsed, this.camera.position);
     this.heat.update(dt, [this.crowd, live ? this.dense : null], live?.density ?? null, this.camera.position.y);
-    if (this.focusBeacons) {
-      const k = 1 + 0.25 * Math.sin(elapsed * 3.2);
-      for (const b of this.focusBeacons.children) for (const m of b.children) if (m.userData.pulse) m.scale.setScalar(m.userData.pulse * k);
-    }
     for (const car of this.fobs.lifts) {
       const { lo, hi, ph } = car.userData.lift;
       const s = (Math.sin(elapsed * 0.35 + ph) + 1) / 2;
@@ -341,7 +337,19 @@ export class Engine {
     this.dimmed.clear();
     for (const [o, r] of this.raised ?? []) o.renderOrder = r;
     this.raised = new Map();
-    this.focusBeacons?.removeFromParent();
+    if (this.focusBeacons) {
+      // Free the old markers (their textures are cached and kept; sprites share one geometry)
+      const seen = new Set();
+      this.focusBeacons.traverse((o) => {
+        for (const r of [o.isSprite ? null : o.geometry, o.material]) {
+          if (r && !seen.has(r)) {
+            seen.add(r);
+            r.dispose();
+          }
+        }
+      });
+      this.focusBeacons.removeFromParent();
+    }
     this.focusBeacons = null;
     this.focusSig = sig;
     this.focusKey = list.length ? sig : null;
@@ -369,8 +377,9 @@ export class Engine {
           m.transparent = true;
           m.opacity = 1;
         } else {
+          // Dimmed, but still legible as context behind the highlighted items
           m.transparent = true;
-          m.opacity = Math.min(m.opacity, 0.1);
+          m.opacity = Math.min(m.opacity, 0.16);
           m.depthWrite = false;
         }
         m.needsUpdate = true;
@@ -383,7 +392,8 @@ export class Engine {
     for (const g of keepGroups) g.visible = true;
     if (list.includes('joint')) this.net.setJointsVisible(true);
 
-    // Beacons: stem, ground ring and a glowing dot of constant size, in the legend colour
+    // Markers: a fine map pin per item — a small dot in the legend colour with a white ring and a
+    // soft shadow (constant size on screen), a hairline stem down to a small ring on the ground
     const COL = { B: 0xdc2626, D: 0x2563eb, P: 0x7c3aed, F: 0xdb2777, pole: 0x15803d, jb: 0xd97706, joint: 0xea580c };
     const has = {
       B: (p) => p.bullets.length > 0,
@@ -392,48 +402,65 @@ export class Engine {
       F: (p) => (p.frs?.length ?? 0) > 0,
       pole: (p) => !!p.pole,
     };
-    /** Glowing marker in the legend's shape: round (cameras), square (junction box), diamond (joint). */
+    /** Marker in the legend's shape: round (cameras), square (junction box), diamond (joint). */
     this.focusTex ??= {};
-    const markTex = (shape) =>
-      (this.focusTex[shape] ??= (() => {
+    const markTex = (shape, color) =>
+      (this.focusTex[`${shape}:${color}`] ??= (() => {
         const c = document.createElement('canvas');
         c.width = c.height = 64;
         const g = c.getContext('2d');
-        g.shadowColor = 'rgba(255,255,255,0.9)';
-        g.shadowBlur = 10;
+        const path = (r) => {
+          g.beginPath();
+          if (shape === 'square') g.roundRect(32 - r, 32 - r, 2 * r, 2 * r, r * 0.22);
+          else if (shape === 'diamond') {
+            g.moveTo(32, 32 - r * 1.3);
+            g.lineTo(32 + r * 1.3, 32);
+            g.lineTo(32, 32 + r * 1.3);
+            g.lineTo(32 - r * 1.3, 32);
+            g.closePath();
+          } else g.arc(32, 32, r, 0, Math.PI * 2);
+        };
+        // White ring with a soft shadow, then the colour inside
+        g.shadowColor = 'rgba(15,23,42,0.45)';
+        g.shadowBlur = 5;
+        g.shadowOffsetY = 1.5;
         g.fillStyle = '#ffffff';
-        g.strokeStyle = 'rgba(0,0,0,0.55)';
-        g.lineWidth = 3;
-        g.beginPath();
-        if (shape === 'square') g.rect(14, 14, 36, 36);
-        else if (shape === 'diamond') {
-          g.moveTo(32, 8);
-          g.lineTo(56, 32);
-          g.lineTo(32, 56);
-          g.lineTo(8, 32);
-          g.closePath();
-        } else g.arc(32, 32, 19, 0, Math.PI * 2);
+        path(shape === 'square' ? 19 : 21);
         g.fill();
-        g.shadowBlur = 0;
-        g.stroke();
-        return new THREE.CanvasTexture(c);
+        g.shadowColor = 'transparent';
+        g.fillStyle = `#${color.toString(16).padStart(6, '0')}`;
+        path(shape === 'square' ? 13.5 : 15);
+        g.fill();
+        const t = new THREE.CanvasTexture(c);
+        t.colorSpace = THREE.SRGBColorSpace;
+        t.anisotropy = 4;
+        return t;
       })());
     const grp = new THREE.Group();
     grp.name = 'focusBeacons';
-    const ring = new THREE.RingGeometry(1.1, 1.6, 28).rotateX(-Math.PI / 2);
+    const ring = new THREE.RingGeometry(0.45, 0.7, 24).rotateX(-Math.PI / 2);
+    const mats = new Map();
+    const matsFor = (color) => {
+      if (!mats.has(color)) {
+        mats.set(color, {
+          stem: new THREE.LineBasicMaterial({ color, depthTest: false, transparent: true, opacity: 0.5, toneMapped: false }),
+          ring: new THREE.MeshBasicMaterial({ color, depthTest: false, transparent: true, opacity: 0.45, toneMapped: false }),
+        });
+      }
+      return mats.get(color);
+    };
     const beacon = (color, X, h, Z, base, size, shape = 'round') => {
-      const dot = new THREE.Sprite(new THREE.SpriteMaterial({ map: markTex(shape), color, depthTest: false, transparent: true, sizeAttenuation: false, toneMapped: false }));
+      const m = matsFor(color);
+      const dot = new THREE.Sprite(new THREE.SpriteMaterial({ map: markTex(shape, color), depthTest: false, transparent: true, sizeAttenuation: false, toneMapped: false }));
       dot.position.set(X, h, Z);
       dot.scale.setScalar(size);
-      dot.userData.pulse = size;
-      const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, Math.max(0.2, h - base), 6), new THREE.MeshBasicMaterial({ color, depthTest: false, transparent: true, opacity: 0.7, toneMapped: false }));
-      stem.position.set(X, (h + base) / 2, Z);
-      const r = new THREE.Mesh(ring, new THREE.MeshBasicMaterial({ color, depthTest: false, transparent: true, opacity: 0.3, toneMapped: false }));
+      const stem = new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(X, base + 0.05, Z), new THREE.Vector3(X, h, Z)]), m.stem);
+      const r = new THREE.Mesh(ring, m.ring);
       r.position.set(X, base + 0.05, Z);
       const b = new THREE.Group();
-      for (const m of [stem, r, dot]) {
-        m.renderOrder = 1000;
-        b.add(m);
+      for (const o of [stem, r, dot]) {
+        o.renderOrder = 1000;
+        b.add(o);
       }
       grp.add(b);
     };
@@ -442,12 +469,12 @@ export class Engine {
         for (const p of PLAN.points) {
           if (!has[key](p)) continue;
           const at = this.cams.ptPos.get(p.id);
-          if (at) beacon(COL[key], at[0], at[1], at[2], at[3], 0.03);
+          if (at) beacon(COL[key], at[0], at[1], at[2], at[3], 0.016);
         }
       } else if (key === 'jb') {
-        for (const [X, top, Z, base] of this.net.jbPos ?? []) beacon(COL.jb, X, top + 0.6, Z, base, 0.026, 'square');
+        for (const [X, top, Z, base] of this.net.jbPos ?? []) beacon(COL.jb, X, top + 0.6, Z, base, 0.016, 'square');
       } else if (key === 'joint') {
-        for (const [X, top, Z, base] of this.net.jointPos ?? []) beacon(COL.joint, X, top, Z, base, 0.026, 'diamond');
+        for (const [X, top, Z, base] of this.net.jointPos ?? []) beacon(COL.joint, X, top, Z, base, 0.016, 'diamond');
       }
     }
     if (grp.children.length) {

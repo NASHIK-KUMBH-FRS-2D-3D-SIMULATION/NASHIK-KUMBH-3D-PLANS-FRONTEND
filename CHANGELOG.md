@@ -813,3 +813,11 @@
 - Login, left panel: SNR logo removed; new deep railway-blue panel with a faint drafting grid
   and a railway track along its foot, saffron project line, white title, and the five stations
   as a route (gold dots on a line, Manmad end → Mumbai end) above the division.
+
+## 2026-12-04 — Finer 3D legend highlight
+
+- Legend highlight in 3D: each highlighted item is now a fine map pin — a small dot (square for
+  junction boxes, diamond for OFC joints) in the legend colour with a crisp white ring and a soft
+  shadow, a hairline stem down to a small ring on the ground. No pulsing; markers about half
+  their former size. The rest of the model dims a little less (16 %) so the station stays
+  readable behind the pins. Old markers are freed when the highlight changes.
