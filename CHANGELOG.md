@@ -654,3 +654,41 @@
 - Tests: `src/data/stations/packs.test.js` checks each station's points, regions, platform
   coping, references and concourse, the four stations' total against the LOA remainder, and builds
   the whole plan and crowd model for each station.
+
+## 2026-12-04 — Station entrances, clean routing, lifelike passengers, heat map, legend focus
+
+- Each station's main entrance in its own form, placed from Esri imagery (and the Railway Board
+  heritage list for Devlali): Devlali — 1900 heritage block right behind Platform 1, hipped red
+  Mangalore-tile roof, tiled verandah over the platform on cast-iron columns with a timber valance,
+  arched stone porch on the circulating area with the name board; Odha — small flat-roofed booking
+  office, RCC canopy over the booking window, entry gate (pillars, beam, name board, steps,
+  platform railing) from the forecourt where Station Road arrives; Kherwadi — small office with a
+  lean-to sheet canopy at its forecourt end, name board on posts, foot crossings to the island from
+  the village lane and from the goods-yard road; Kasbe Sukene — sheet gable roof, blue gable porch
+  with the name board, concourse ramping up to Platform 1. Entries / exits, cameras, crowd routes
+  and Follow › Inside follow each station's own way in (`ENTRANCE` in the station data).
+- Roofs in the Indian Railways blue of the site photographs: a profiled-sheet texture with lit ribs
+  on all shelters, FOB roofs, goods sheds, passages, canopies and porches.
+- Clean addresses: `/<station>/2d` and `/<station>/3d` (e.g. `/devlali/3d`, `/nasik-road/2d`);
+  `vercel.json` serves the app for every path, so a refresh or a shared link no longer gives 404.
+  Old `/panel`, `/2d`, `/3d` and `?station=` links redirect. Sign-in, station and view are kept in
+  the browser (localStorage) until the user signs out: a refresh stays on the same station and view.
+- Login screen: Nashik Simhastha Kumbh Mela 2027 project, tender BSL-N-SNT-20-2026-27, Bhusawal
+  Division, the five stations and their 2D / 3D plans; the station is switched inside the app.
+- Every passenger is a lifelike human (from the local 3d-human-model project's rigged Ready Player
+  Me models, `public/models/humans/`; the project folder itself stays local and git-ignored):
+  - dressed as Indian passengers — shirt and trousers, kurta-pyjama, saffron pilgrim kurta, elderly
+    man in a Gandhi topi; sarees with woven borders, pallu and braid; salwar kameez with dupatta —
+    with Indian skin tones, black hair, and luggage (backpack, shoulder bag, suitcase, head bundle);
+  - each walks in their own way (stride, arm swing, hip sway, stoop, a suitcase arm held still) and
+    blinks (facial morph targets);
+  - the nearest few dozen are fully rigged; everyone else (walking crowd, scenario crowd, seated and
+    waiting passengers, people at the vehicles) uses the same humans baked into walk / stand / sit
+    frames and drawn instanced at three detail levels (`LifelikeCrowd.js`).
+- Crowd heat map (tender Ch. II / IV "crowd heat map … density monitoring"): "Heat map" layer in
+  3D colours every platform, FOB deck, hall and forecourt by persons/m² (free flow < 0.5, busy,
+  crowded, congested, critical ≥ 4 — planning bands, not verified), scaled to the simulation's
+  modelled counts while it runs; roofs turn see-through and a scale card explains the colours.
+- Legend focus: click a legend item (bullet, dome, PTZ, 4K, pole, junction box, Cat-6E, OFC, OFC
+  joint) to dim the whole 2D plan / 3D model and highlight only that kind (glowing beacons on the
+  cameras in 3D); click again to show everything.

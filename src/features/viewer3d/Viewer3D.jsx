@@ -6,6 +6,7 @@ import { useAppStore } from '../../store/useAppStore.js';
 import { SceneSkeleton } from '../../ui/SceneSkeleton.jsx';
 import { CameraCard } from '../plan2d/CameraCard.jsx';
 import { STATION_ID } from '../../data/station.js';
+import { HeatLegend } from './HeatLegend.jsx';
 import { NavControls3D } from './NavControls3D.jsx';
 import { StreetView3D } from './StreetView3D.jsx';
 
@@ -63,6 +64,7 @@ export function Viewer3D() {
   const walkPace = useAppStore((s) => s.scenario.walk);
   const selectedPointId = useAppStore((s) => s.selectedPointId);
   const layers = useAppStore((s) => s.layers);
+  const legendFocus = useAppStore((s) => s.legendFocus);
   const cameraDirOverrides = useAppStore((s) => s.cameraDirOverrides);
   const followActive = useAppStore((s) => s.followActive);
   const followKind = useAppStore((s) => s.followKind);
@@ -96,6 +98,7 @@ export function Viewer3D() {
       const st = useAppStore.getState();
       engine.setTheme(st.theme === 'dark');
       engine.setLayers(st.layers);
+      if (st.legendFocus.length) engine.setFocus(st.legendFocus);
       engine.setDragMode(st.dragMode);
       engine.setDirOverrides(st.cameraDirOverrides);
       engine.setScenarioSource(scenarioRunner.live);
@@ -132,6 +135,8 @@ export function Viewer3D() {
 
   useEffect(() => engineRef.current?.setTheme(theme === 'dark'), [theme]);
   useEffect(() => engineRef.current?.setLayers(layers), [layers]);
+  // Legend focus: dim the model, highlight one kind (after layers, which may switch a layer on)
+  useEffect(() => engineRef.current?.setFocus(legendFocus), [legendFocus, layers]);
   useEffect(() => engineRef.current?.setDirOverrides(cameraDirOverrides), [cameraDirOverrides]);
   useEffect(() => {
     const e = engineRef.current;
@@ -170,6 +175,7 @@ export function Viewer3D() {
       {phase === 'ready' ? <StreetView3D engineRef={engineRef} street={street} /> : null}
 
       <CameraCard />
+      <HeatLegend />
     </>
   );
 }

@@ -1,30 +1,30 @@
 import { useEffect } from 'react';
+import { lastView, rememberView, STATION, STATION_ID, stationPath } from '../data/station.js';
 import { LoginScreen } from '../features/login/LoginScreen.jsx';
 import { useAppStore } from '../store/useAppStore.js';
 import { App } from './App.jsx';
 import { isSignedIn } from './auth.js';
-import { modeForPath, navigate, normalizePath, PROTECTED, ROUTES, usePathname } from './router.js';
+import { navigate, parseRoute, usePathname } from './router.js';
 
 /**
- * Station panel behind sign-in. The URL drives the view mode, and the 2D / 3D switch
- * (or Follow, which opens 3D) updates the URL.
- * @param {{ path: string }} props
+ * Station panel behind sign-in. The address drives the view mode, and the 2D / 3D switch (or
+ * Follow, which opens 3D) updates the address; the view is remembered for refreshes.
+ * @param {{ view: '2d' | '3d' }} props
  */
-function PanelRoute({ path }) {
-  // URL → mode (entry, back / forward)
+function PanelRoute({ view }) {
+  // Address → mode (entry, back / forward)
   useEffect(() => {
-    const want = modeForPath(path);
-    if (useAppStore.getState().mode !== want) useAppStore.getState().setMode(want);
-  }, [path]);
+    if (useAppStore.getState().mode !== view) useAppStore.getState().setMode(view);
+    rememberView(view);
+  }, [view]);
 
-  // mode → URL: reacts only to real store changes (2D / 3D switch, Follow opening 3D)
+  // Mode → address: reacts only to real store changes (2D / 3D switch, Follow opening 3D)
   useEffect(
     () =>
       useAppStore.subscribe((s, prev) => {
         if (s.mode === prev.mode) return;
-        const here = normalizePath(window.location.pathname);
-        if (s.mode === '3d') navigate(ROUTES.plan3d);
-        else if (here === ROUTES.plan3d) navigate(ROUTES.plan2d);
+        rememberView(s.mode);
+        navigate(stationPath(STATION_ID, s.mode));
       }),
     []
   );
@@ -32,32 +32,42 @@ function PanelRoute({ path }) {
   return <App />;
 }
 
+/** Where a signed-in visitor goes from / or an unknown address: the last station and view. */
+const home = () => stationPath(STATION_ID, lastView());
+
 /**
- * Top-level routes:
- *   /                 Login (always)
- *   /panel /2d /3d    Station panel (signed in only; otherwise back to /)
- *   anything else     /panel when signed in, otherwise /
+ * Top-level routes (see router.js):
+ *   /                          Login, or on to the last station when signed in
+ *   /<station>/2d, /<station>/3d   Station panel (signed in only; otherwise back to /)
+ *   old addresses              redirected to the new ones
  */
 export function Root() {
   const path = usePathname();
+  const route = parseRoute(path, typeof window !== 'undefined' ? window.location.search : '');
   const signedIn = isSignedIn();
-  const isProtected = PROTECTED.includes(path);
-  const known = path === ROUTES.login || isProtected;
-  const redirect = !known
-    ? signedIn
-      ? ROUTES.panel
-      : ROUTES.login
-    : isProtected && !signedIn
-      ? ROUTES.login
-      : null;
+
+  let redirect = null;
+  let reload = false;
+  if (route.kind === 'login') redirect = signedIn ? home() : null;
+  else if (route.kind === 'redirect') redirect = signedIn ? route.to : '/';
+  else if (route.kind === 'unknown') redirect = signedIn ? home() : '/';
+  else if (!signedIn) redirect = '/';
+  // Another station's address (back / forward across stations): load the app on it
+  else if (route.station !== STATION_ID) reload = true;
 
   useEffect(() => {
-    if (redirect) navigate(redirect, { replace: true });
-  }, [redirect]);
+    if (reload) window.location.assign(path);
+    else if (redirect) navigate(redirect, { replace: true });
+  }, [redirect, reload, path]);
 
-  if (redirect) return null;
-  if (path === ROUTES.login) return <LoginScreen />;
-  return <PanelRoute path={path} />;
+  // Tab title: the project at sign-in, the station inside the panel
+  useEffect(() => {
+    document.title = route.kind === 'login' ? 'Kumbh Railway Stations · CCTV Plans' : `${STATION.en} Railway Station`;
+  }, [route.kind]);
+
+  if (redirect || reload) return null;
+  if (route.kind === 'login') return <LoginScreen />;
+  return <PanelRoute view={route.view} />;
 }
 
 export default Root;

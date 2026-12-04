@@ -140,10 +140,10 @@ export function buildPlatforms({ groups, materials }) {
   }
 
   // ---- Pitched shelter roofs (Indian Railways blue outer sheet, dark steel-grey underside) ----
-  const sheetMat = materials.standard(0x2478cc, {
-    map: tiled(materials.tex.corrugated(), 1, 1, 1),
-    metalness: 0.42,
-    roughness: 0.48,
+  const sheetMat = materials.standard(0xffffff, {
+    map: tiled(materials.tex.blueSheet(), 1, 1, 1),
+    metalness: 0.22,
+    roughness: 0.42,
   });
   sheetMat.map.repeat.set(1, 1);
   const underSheetMat = materials.standard(0x646d75, {
@@ -154,11 +154,15 @@ export function buildPlatforms({ groups, materials }) {
   underSheetMat.map.repeat.set(1, 1);
   const ridgeMat = materials.standard(0x5c6570, { metalness: 0.4, roughness: 0.5 });
   const bargeMat = ridgeMat;
+  // Roof sheets turn see-through with the crowd heat map (engine.setRoofsSeeThrough)
+  sheetMat.userData.roof = true;
+  underSheetMat.userData.roof = true;
   // Gable cladding: Indian Railways blue profiled sheet
   const gableMat = materials.trackMaterial(
-    new THREE.MeshStandardMaterial({ color: 0x2478cc, map: tiled(materials.tex.corrugated(), 1, 1, 1), metalness: 0.42, roughness: 0.48, side: THREE.DoubleSide })
+    new THREE.MeshStandardMaterial({ color: 0xffffff, map: tiled(materials.tex.blueSheet(), 1, 1, 1), metalness: 0.22, roughness: 0.42, side: THREE.DoubleSide })
   );
   gableMat.map.repeat.set(1.25, 1);
+  gableMat.userData.roof = true;
   // Gable-end name board, lettered as on the station's shelters
   const nameTex = materials.canvasTexture(512, 230, (g, w, h) => {
     g.fillStyle = '#f5cf1f';
@@ -269,10 +273,10 @@ export function buildPlatforms({ groups, materials }) {
   addIM(bandParts, bandMat, false);
 
   // Station frontage canopy + support columns
-  const canopyMat = materials.standard(0x3a7ec4, {
-    map: tiled(materials.tex.corrugated(), 440, 1, 2.4),
-    metalness: 0.45,
-    roughness: 0.46,
+  const canopyMat = materials.standard(0xffffff, {
+    map: tiled(materials.tex.blueSheet(), 440, 1, 2.4),
+    metalness: 0.22,
+    roughness: 0.42,
   });
   if (FRONTAGE_CANOPY) {
     const C = FRONTAGE_CANOPY;

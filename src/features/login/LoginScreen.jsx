@@ -1,13 +1,15 @@
 import { useState } from 'react';
 import { signIn } from '../../app/auth.js';
-import { navigate, ROUTES } from '../../app/router.js';
+import { navigate } from '../../app/router.js';
+import { lastView, STATION_ID, stationPath } from '../../data/station.js';
 import { BRAND } from '../../resources/brand.js';
 import { snrXLlogo } from '../../resources/images.js';
 import { Icon } from '../../ui/icons.jsx';
 import { LoginArt } from './LoginArt.jsx';
 
 /**
- * Sign-in screen shown at "/". A successful sign-in opens the station panel.
+ * Sign-in screen shown at "/". A successful sign-in opens the station and view used last in this
+ * browser (Nasik Road, 2D the first time); the station is switched inside the app.
  */
 export function LoginScreen() {
   const [email, setEmail] = useState('');
@@ -23,7 +25,7 @@ export function LoginScreen() {
     }
     if (signIn(email, password)) {
       setError('');
-      navigate(ROUTES.panel);
+      navigate(stationPath(STATION_ID, lastView()));
     } else {
       setError('Email or password is incorrect.');
     }
@@ -36,7 +38,7 @@ export function LoginScreen() {
         <form className="login-card" onSubmit={submit} noValidate aria-label="Sign in">
           <img className="login-logo" src={snrXLlogo} alt={BRAND.company} height={56} />
           <h1>Welcome back</h1>
-          <p className="login-sub">Sign in to open the station panel</p>
+          <p className="login-sub">Sign in to open the station plans</p>
 
           <label className="login-field">
             <span>Email</span>

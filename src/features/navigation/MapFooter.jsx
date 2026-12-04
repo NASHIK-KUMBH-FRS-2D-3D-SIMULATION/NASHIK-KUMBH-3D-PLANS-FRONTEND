@@ -57,6 +57,7 @@ function FollowStrip() {
 
 const LEGEND = [
   {
+    key: 'B',
     label: 'Bullet',
     mark: (
       <svg width="16" height="10" viewBox="0 0 16 10">
@@ -65,6 +66,7 @@ const LEGEND = [
     ),
   },
   {
+    key: 'D',
     label: 'Dome',
     mark: (
       <svg width="12" height="12">
@@ -74,6 +76,7 @@ const LEGEND = [
     ),
   },
   {
+    key: 'P',
     label: 'PTZ',
     mark: (
       <svg width="12" height="12">
@@ -83,6 +86,7 @@ const LEGEND = [
     ),
   },
   {
+    key: 'F',
     label: '4K face recognition',
     mark: (
       <svg width="14" height="10" viewBox="0 0 14 10">
@@ -92,6 +96,7 @@ const LEGEND = [
     ),
   },
   {
+    key: 'pole',
     label: 'GI pole',
     narrow: 'hide-1500',
     mark: (
@@ -101,6 +106,7 @@ const LEGEND = [
     ),
   },
   {
+    key: 'jb',
     label: 'Junction box',
     narrow: 'hide-1320',
     mark: (
@@ -110,6 +116,7 @@ const LEGEND = [
     ),
   },
   {
+    key: 'cat6',
     label: 'Cat-6E',
     mark: (
       <svg width="20" height="6">
@@ -118,6 +125,7 @@ const LEGEND = [
     ),
   },
   {
+    key: 'ofc',
     label: 'OFC',
     mark: (
       <svg width="20" height="6">
@@ -126,6 +134,7 @@ const LEGEND = [
     ),
   },
   {
+    key: 'joint',
     label: 'OFC joint',
     narrow: 'hide-1320',
     mark: (
@@ -147,6 +156,7 @@ const LAYER_GROUPS = [
   ],
   [
     ['walk', 'People', 'Passenger movement'],
+    ['heat', 'Heat map', 'Crowd density on every platform, bridge deck and forecourt, persons per m² (3D, simulated crowd)', '3d'],
     ['labels', 'Labels', 'Place and camera labels'],
   ],
 ];
@@ -159,19 +169,47 @@ export function MapFooter() {
   const layers = useAppStore((s) => s.layers);
   const toggleLayer = useAppStore((s) => s.toggleLayer);
   const following = useAppStore((s) => s.followActive && s.followState.partIndex > 0);
+  const mode = useAppStore((s) => s.mode);
+  const focus = useAppStore((s) => s.legendFocus);
+  const setFocus = useAppStore((s) => s.setLegendFocus);
+  const clearFocus = useAppStore((s) => s.clearLegendFocus);
 
   return (
     <>
       {following ? <FollowStrip /> : null}
-      <ul className="ft-legend" aria-label="Legend" hidden={following}>
-        {LEGEND.map((l) => (
+      <ul className={`ft-legend ${focus.length ? 'has-focus' : ''}`} aria-label="Legend" title="Click an item to highlight it in the plan" hidden={following}>
+        {LEGEND.map((l) => {
+          const on = focus.includes(l.key);
+          return (
           <li key={l.label} className={l.narrow}>
-            <span className="ft-mark" aria-hidden="true">
-              {l.mark}
-            </span>
-            {l.label}
+            <button
+              type="button"
+              className={`lg-btn ${on ? 'on' : ''}`}
+              aria-pressed={on}
+              title={on ? `Stop highlighting ${l.label}` : `Highlight ${l.label} (add to the highlight); everything else dims`}
+              onClick={() => {
+                // Cables, junction boxes and joints are layers: switch the layer on to see them
+                const layer = { jb: 'jb', cat6: 'cat6', ofc: 'ofc', joint: 'joints' }[l.key];
+                if (layer && !on && !layers[layer]) toggleLayer(layer);
+                setFocus(l.key);
+              }}
+            >
+              <span className="ft-mark" aria-hidden="true">
+                {l.mark}
+              </span>
+              {l.label}
+            </button>
           </li>
-        ))}
+          );
+        })}
+        {focus.length ? (
+          <li>
+            <button type="button" className="lg-clear" title="Stop highlighting, show everything" onClick={clearFocus}>
+              <Icon name="x" size="sm" />
+              Show all
+            </button>
+          </li>
+        ) : null}
       </ul>
       <span className="hsp" />
       <div className="ft-layers" role="group" aria-label="Layers">
@@ -179,7 +217,7 @@ export function MapFooter() {
         <div className="ft-seg">
           {LAYER_GROUPS.map((group, gi) => (
             <span key={gi} className="ft-seg-group">
-              {group.map(([key, label, title]) => (
+              {group.filter(([, , , only]) => !only || only === mode).map(([key, label, title]) => (
                 <button
                   key={key}
                   type="button"

@@ -134,7 +134,8 @@ export function buildFobs({ groups, materials, labels }) {
   const stiffMat = materials.standard(0x6e2c22, { roughness: 0.7, metalness: 0.25 });
   const pedestalMat = materials.standard(0xb9b5ae, { roughness: 0.95 });
   const gutterMat = materials.standard(0xd9dde2, { metalness: 0.5, roughness: 0.45 });
-  const fobSheetMat = materials.standard(0x2b7bc9, { map: materials.tex.corrugated(), metalness: 0.42, roughness: 0.48 });
+  const fobSheetMat = materials.standard(0xffffff, { map: materials.tex.blueSheet(), metalness: 0.22, roughness: 0.42 });
+  fobSheetMat.userData.roof = true;
   /** Roof rise from eaves to ridge (m): ENGINEERING REFERENCE REQUIRED – NOT VERIFIED. */
   const FOB_ROOF_RISE = 0.9;
   /** Height of the services purlin (bottom-chord level) above the deck (m). */

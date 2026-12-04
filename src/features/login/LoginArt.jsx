@@ -1,4 +1,4 @@
-import { STATION } from '../../data/station.js';
+import { STATIONS } from '../../data/station.js';
 import { BRAND } from '../../resources/brand.js';
 import { snrSMlogo } from '../../resources/images.js';
 
@@ -13,7 +13,7 @@ const YEAR = new Date().getFullYear();
  */
 export function LoginArt() {
   return (
-    <section className="login-art" aria-label={`${STATION.en} Railway Station`}>
+    <section className="login-art" aria-label="Kumbh railway stations CCTV project">
       <svg className="login-scene" viewBox="0 0 800 1000" preserveAspectRatio="xMaxYMax slice" aria-hidden="true">
         <defs>
           <linearGradient id="la-bg" x1="0" y1="0" x2="1" y2="1">
@@ -44,16 +44,31 @@ export function LoginArt() {
         <img className="login-mark" src={snrSMlogo} alt="" aria-hidden="true" height={52} />
 
         <div className="login-art-text">
+          <span className="login-eyebrow">Nashik Simhastha Kumbh Mela 2027</span>
           <h2>
-            Welcome to
+            CCTV system for the
             <br />
-            {STATION.en} Railway Station
+            Kumbh railway stations
           </h2>
           <p>
-            CCTV surveillance and network plan for the station: every camera, junction box and fibre
-            route in one place, in 2D and 3D.
+            2D and 3D plans of every camera, junction box and fibre route at the five stations of
+            the tender, on the Bhusawal Division of Central Railway.
           </p>
-          <span className="login-kicker">Central Railway · Bhusawal Division</span>
+          {/* The five stations in line order, Mumbai end → Manmad end */}
+          <ol className="login-stations" aria-label="Stations">
+            {STATIONS.map((s) => (
+              <li key={s.id}>
+                <b>{s.code}</b>
+                <span>{s.en}</span>
+              </li>
+            ))}
+          </ol>
+          <dl className="login-facts">
+            <div>
+              <dt>Division</dt>
+              <dd>Bhusawal · Central Railway</dd>
+            </div>
+          </dl>
         </div>
 
         <small className="login-copy">

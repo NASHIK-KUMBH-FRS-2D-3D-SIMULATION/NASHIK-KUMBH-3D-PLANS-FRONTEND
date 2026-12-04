@@ -15,6 +15,11 @@ describe('station packs (Devlali, Odha, Kherwadi, Kasbe Sukene)', () => {
     expect(Object.keys(PACKS).sort()).toEqual(['devlali', 'kasbe', 'kherwadi', 'odha']);
   });
 
+  it('gives every station its own entrance form, as it stands there', () => {
+    const styles = Object.fromEntries(Object.entries(PACKS).map(([id, p]) => [id, p.structures.ENTRANCE.style]));
+    expect(styles).toEqual({ devlali: 'heritage', odha: 'gateway', kherwadi: 'halt', kasbe: 'porch' });
+  });
+
   it('keeps the four stations together within the LOA quantities left after Nashik Road', () => {
     const total = Object.values(PACKS).map(count).reduce((a, c) => ({ B: a.B + c.B, D: a.D + c.D, P: a.P + c.P, F: a.F + c.F }));
     for (const k of Object.keys(LOA_REMAINDER)) expect(total[k]).toBeLessThanOrEqual(LOA_REMAINDER[k]);
@@ -51,8 +56,17 @@ describe('station packs (Devlali, Odha, Kherwadi, Kasbe Sukene)', () => {
         for (const r of pack.frame.TRAIN_RUNS.filter((t) => t.pf)) expect(pack.frame.BAND[r.pf], r.pf).toBeTruthy();
       });
 
-      it('gives the station building a concourse with the control room in a wing', () => {
+      it('builds the main entrance in the station\'s own form', () => {
+        const E = pack.structures.ENTRANCE;
+        expect(E).toBeTruthy();
+        expect(E.path.length).toBeGreaterThan(2);
+        expect(E.cams.length).toBeGreaterThan(0);
+        // Only the heritage block and the porch building have a concourse through them
         const H = pack.structures.MAIN_HALL;
+        if (!['heritage', 'porch'].includes(E.style)) {
+          expect(H).toBe(null);
+          return;
+        }
         const b = pack.site.BLDS.find((q) => q.n === 'Main station building');
         expect(b).toBeTruthy();
         expect(H.x0).toBeGreaterThan(b.x0);
@@ -67,13 +81,13 @@ describe('station packs (Devlali, Odha, Kherwadi, Kasbe Sukene)', () => {
 describe('plan for each station', () => {
   afterEach(() => {
     window.history.replaceState(null, '', '/');
-    window.sessionStorage.clear();
+    window.localStorage.removeItem('nk-station');
     vi.resetModules();
   });
 
   for (const id of ['devlali', 'odha', 'kherwadi', 'kasbe']) {
     it(`builds the whole plan for ${id}`, async () => {
-      window.history.replaceState(null, '', `/?station=${id}`);
+      window.history.replaceState(null, '', `/${id}/2d`);
       vi.resetModules();
       const { STATION_ID } = await import('../station.js');
       expect(STATION_ID).toBe(id);

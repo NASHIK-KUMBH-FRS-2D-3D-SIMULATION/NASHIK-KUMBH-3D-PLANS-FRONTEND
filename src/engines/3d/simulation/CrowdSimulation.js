@@ -94,7 +94,7 @@ function partGeometries() {
  *   fobJourneys: Array<{ pts: [number, number, number][], col: number, n: number, back: number }>,
  *   humans?: import('./HumanModelPool.js').HumanModelPool | null }} deps
  */
-export function buildCrowd({ groups, materials, fobJourneys, humans = null }) {
+export function buildCrowd({ groups, materials, fobJourneys, humans = null, lifelike = null }) {
   const r = rng(2026);
   const pick = (arr) => arr[Math.floor(r() * arr.length)];
 
@@ -276,7 +276,10 @@ export function buildCrowd({ groups, materials, fobJourneys, humans = null }) {
   };
 
   let elapsedTime = 0;
+  let lifeShown = false;
   const nearCandidates = [];
+  // A stable seed per passenger: picks the same lifelike outfit every frame
+  people.forEach((p, i) => (p.seed = Math.imul(i + 1, 2654435761) >>> 0));
 
   /**
    * @param {number} dt
@@ -288,9 +291,16 @@ export function buildCrowd({ groups, materials, fobJourneys, humans = null }) {
     const step = Math.min(dt, 0.1);
     elapsedTime += step * walkK;
     frame++;
+    // Once the lifelike figures are baked, everyone is drawn with them (the simple figures retire)
+    const life = !all && !!lifelike?.ready;
+    if (life && !lifeShown) {
+      lifeShown = true;
+      for (const m of meshes) m.visible = false;
+      far.visible = false;
+    }
     // From high above (overview) draw the light stand-ins instead of posed bodies
-    const nearNow = all || camPos.y < 140;
-    if (nearNow !== near) {
+    const nearNow = all || life || camPos.y < 140;
+    if (nearNow !== near && !lifeShown) {
       near = nearNow;
       for (const m of meshes) m.visible = near;
       far.visible = !near;
@@ -334,8 +344,11 @@ export function buildCrowd({ groups, materials, fobJourneys, humans = null }) {
         continue;
       }
       if (p.still) {
-        if (useHumans && p.pos.distanceToSquared(camPos) < nearR2) {
-          nearCandidates.push([p.pos.distanceToSquared(camPos), i]);
+        const d2s = p.pos.distanceToSquared(camPos);
+        if (useHumans && d2s < nearR2) {
+          nearCandidates.push([d2s, i]);
+        } else if (life) {
+          lifelike.add(p.kind, p.seed, p.pos.x, p.pos.y, p.pos.z, p.yaw, p.scale, 'stand', 0, d2s);
         } else if (!p.drawn || all) {
           q.setFromAxisAngle(up, p.yaw);
           root.compose(tr.copy(p.pos), q, sc.setScalar(p.scale));
@@ -348,7 +361,10 @@ export function buildCrowd({ groups, materials, fobJourneys, humans = null }) {
       const d2 = p.pos.distanceToSquared(camPos);
       // People far from the camera are posed every 4th frame (they are a few pixels tall)
       const isFar = d2 > 250 * 250;
-      if (isFar && !all && (frame + i) % 4) continue;
+      if (isFar && !all && (frame + i) % 4) {
+        if (life) lifelike.add(p.kind, p.seed, p.pos.x, p.pos.y, p.pos.z, p.yaw ?? 0, p.scale, 'walk', p.phase, d2);
+        continue;
+      }
       const k = isFar && !all ? 4 : 1;
 
       const { pos, dir } = sampleJourney(p.rt, p.arc);
@@ -366,6 +382,10 @@ export function buildCrowd({ groups, materials, fobJourneys, humans = null }) {
       p.phase += ((step * k * v) / STRIDE) * Math.PI * 2;
       if (useHumans && p.pos.distanceToSquared(camPos) < nearR2) {
         nearCandidates.push([p.pos.distanceToSquared(camPos), i]);
+        continue;
+      }
+      if (life) {
+        lifelike.add(p.kind, p.seed, pos.x, pos.y, pos.z, p.yaw, p.scale, 'walk', p.phase, d2);
         continue;
       }
       q.setFromAxisAngle(up, p.yaw);
@@ -390,6 +410,8 @@ export function buildCrowd({ groups, materials, fobJourneys, humans = null }) {
         });
         if (claimed) {
           if (p.drawn) hide(i, p);
+        } else if (life) {
+          lifelike.add(p.kind, p.seed, p.pos.x, p.pos.y, p.pos.z, p.yaw ?? 0, p.scale, p.still ? 'stand' : 'walk', p.phase, p.pos.distanceToSquared(camPos));
         } else if (!p.still || !p.drawn) {
           q.setFromAxisAngle(up, p.yaw);
           root.compose(tr.copy(p.pos), q, sc.setScalar(p.scale));
@@ -471,6 +493,14 @@ export function buildCrowd({ groups, materials, fobJourneys, humans = null }) {
     walkK = k;
   };
 
+  /**
+   * People on the ground now (for the crowd heat map): calls `fn(x, z, area)` in world metres.
+   * @param {(x: number, z: number, area: string) => void} fn
+   */
+  const eachPerson = (fn) => {
+    for (const p of people) if (p.on) fn(p.pos.x, p.pos.z, p.area);
+  };
+
   update(0, new THREE.Vector3(), true);
-  return { update, setLoad, setSpeed, count: people.length };
+  return { update, setLoad, setSpeed, eachPerson, count: people.length };
 }

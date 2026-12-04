@@ -84,11 +84,22 @@ describe('App shell', () => {
     const footer = within(screen.getByRole('contentinfo'));
     expect(footer.queryByRole('button', { name: 'Heatmap' })).not.toBeInTheDocument();
     expect(footer.getByRole('list', { name: 'Legend' })).toHaveTextContent(/Bullet.*Dome.*PTZ/);
-    const ofc = footer.getByRole('button', { name: 'OFC' });
+    const ofc = within(footer.getByRole('group', { name: 'Layers' })).getByRole('button', { name: 'OFC' });
     expect(ofc).toHaveAttribute('aria-pressed', 'true');
     fireEvent.click(ofc);
     expect(useAppStore.getState().layers.ofc).toBe(false);
     fireEvent.click(ofc);
+    // Legend items highlight kinds, several at once; each toggles; "Show all" clears
+    const legend = within(footer.getByRole('list', { name: 'Legend' }));
+    const ptz = legend.getByRole('button', { name: 'PTZ' });
+    fireEvent.click(ptz);
+    fireEvent.click(legend.getByRole('button', { name: 'Junction box' }));
+    expect(useAppStore.getState().legendFocus).toEqual(['P', 'jb']);
+    expect(ptz).toHaveAttribute('aria-pressed', 'true');
+    fireEvent.click(ptz);
+    expect(useAppStore.getState().legendFocus).toEqual(['jb']);
+    fireEvent.click(legend.getByRole('button', { name: /Show all/ }));
+    expect(useAppStore.getState().legendFocus).toEqual([]);
   });
 
   it('opens the side menu with overview, details and a region tree; Escape closes it', () => {

@@ -27,7 +27,9 @@ import { SceneManager } from './core/SceneManager.js';
 import { MemoryManager } from './optimization/MemoryManager.js';
 import { buildCrowd } from './simulation/CrowdSimulation.js';
 import { buildDenseCrowd } from './simulation/DenseCrowd.js';
+import { buildHeatMap } from './visualization/HeatMap.js';
 import { HumanModelPool } from './simulation/HumanModelPool.js';
+import { LifelikeCrowd } from './simulation/LifelikeCrowd.js';
 import { LightingManager } from './visualization/LightingManager.js';
 import { MaterialManager } from './visualization/MaterialManager.js';
 import { SkyManager } from './visualization/SkyManager.js';
@@ -69,9 +71,11 @@ export class Engine {
     const groups = this.sceneMgr.groups;
     const deps = { groups, materials: this.materials, labels: this.labels };
     this.humans = new HumanModelPool(groups, this.renderer);
+    // Every other passenger: the same humans baked into instanced lifelike figures
+    this.lifelike = new LifelikeCrowd(groups, this.humans);
     this.site = buildSite(deps);
     buildTracks(deps);
-    buildParking(deps);
+    this.parking = buildParking(deps);
     buildGoodsSheds(deps);
     buildParcelPassage(deps);
     buildPlatforms(deps);
@@ -81,12 +85,14 @@ export class Engine {
     this.net = buildNetwork({ ...deps, ptPos: this.cams.ptPos });
     this.bim = buildBim(deps);
     this.trains = buildTrains(deps);
-    this.detail = buildStationDetail({ ...deps, humans: this.humans });
+    this.detail = buildStationDetail({ ...deps, humans: this.humans, lifelike: this.lifelike });
     this.identity = buildStationIdentity(deps);
 
     // Walking passengers on every platform, FOB, forecourt and holding area (instanced + lifelike GLB pool)
-    this.crowd = buildCrowd({ ...deps, fobJourneys: this.fobs.journeys, humans: this.humans });
-    this.dense = buildDenseCrowd(deps);
+    this.crowd = buildCrowd({ ...deps, fobJourneys: this.fobs.journeys, humans: this.humans, lifelike: this.lifelike });
+    this.dense = buildDenseCrowd({ ...deps, lifelike: this.lifelike });
+    // Crowd heat map (persons/m² on every walkable floor), shown with the "Heat map" layer
+    this.heat = buildHeatMap(deps);
     // Pins do not interrupt the fly-through; only the Follow switch stops it
     this.pins = new PinBuilder(this.scene, (z) => {
       if (!this.follow.active) this.events.onRegion?.(z);
@@ -219,8 +225,14 @@ export class Engine {
     }
     this.crowdLoaded = !!live;
     this.humans.beginFrame();
+    this.lifelike.begin();
     this.crowd.update(dt, this.camera.position);
     this.dense.update(elapsed, this.camera.position);
+    this.heat.update(dt, [this.crowd, live ? this.dense : null], live?.density ?? null, this.camera.position.y);
+    if (this.focusBeacons) {
+      const k = 1 + 0.25 * Math.sin(elapsed * 3.2);
+      for (const b of this.focusBeacons.children) for (const m of b.children) if (m.userData.pulse) m.scale.setScalar(m.userData.pulse * k);
+    }
     for (const car of this.fobs.lifts) {
       const { lo, hi, ph } = car.userData.lift;
       const s = (Math.sin(elapsed * 0.35 + ph) + 1) / 2;
@@ -241,10 +253,13 @@ export class Engine {
     const eyeLevel = this.street.active || this.follow.kind === 'inside';
     this.labels.updateVisibility(camPos, cur, this.layers.labels !== false, eyeLevel ? 45 : Infinity);
     this.pins.update(cur, !!cur || dist < 360, this.follow.active);
+    if (this.focusKey) this.pins.pins.forEach((p) => (p.visible = false));
     if (this.street.active) this.pins.pins.forEach((p) => (p.visible = false));
     this.cams.updateLOD(camPos);
     this.detail.update(camPos, elapsed);
+    this.parking.update(this.lifelike, camPos);
     this.humans.endFrame();
+    this.lifelike.end();
 
     // Plan convention (survey HTML): north = Manmad = −X, east = PF-4 side = −Z
     const f = this.camera.getWorldDirection(this.tmpDir);
@@ -309,6 +324,122 @@ export class Engine {
    * Crowd scenario feed: called every frame, returns `{ trains, load }` while a scenario runs.
    * @param {(() => ({ trains: Record<string, any>, load: Record<string, number> } | null)) | null} fn
    */
+  /**
+   * Legend focus: dim the whole scene and highlight one kind — camera type (B bullet, D dome,
+   * P PTZ, F 4K face recognition, pole) with a coloured beacon at every such camera, or a network
+   * layer (jb, cat6, ofc, joint) kept solid. null restores everything.
+   * @param {string | null} key
+   */
+  setFocus(key) {
+    const keep = { jb: ['jb'], cat6: ['cat6'], ofc: ['ofc', 'joints'], joint: ['joints', 'ofc'] }[key] ?? [];
+    const keepGroups = new Set(keep.map((k) => this.sceneMgr.groups[k]).filter(Boolean));
+    if (!this.dimmed) this.dimmed = new Map();
+    if (!key && !this.focusKey) return;
+    // Restore what was dimmed before (roofs back to their heat-map state)
+    for (const [m, o] of this.dimmed) Object.assign(m, o, { needsUpdate: true });
+    this.dimmed.clear();
+    this.focusBeacons?.removeFromParent();
+    this.focusBeacons = null;
+    this.focusKey = key;
+    if (!key) {
+      this.setRoofsSeeThrough(!!this.layers.heat);
+      return;
+    }
+    const inKept = (o) => {
+      for (let p = o; p; p = p.parent) if (keepGroups.has(p)) return true;
+      return false;
+    };
+    this.scene.traverse((o) => {
+      if (!o.isMesh && !o.isLine && !o.isPoints) return;
+      if (inKept(o)) return;
+      for (const m of Array.isArray(o.material) ? o.material : [o.material]) {
+        if (!m || this.dimmed.has(m) || m === this.site.groundMat) continue;
+        this.dimmed.set(m, { transparent: m.transparent, opacity: m.opacity, depthWrite: m.depthWrite });
+        m.transparent = true;
+        m.opacity = Math.min(m.opacity, 0.12);
+        m.depthWrite = false;
+        m.needsUpdate = true;
+      }
+    });
+    for (const g of keepGroups) g.visible = true;
+    // Camera kinds: a beacon (stem, glowing head, ground ring) at every such camera, drawn on top
+    const COL = { B: 0xdc2626, D: 0x2563eb, P: 0x7c3aed, F: 0xdb2777, pole: 0x15803d };
+    if (!COL[key]) return;
+    const has = {
+      B: (p) => p.bullets.length > 0,
+      D: (p) => p.domes > 0,
+      P: (p) => p.ptz > 0,
+      F: (p) => (p.frs?.length ?? 0) > 0,
+      pole: (p) => !!p.pole,
+    }[key];
+    const grp = new THREE.Group();
+    grp.name = 'focusBeacons';
+    const mat = new THREE.MeshBasicMaterial({ color: COL[key], depthTest: false, transparent: true, opacity: 0.95, toneMapped: false });
+    const halo = new THREE.MeshBasicMaterial({ color: COL[key], depthTest: false, transparent: true, opacity: 0.28, toneMapped: false });
+    const stemMat = new THREE.MeshBasicMaterial({ color: COL[key], depthTest: false, transparent: true, opacity: 0.7, toneMapped: false });
+    const head = new THREE.SphereGeometry(0.55, 16, 12);
+    const ring = new THREE.RingGeometry(1.1, 1.6, 28).rotateX(-Math.PI / 2);
+    // Constant on-screen dot (readable from the whole-station view as well as close up)
+    const dotTex = this.focusDotTex ?? (this.focusDotTex = (() => {
+      const c = document.createElement('canvas');
+      c.width = c.height = 64;
+      const g = c.getContext('2d');
+      const gr = g.createRadialGradient(32, 32, 4, 32, 32, 30);
+      gr.addColorStop(0, 'rgba(255,255,255,1)');
+      gr.addColorStop(0.35, 'rgba(255,255,255,0.95)');
+      gr.addColorStop(0.42, 'rgba(255,255,255,0.55)');
+      gr.addColorStop(1, 'rgba(255,255,255,0)');
+      g.fillStyle = gr;
+      g.fillRect(0, 0, 64, 64);
+      return new THREE.CanvasTexture(c);
+    })());
+    const dotMat = new THREE.SpriteMaterial({ map: dotTex, color: COL[key], depthTest: false, transparent: true, sizeAttenuation: false, toneMapped: false });
+    for (const p of PLAN.points) {
+      if (!has(p)) continue;
+      const at = this.cams.ptPos.get(p.id);
+      if (!at) continue;
+      const [X, h, Z, base] = at;
+      const b = new THREE.Group();
+      b.position.set(X, 0, Z);
+      const s = new THREE.Mesh(head, mat);
+      s.position.y = h;
+      const gl = new THREE.Sprite(dotMat);
+      gl.position.y = h;
+      gl.scale.setScalar(0.03);
+      gl.userData.pulse = 0.03;
+      const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, Math.max(0.2, h - base), 6), stemMat);
+      stem.position.y = (h + base) / 2;
+      const r = new THREE.Mesh(ring, halo);
+      r.position.y = base + 0.05;
+      for (const m of [s, gl, stem, r]) m.renderOrder = 1000;
+      b.add(stem, r, gl, s);
+      grp.add(b);
+    }
+    this.scene.add(grp);
+    this.focusBeacons = grp;
+  }
+
+  /**
+   * Roof sheets (shelters, FOBs, goods sheds, passages) see-through or solid: see-through while
+   * the crowd heat map is shown, so the floors under them read from above.
+   */
+  setRoofsSeeThrough(on) {
+    if (!this.roofMats) {
+      const set = new Set();
+      this.scene.traverse((o) => {
+        if (!o.isMesh) return;
+        for (const m of Array.isArray(o.material) ? o.material : [o.material]) if (m?.userData?.roof) set.add(m);
+      });
+      this.roofMats = [...set];
+    }
+    for (const m of this.roofMats) {
+      m.transparent = !!on;
+      m.opacity = on ? 0.18 : 1;
+      m.depthWrite = !on;
+      m.needsUpdate = true;
+    }
+  }
+
   setScenarioSource(fn) {
     this.scenarioSource = fn;
   }
@@ -317,6 +448,10 @@ export class Engine {
   setLayers(layers) {
     const g = this.sceneMgr.groups;
     if (layers.fov !== undefined) g.fov.visible = layers.fov;
+    if (layers.heat !== undefined) {
+      this.heat.setVisible(layers.heat);
+      this.setRoofsSeeThrough(layers.heat);
+    }
     if (layers.joints !== undefined) this.net.setJointsVisible(layers.joints);
     if (layers.ofc !== undefined) g.ofc.visible = layers.ofc;
     if (layers.jb !== undefined) g.jb.visible = layers.jb;
@@ -518,6 +653,7 @@ export class Engine {
     this.renderer.domElement.removeEventListener('pointerup', this.onPointerUp);
     this.street.dispose();
     this.humans.dispose();
+    this.lifelike.dispose();
     this.memory.disposeTree(this.scene);
     this.materials.dispose();
     this.sky.dispose();

@@ -134,6 +134,30 @@ export function createTextures(materials) {
       }),
 
     /**
+     * Indian Railways blue profiled roof sheet, in its own colour (the material stays white so the
+     * blue is not dulled): per rib a lit crest, the blue face and a shaded trough, with faint
+     * sheet laps. Ribs run down the slope; one texture repeat ≈ 0.9 m across.
+     */
+    blueSheet: () =>
+      make('blueSheet', 64, 64, (g, w, h) => {
+        const rib = w / 4;
+        for (let x = 0; x < w; x += rib) {
+          const gr = g.createLinearGradient(x, 0, x + rib, 0);
+          gr.addColorStop(0, '#1a63b4');
+          gr.addColorStop(0.14, '#2c86da');
+          gr.addColorStop(0.42, '#3b97e6');
+          gr.addColorStop(0.5, '#9ccdf5');
+          gr.addColorStop(0.58, '#3a94e4');
+          gr.addColorStop(0.86, '#2a80d3');
+          gr.addColorStop(1, '#1a63b4');
+          g.fillStyle = gr;
+          g.fillRect(x, 0, rib, h);
+        }
+        g.fillStyle = 'rgba(16,52,96,0.16)';
+        g.fillRect(0, h - 2, w, 2);
+      }),
+
+    /**
      * Sawtooth eave valance used on Indian platform shelters: a painted band with a row of
      * downward teeth, on a transparent background (alpha-tested). One tooth per texture repeat.
      */

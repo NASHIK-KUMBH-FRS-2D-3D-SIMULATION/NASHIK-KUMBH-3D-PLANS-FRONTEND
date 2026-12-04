@@ -117,7 +117,7 @@ export function personGeometry(r, seated) {
 /**
  * @param {{ groups: Record<string, THREE.Group>, materials: import('../visualization/MaterialManager.js').MaterialManager, humans?: import('../simulation/HumanModelPool.js').HumanModelPool | null }} deps
  */
-export function buildStationDetail({ groups, materials, humans = null }) {
+export function buildStationDetail({ groups, materials, humans = null, lifelike = null }) {
   const r = rng(404);
   const dummy = new THREE.Object3D();
   const unit = new THREE.BoxGeometry(1, 1, 1);
@@ -539,7 +539,22 @@ export function buildStationDetail({ groups, materials, humans = null }) {
   const zeroM = new THREE.Matrix4().makeScale(0, 0, 0);
   let near = true;
   /** Detailed figures near the ground; lifelike GLB seated humans close-up; light stand-ins from high above. */
+  let lifeShown = false;
   const update = (camPos, elapsed = 0) => {
+    if (lifelike?.ready) {
+      // Lifelike seated passengers everywhere: rigged close up, baked figures beyond
+      if (!lifeShown) {
+        lifeShown = true;
+        for (const m of crowdMeshes) m.visible = false;
+        far.visible = false;
+      }
+      for (const rec of seatedRecords) {
+        const d2 = rec.pos.distanceToSquared(camPos);
+        const claimed = humans?.ready && d2 < 30 * 30 && humans.claim({ id: rec.id, kind: rec.kind, hash: rec.hash, pos: rec.pos, yaw: rec.yaw, scale: rec.scale, phase: 0, mode: 'sit', time: elapsed });
+        if (!claimed) lifelike.add(rec.kind, Math.imul(rec.hash + 7, 2654435761) >>> 0, rec.pos.x, rec.pos.y, rec.pos.z, rec.yaw, rec.scale, 'sit', 0, d2);
+      }
+      return;
+    }
     const n = camPos.y < 140;
     if (n !== near) {
       near = n;

@@ -25,14 +25,17 @@ export function buildGoodsSheds({ groups, materials }) {
   const bandMat = materials.standard(0xf2c230, { roughness: 0.6 });
   const trimMat = materials.standard(0x5c6570, { metalness: 0.4, roughness: 0.5 });
   const gutterMat = materials.standard(0xd9dde2, { metalness: 0.5, roughness: 0.45 });
-  const sheetTex = materials.trackTexture(materials.tex.corrugated().clone());
+  const sheetTex = materials.trackTexture(materials.tex.blueSheet().clone());
   sheetTex.needsUpdate = true;
-  const sheetMat = materials.trackMaterial(new THREE.MeshStandardMaterial({ color: 0x2478cc, map: sheetTex, metalness: 0.42, roughness: 0.48 }));
-  const underSheetMat = materials.trackMaterial(new THREE.MeshStandardMaterial({ color: 0x646d75, map: sheetTex, metalness: 0.48, roughness: 0.52 }));
-  const gableTex = materials.trackTexture(materials.tex.corrugated().clone());
+  const sheetMat = materials.trackMaterial(new THREE.MeshStandardMaterial({ color: 0xffffff, map: sheetTex, metalness: 0.22, roughness: 0.42 }));
+  const underTex = materials.trackTexture(materials.tex.corrugated().clone());
+  underTex.needsUpdate = true;
+  const underSheetMat = materials.trackMaterial(new THREE.MeshStandardMaterial({ color: 0x646d75, map: underTex, metalness: 0.48, roughness: 0.52 }));
+  const gableTex = materials.trackTexture(materials.tex.blueSheet().clone());
   gableTex.needsUpdate = true;
   gableTex.repeat.set(1.25, 1);
-  const gableMat = materials.trackMaterial(new THREE.MeshStandardMaterial({ color: 0x2478cc, map: gableTex, metalness: 0.42, roughness: 0.48, side: THREE.DoubleSide }));
+  const gableMat = materials.trackMaterial(new THREE.MeshStandardMaterial({ color: 0xffffff, map: gableTex, metalness: 0.22, roughness: 0.42, side: THREE.DoubleSide }));
+  for (const m of [sheetMat, underSheetMat, gableMat]) m.userData.roof = true;
 
   // Goods platforms: maroon face, light deck, yellow edge
   for (const p of GOODS_PLATFORMS) {
@@ -138,10 +141,11 @@ export function buildParcelPassage({ groups, materials }) {
   const colMat = materials.standard(0xaab2bc, { metalness: 0.55, roughness: 0.4 });
   const bandMat = materials.standard(0xf2c230, { roughness: 0.6 });
   const trimMat = materials.standard(0x5c6570, { metalness: 0.4, roughness: 0.5 });
-  const sheetTex = materials.trackTexture(materials.tex.corrugated().clone());
+  const sheetTex = materials.trackTexture(materials.tex.blueSheet().clone());
   sheetTex.needsUpdate = true;
   sheetTex.repeat.set(1, ((P.y1 - P.y0) * ZS) / 0.9);
-  const sheetMat = materials.trackMaterial(new THREE.MeshStandardMaterial({ color: 0x2478cc, map: sheetTex, metalness: 0.42, roughness: 0.48, side: THREE.DoubleSide }));
+  const sheetMat = materials.trackMaterial(new THREE.MeshStandardMaterial({ color: 0xffffff, map: sheetTex, metalness: 0.22, roughness: 0.42, side: THREE.DoubleSide }));
+  sheetMat.userData.roof = true;
   const H = 4.4; // same as the platform frontage canopy
   addBox(P.x0, P.y0, P.x1, P.y1, 0, 0.12, floorMat, groups.ground, false);
   // Mono-pitch roof falling towards the parcel office side, fascia and gutter

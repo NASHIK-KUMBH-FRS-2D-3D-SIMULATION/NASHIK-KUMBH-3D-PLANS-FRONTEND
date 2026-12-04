@@ -50,6 +50,7 @@ export const useAppStore = create((set) => ({
     cat6: true,
     walk: true,
     labels: true,
+    heat: false,
   },
   detailsOpen: false,
   menuOpen: false,
@@ -93,6 +94,19 @@ export const useAppStore = create((set) => ({
   setCurrentRegion: (regionId) => set({ currentRegion: regionId }),
   /** @param {string | null} pointId */
   setSelectedPointId: (pointId) => set({ selectedPointId: pointId }),
+  /**
+   * Legend items in focus (any of B, D, P, F, pole, jb, cat6, ofc, joint): everything else is
+   * dimmed in 2D and 3D and these kinds are highlighted. Each item toggles on its own.
+   * @type {string[]}
+   */
+  legendFocus: [],
+  /** Toggle one legend item in or out of the highlight. @param {string} key */
+  setLegendFocus: (key) =>
+    set((state) => ({
+      legendFocus: state.legendFocus.includes(key) ? state.legendFocus.filter((k) => k !== key) : [...state.legendFocus, key],
+    })),
+  /** Show everything again. */
+  clearLegendFocus: () => set({ legendFocus: [] }),
   /** @param {keyof LayerVisibility} layerKey */
   toggleLayer: (layerKey) =>
     set((state) => ({

@@ -129,6 +129,8 @@ export const scenarioRunner = {
       const expected = Math.max(0.05, PRESETS[lv].startPct / 100);
       cover[a.id] = COVER[lv] * Math.max(0.8, Math.min(1.2, load[a.id] / expected));
     }
-    return { trains: trainStages(sim), load, cover };
+    // Modelled crowd density of each area, persons per m² (for the heat map)
+    const density = Object.fromEntries(sim.areas.map((a) => [a.id, counts[a.id] / Math.max(1, a.m2)]));
+    return { trains: trainStages(sim), load, cover, density };
   },
 };

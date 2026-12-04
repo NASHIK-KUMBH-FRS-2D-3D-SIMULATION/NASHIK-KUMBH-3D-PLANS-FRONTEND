@@ -305,7 +305,7 @@ export function NetworkAndCamerasLayer({
             <g
               key={p.id}
               data-pt={p.id}
-              className={`cam ${p.src === 'A' ? 'addn' : ''} ${isSel ? 'sel' : ''} ${fadeClass(p.zone, cur)}`}
+              className={`cam ${p.src === 'A' ? 'addn' : ''} ${isSel ? 'sel' : ''} ${fadeClass(p.zone, cur)} ${p.bullets.length ? 'has-B' : ''} ${p.domes ? 'has-D' : ''} ${p.ptz ? 'has-P' : ''} ${p.frs?.length ? 'has-F' : ''} ${p.pole ? 'has-pole' : ''}`}
               transform={`translate(${p.x},${p.y})`}
               onPointerEnter={(e) => onHoverPoint(p, e)}
               onPointerLeave={() => onHoverPoint(null, null)}

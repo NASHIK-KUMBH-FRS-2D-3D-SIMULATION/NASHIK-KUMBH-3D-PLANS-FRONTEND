@@ -32,6 +32,7 @@ export function Plan2D({ jumpRequest }) {
   const [tip, setTip] = useState(null);
 
   const currentRegion = useAppStore((s) => s.currentRegion);
+  const legendFocus = useAppStore((s) => s.legendFocus);
   const setCurrentRegion = useAppStore((s) => s.setCurrentRegion);
   const selectedPointId = useAppStore((s) => s.selectedPointId);
   const setSelectedPointId = useAppStore((s) => s.setSelectedPointId);
@@ -127,6 +128,7 @@ export function Plan2D({ jumpRequest }) {
     dragging ? 'drag' : '',
     currentRegion ? 'focus' : '',
     far ? 'far' : '',
+    legendFocus.length ? `lf ${legendFocus.map((k) => `lf-${k}`).join(' ')}` : '',
   ]
     .filter(Boolean)
     .join(' ');

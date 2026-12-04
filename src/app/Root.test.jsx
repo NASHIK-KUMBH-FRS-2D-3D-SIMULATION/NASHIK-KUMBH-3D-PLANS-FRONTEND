@@ -11,6 +11,7 @@ const path = () => window.location.pathname;
 describe('routing and sign-in', () => {
   beforeEach(() => {
     signOut();
+    window.localStorage.removeItem('nk-view');
     window.history.replaceState(null, '', '/');
     useAppStore.setState({ mode: '2d', menuOpen: false, followActive: false, detailsOpen: false });
   });
@@ -22,7 +23,7 @@ describe('routing and sign-in', () => {
     expect(isSignedIn()).toBe(true);
   });
 
-  it('shows the login screen at / and opens /panel after signing in', () => {
+  it('shows the login screen at / and opens the station plan after signing in', () => {
     render(<Root />);
     expect(screen.getByRole('form', { name: 'Sign in' })).toBeInTheDocument();
 
@@ -34,37 +35,53 @@ describe('routing and sign-in', () => {
 
     fireEvent.change(screen.getByLabelText('Password'), { target: { value: 'admin@123' } });
     fireEvent.click(screen.getByRole('button', { name: 'Sign in' }));
-    expect(path()).toBe('/panel');
+    expect(path()).toBe('/nasik-road/2d');
     expect(screen.getByRole('heading', { name: 'Nasik Road Railway Station' })).toBeInTheDocument();
     expect(screen.getByLabelText('Station CCTV plan')).toBeInTheDocument();
   });
 
-  it('sends signed-out visitors on /panel, /2d and /3d back to /', () => {
+  it('sends signed-out visitors on station and old addresses back to /', () => {
     render(<Root />);
-    for (const p of ['/panel', '/2d', '/3d']) {
+    for (const p of ['/nasik-road/2d', '/nasik-road/3d', '/panel', '/2d', '/3d']) {
       go(p);
       expect(path()).toBe('/');
     }
   });
 
-  it('maps /2d and /3d to the view mode and the switch updates the URL', () => {
+  it('maps /<station>/2d and /3d to the view mode and the switch updates the URL', () => {
     signIn('admin@snredatas.com', 'admin@123');
     render(<Root />);
-    go('/3d');
+    go('/nasik-road/3d');
     expect(useAppStore.getState().mode).toBe('3d');
-    go('/2d');
+    go('/nasik-road/2d');
     expect(useAppStore.getState().mode).toBe('2d');
 
     fireEvent.click(screen.getByRole('switch', { name: '3D view' }));
-    expect(path()).toBe('/3d');
+    expect(path()).toBe('/nasik-road/3d');
     fireEvent.click(screen.getByRole('switch', { name: '3D view' }));
-    expect(path()).toBe('/2d');
+    expect(path()).toBe('/nasik-road/2d');
+  });
+
+  it('redirects old addresses to the station address and remembers the view', () => {
+    signIn('admin@snredatas.com', 'admin@123');
+    render(<Root />);
+    go('/3d');
+    expect(path()).toBe('/nasik-road/3d');
+    go('/panel');
+    expect(path()).toBe('/nasik-road/2d');
+    go('/nasik-road');
+    expect(path()).toBe('/nasik-road/2d');
+    go('/nashik/3d');
+    expect(path()).toBe('/nasik-road/3d');
+    // Signed in, the login address goes straight back to the last view
+    go('/');
+    expect(path()).toBe('/nasik-road/3d');
   });
 
   it('profile button shows account details and signs out', () => {
     signIn('admin@snredatas.com', 'admin@123');
     render(<Root />);
-    go('/panel');
+    go('/nasik-road/2d');
     fireEvent.click(screen.getByRole('button', { name: 'Account' }));
     const pop = screen.getByRole('dialog', { name: 'Account details' });
     expect(pop).toHaveTextContent('admin@snredatas.com');
@@ -78,7 +95,7 @@ describe('routing and sign-in', () => {
     expect(isSignedIn()).toBe(false);
   });
 
-  it('sends unknown paths to /panel when signed in, otherwise to /', () => {
+  it('sends unknown paths to the last station when signed in, otherwise to /', () => {
     render(<Root />);
     go('/nothing-here');
     expect(path()).toBe('/');
@@ -86,6 +103,6 @@ describe('routing and sign-in', () => {
       signIn('admin@snredatas.com', 'admin@123');
     });
     go('/another');
-    expect(path()).toBe('/panel');
+    expect(path()).toBe('/nasik-road/2d');
   });
 });

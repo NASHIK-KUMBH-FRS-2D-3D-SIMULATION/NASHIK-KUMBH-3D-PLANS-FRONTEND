@@ -46,8 +46,13 @@ export function buildParking({ groups, materials }) {
     const g = geo.clone().translate(lx, ly, lz).applyMatrix4(at(px, py, yaw));
     (parts[color] ??= []).push(g.index ? g.toNonIndexed() : g);
   };
-  /** A standing person at plan (px, py) facing yaw. */
-  const person = (px, py, yaw) => people.push(personGeometry(r, false).applyMatrix4(at(px, py, yaw)));
+  /** A standing person at plan (px, py) facing yaw (also listed for the lifelike figures). */
+  const standing = [];
+  const person = (px, py, yaw) => {
+    people.push(personGeometry(r, false).applyMatrix4(at(px, py, yaw)));
+    const u = r();
+    standing.push({ x: px, z: py * ZS, yaw, kind: u < 0.6 ? 'man' : u < 0.82 ? 'saree' : 'kurta', seed: Math.floor(r() * 4294967295), scale: 0.93 + r() * 0.1 });
+  };
   const box = (w, h, d) => new THREE.BoxGeometry(w, h, d);
   const wheelS = new THREE.CylinderGeometry(0.28, 0.28, 0.08, 12).rotateZ(Math.PI / 2);
   const pick = (list) => list[Math.floor(r() * list.length)];
@@ -275,11 +280,28 @@ export function buildParking({ groups, materials }) {
     yard.add(mesh);
     list.forEach((g) => g.dispose());
   }
+  let crowd = null;
   if (people.length) {
-    const crowd = new THREE.Mesh(mergeGeometries(people), materials.trackMaterial(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85 })));
+    crowd = new THREE.Mesh(mergeGeometries(people), materials.trackMaterial(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85 })));
     crowd.castShadow = true;
     yard.add(crowd);
     people.forEach((g) => g.dispose());
   }
   groups.struct.add(yard);
+
+  /**
+   * People at the vehicles as lifelike figures once they are baked (the simple ones retire).
+   * @param {import('../simulation/LifelikeCrowd.js').LifelikeCrowd | null} lifelike
+   * @param {THREE.Vector3} camPos
+   */
+  const update = (lifelike, camPos) => {
+    if (!lifelike?.ready || !groups.people.visible) return;
+    if (crowd) crowd.visible = false;
+    for (const p of standing) {
+      const dx = p.x - camPos.x;
+      const dz = p.z - camPos.z;
+      lifelike.add(p.kind, p.seed, p.x, 0, p.z, p.yaw, p.scale, 'stand', 0, dx * dx + dz * dz + camPos.y * camPos.y);
+    }
+  };
+  return { update };
 }

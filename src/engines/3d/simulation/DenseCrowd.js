@@ -164,7 +164,7 @@ vec3 dcPose(vec3 p, float w) {
 /**
  * @param {{ groups: Record<string, THREE.Group>, materials: any }} deps
  */
-export function buildDenseCrowd({ groups, materials }) {
+export function buildDenseCrowd({ groups, materials, lifelike = null }) {
   const r = rng(77);
   /** @type {Record<string, Array<{ x: number, h: number, z: number, yaw: number, walk: [number, number] }>>} */
   const cells = { PF1: [], PF23: [], PF4: [], FOB: [], HALL: [] };
@@ -242,6 +242,9 @@ export function buildDenseCrowd({ groups, materials }) {
       c.skin = lin(pick(SKIN));
       c.phase = r();
       c.scale = c.man ? 0.97 + r() * 0.09 : 0.9 + r() * 0.08;
+      // Lifelike outfit for this person (stable)
+      c.kind = c.man ? 'man' : saree ? 'saree' : 'kurta';
+      c.seed = Math.floor(r() * 4294967295);
     }
   }
   const total = Object.values(cells).reduce((a, l) => a + l.length, 0);
@@ -311,6 +314,7 @@ export function buildDenseCrowd({ groups, materials }) {
   let clock = 0;
   let lastElapsed = 0;
   let walkK = 1;
+  let lifeShown = false;
 
   /** Put one person in the next slot of a figure mesh. */
   const place = (m, slot, c) => {
@@ -377,6 +381,34 @@ export function buildDenseCrowd({ groups, materials }) {
     clock += Math.max(0, Math.min(0.25, elapsed - lastElapsed)) * walkK;
     lastElapsed = elapsed;
     uniforms.uTime.value = clock;
+    if (lifelike?.ready) {
+      // Lifelike figures for everyone: the same pacing as the shader (to and fro over the range,
+      // turning round at each end), worked out here
+      if (!lifeShown) {
+        lifeShown = true;
+        for (const m of [men, women, bodies, heads]) m.visible = false;
+      }
+      for (const c of active) {
+        const [spd, range] = c.walk;
+        let x = c.x;
+        let z = c.z;
+        let yaw = c.yaw;
+        let ph = 0;
+        if (spd > 0.01) {
+          const u = (((clock * spd) / Math.max(range * 2, 0.1) + c.phase) % 1 + 1) % 1;
+          const along = ((u < 0.5 ? u * 2 : (1 - u) * 2) - 0.5) * range;
+          x += Math.sin(c.yaw) * along;
+          z += Math.cos(c.yaw) * along;
+          if (u >= 0.5) yaw += Math.PI;
+          ph = ((clock * spd) / STRIDE_M) * Math.PI * 2 + c.phase * Math.PI * 2;
+        }
+        const dx = x - camPos.x;
+        const dz = z - camPos.z;
+        const dy = c.h - camPos.y;
+        lifelike.add(c.kind, c.seed, x, c.h, z, yaw, c.scale, spd > 0.01 ? 'walk' : 'stand', ph, dx * dx + dy * dy + dz * dz);
+      }
+      return;
+    }
     const near = camPos.y < FAR_Y;
     const moved = near && (camPos.x - lastCam.x) ** 2 + (camPos.z - lastCam.z) ** 2 > 25 * 25;
     if (!dirty && !moved && near === lastNear) return;
@@ -391,5 +423,16 @@ export function buildDenseCrowd({ groups, materials }) {
     walkK = k;
   };
 
-  return { setCover, update, setSpeed, capacity: Object.fromEntries(Object.entries(cells).map(([k, l]) => [k, l.length])) };
+  /**
+   * People shown now (for the crowd heat map): calls `fn(x, z, area)` in world metres.
+   * @param {(x: number, z: number, area: string) => void} fn
+   */
+  const eachPerson = (fn) => {
+    for (const [k, list] of Object.entries(cells)) {
+      const n = shown[k] ?? 0;
+      for (let i = 0; i < n; i++) fn(list[i].x, list[i].z, k);
+    }
+  };
+
+  return { setCover, update, setSpeed, eachPerson, capacity: Object.fromEntries(Object.entries(cells).map(([k, l]) => [k, l.length])) };
 }

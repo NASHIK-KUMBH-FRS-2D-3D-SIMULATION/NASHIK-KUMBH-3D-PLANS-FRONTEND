@@ -7,12 +7,21 @@ import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
 import { getAssetEntry } from '../assets/AssetRegistry.js';
 
 /**
- * Pool of lifelike rigged 3D GLB human characters (`Thanh.glb`, `Tham.glb`, `ThamColor.glb`)
- * sourced from the local human-model GLB assets and driven by real-time skeletal posing.
+ * Lifelike passengers near the camera: rigged Ready Player Me GLB humans from the local
+ * 3d-human-model project (`Thanh.glb`, `Tham.glb`, `ThamColor.glb`; full skeleton, fold normal
+ * maps, 63 facial morph targets), dressed as Indian passengers and walked by per-bone posing.
  *
- * Nearest visible passengers (walking, waiting, or seated on benches) automatically claim
- * lifelike rigged GLB instances from the pool, while distant passengers stay on fast instanced
- * procedural figures — keeping close-up Street View / Follow mode lifelike at 60 fps.
+ * Every pooled figure is re-dressed when it is given to a new passenger (SIMULATED, not survey):
+ *  - men: shirt and trousers; kurta-pyjama; saffron pilgrim kurta (Kumbh); an elderly man in a
+ *    white kurta and Gandhi topi
+ *  - women: saree (draped skirt with a woven border, pallu over the left shoulder, braid) or
+ *    salwar kameez (knee-length printed kameez, salwar, dupatta over both shoulders)
+ *  - Indian skin tones and black hair; luggage: backpack, shoulder bag, suitcase in hand, or a
+ *    cloth bundle on the head
+ *  - own way of walking: stride, arm swing, hip sway, an older passenger's stoop, the arm that
+ *    carries a suitcase held still; eyes blink now and then (morph targets).
+ * The outfits keep the models' fold normal maps under new fabric colours and prints. Nearest
+ * passengers (walking, waiting, seated) claim a figure; the rest stay instanced figures.
  */
 
 const POOL_COUNTS = {
@@ -20,10 +29,6 @@ const POOL_COUNTS = {
   womanA: 10,
   womanB: 10,
 };
-
-/** Subtle natural outfit tint multipliers (including pure white for the original GLB outfit). */
-const TOP_TINTS = [0xffffff, 0xffffff, 0xe8eff8, 0xf7eae4, 0xe5f0e8, 0xf5f0de, 0xebe6f4, 0xdce6f0];
-const BOTTOM_TINTS = [0xffffff, 0xffffff, 0xd8dce2, 0xc8cfd8, 0xe6dfd6, 0x3b4252];
 
 const BONE_NAMES = [
   'Hips',
@@ -35,9 +40,11 @@ const BONE_NAMES = [
   'LeftShoulder',
   'LeftArm',
   'LeftForeArm',
+  'LeftHand',
   'RightShoulder',
   'RightArm',
   'RightForeArm',
+  'RightHand',
   'LeftUpLeg',
   'LeftLeg',
   'LeftFoot',
@@ -45,6 +52,236 @@ const BONE_NAMES = [
   'RightLeg',
   'RightFoot',
 ];
+
+// ---- Indian passenger wardrobe (colours as commonly worn; SIMULATED) ----
+const SKIN = [0xd8a888, 0xc8946f, 0xb98364, 0xa9745a, 0xe0b49a, 0xbf8a6a];
+const HAIR = 0x2a211c;
+const SHIRT = [
+  [0xf4f4f0, 'plain'],
+  [0xa9cbe8, 'plain'],
+  [0x9fb9d9, 'check'],
+  [0xe9dfc8, 'plain'],
+  [0xcfd3d6, 'stripe'],
+  [0x7a2a2a, 'plain'],
+  [0x2d3c63, 'check'],
+  [0x6d7350, 'plain'],
+  [0xe6b8c2, 'plain'],
+  [0xd9e8d2, 'stripe'],
+];
+const TROUSER = [0x2f3236, 0x263048, 0x9a8b6a, 0x1c1c1e, 0x5b6067, 0x3b5070];
+const KURTA_M = [0xf2efe6, 0xe8dcc0, 0xcfe0ee, 0xd5e3c9, 0xd1a23a, 0xf1e4e4];
+const PYJAMA = [0xf2f0ea, 0xe7dfcc, 0xf4f1e8];
+const SAFFRON = 0xe0782a;
+/** Saree body and border colours (border woven with a gold line). */
+const SAREE = [
+  [0xc2185b, 0xf2c14e],
+  [0x1e7d4f, 0xd4a017],
+  [0x6a1b9a, 0xf0c040],
+  [0xe65100, 0x2e7d32],
+  [0xd32f2f, 0xffd54f],
+  [0x1565c0, 0xffb74d],
+  [0xf9a825, 0xb71c1c],
+  [0x00838f, 0xf48fb1],
+  [0x8d6e63, 0xffcc80],
+  [0xad1457, 0x1a237e],
+];
+const KAMEEZ = [0x26a69a, 0xef6c00, 0x7e57c2, 0xec407a, 0x9ccc65, 0x42a5f5, 0xfdd835, 0x8d1c3a];
+const SALWAR = [0xf5f0e6, 0xfce4ec, 0xe0f2f1, 0x2b2b2b, 0xf6e7c8];
+const DUPATTA = [0xfff3e0, 0xf8bbd0, 0xb2dfdb, 0xffe082, 0xd1c4e9];
+const BAGS = [0x1f2937, 0x7c2d12, 0x374151, 0x1e3a8a, 0x3f3f46, 0x6b4f2a];
+
+/** Small, stable hash of a passenger id (the outfit follows the person, not the pool slot). */
+export function seedOf(id, n) {
+  let h = 2166136261 ^ n;
+  for (let i = 0; i < id.length; i++) h = Math.imul(h ^ id.charCodeAt(i), 16777619);
+  return h >>> 0;
+}
+const pickOf = (seed, list, salt) => list[(Math.imul(seed ^ salt, 2654435761) >>> 0) % list.length];
+const frac = (seed, salt) => ((Math.imul(seed ^ salt, 2246822519) >>> 0) % 10000) / 10000;
+
+/** The outfit, luggage and walk for a passenger. */
+export function dressFor(kind, seed) {
+  const u = frac(seed, 11);
+  const carryRoll = frac(seed, 23);
+  const carry = carryRoll < 0.22 ? 'backpack' : carryRoll < 0.4 ? 'sling' : carryRoll < 0.55 ? 'suitcase' : carryRoll < 0.6 ? 'bundle' : null;
+  const walk = {
+    arm: 0.22 + frac(seed, 31) * 0.2,
+    stride: 0.36 + frac(seed, 37) * 0.12,
+    sway: 0.01 + frac(seed, 41) * 0.012,
+    stoop: 0,
+  };
+  const d = { skin: pickOf(seed, SKIN, 3), carry, bag: pickOf(seed, BAGS, 5), walk, cap: false, braid: false };
+  if (kind === 'man') {
+    if (u < 0.5) Object.assign(d, { style: 'shirt', top: pickOf(seed, SHIRT, 7), bottom: pickOf(seed, TROUSER, 13) });
+    else if (u < 0.8) Object.assign(d, { style: 'kurta', top: [pickOf(seed, KURTA_M, 17), 'plain'], bottom: pickOf(seed, PYJAMA, 19) });
+    else if (u < 0.9) Object.assign(d, { style: 'kurta', top: [SAFFRON, 'plain'], bottom: SAFFRON, carry: carry ?? 'bundle' });
+    else {
+      // Elderly passenger: white kurta-pyjama, Gandhi topi, a slight stoop and a slower walk
+      Object.assign(d, { style: 'kurta', top: [0xf4f2ea, 'plain'], bottom: 0xf4f2ea, cap: true });
+      Object.assign(walk, { stoop: 0.13, stride: 0.3, arm: 0.16 });
+    }
+  } else if (kind === 'saree') {
+    const [body, border] = pickOf(seed, SAREE, 29);
+    Object.assign(d, { style: 'saree', top: [border, 'plain'], bottom: body, saree: [body, border], braid: frac(seed, 43) < 0.7 });
+    // A saree shortens the step; hips sway a little more
+    Object.assign(walk, { stride: 0.26 + frac(seed, 37) * 0.06, sway: walk.sway + 0.006 });
+    if (frac(seed, 47) < 0.12) Object.assign(walk, { stoop: 0.11, arm: 0.15 });
+  } else {
+    Object.assign(d, {
+      style: 'salwar',
+      top: [pickOf(seed, KAMEEZ, 53), 'print'],
+      bottom: pickOf(seed, SALWAR, 59),
+      dupatta: pickOf(seed, DUPATTA, 61),
+      braid: frac(seed, 67) < 0.4,
+    });
+    walk.stride = 0.32 + frac(seed, 37) * 0.08;
+  }
+  // A suitcase is carried in the right hand: that arm hangs still
+  if (d.carry === 'suitcase') walk.arm *= 0.8;
+  return d;
+}
+
+// ---- Fabric textures (canvas, shared by the pool) ----
+const hex = (c) => `#${c.toString(16).padStart(6, '0')}`;
+function canvasTex(w, h, draw, repeat = [1, 1]) {
+  const c = typeof document !== 'undefined' ? document.createElement('canvas') : null;
+  const g = c?.getContext?.('2d');
+  if (!g) return null;
+  c.width = w;
+  c.height = h;
+  draw(g, w, h);
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.repeat.set(repeat[0], repeat[1]);
+  return t;
+}
+
+/** Light-on-white weave patterns, tinted by the material colour. */
+function fabricPattern(kind) {
+  return canvasTex(
+    64,
+    64,
+    (g, w, h) => {
+      g.fillStyle = '#ffffff';
+      g.fillRect(0, 0, w, h);
+      if (kind === 'check') {
+        g.fillStyle = 'rgba(40,40,60,0.28)';
+        for (let x = 0; x < w; x += 16) g.fillRect(x, 0, 3, h);
+        for (let y = 0; y < h; y += 16) g.fillRect(0, y, w, 3);
+      } else if (kind === 'stripe') {
+        g.fillStyle = 'rgba(40,40,60,0.22)';
+        for (let x = 0; x < w; x += 8) g.fillRect(x, 0, 2, h);
+      } else if (kind === 'print') {
+        // Small block-print butis
+        g.fillStyle = 'rgba(255,255,255,0.9)';
+        g.fillRect(0, 0, w, h);
+        g.fillStyle = 'rgba(70,30,20,0.35)';
+        for (let y = 8; y < h; y += 16) {
+          for (let x = (y / 16) % 2 ? 8 : 0; x < w; x += 16) {
+            g.beginPath();
+            g.arc(x + 4, y, 2.6, 0, Math.PI * 2);
+            g.fill();
+            g.fillRect(x + 3.4, y - 6, 1.2, 3);
+          }
+        }
+      } else {
+        g.fillStyle = 'rgba(0,0,0,0.05)';
+        for (let y = 0; y < h; y += 2) g.fillRect(0, y, w, 1);
+      }
+    },
+    kind === 'plain' ? [4, 4] : [6, 6]
+  );
+}
+
+/** Saree cloth: body colour with small gold butis, a woven border (and gold lines) at v = 0. */
+function sareeTexture(body, border, edges) {
+  return canvasTex(256, 256, (g, w, h) => {
+    g.fillStyle = hex(body);
+    g.fillRect(0, 0, w, h);
+    g.fillStyle = 'rgba(255,215,110,0.55)';
+    for (let y = 30; y < h; y += 26) {
+      for (let x = (y / 26) % 2 ? 13 : 0; x < w; x += 26) {
+        g.beginPath();
+        g.arc(x, y, 2.4, 0, Math.PI * 2);
+        g.fill();
+      }
+    }
+    const band = (y0, y1) => {
+      g.fillStyle = hex(border);
+      g.fillRect(0, y0, w, y1 - y0);
+      g.fillStyle = '#e9c46a';
+      g.fillRect(0, y0 + 3, w, 2);
+      g.fillRect(0, y1 - 5, w, 2);
+      g.fillStyle = 'rgba(255,240,200,0.7)';
+      for (let x = 4; x < w; x += 12) g.fillRect(x, (y0 + y1) / 2 - 2, 5, 4);
+    };
+    // Canvas y grows downwards; texture v = 0 is the bottom row
+    band(h - 28, h);
+    if (edges) band(0, 28);
+  });
+}
+
+/** A ribbon (cloth strip) along `path` in model space; `side(i)` gives the across direction. */
+function ribbon(path, width, side) {
+  const pos = [];
+  const uv = [];
+  const idx = [];
+  let len = 0;
+  for (let i = 0; i < path.length; i++) {
+    if (i) len += path[i].distanceTo(path[i - 1]);
+    const s = side(i).multiplyScalar(width / 2);
+    const a = path[i].clone().sub(s);
+    const b = path[i].clone().add(s);
+    pos.push(a.x, a.y, a.z, b.x, b.y, b.z);
+    uv.push(0, len, 1, len);
+    if (i) idx.push(2 * i - 2, 2 * i - 1, 2 * i, 2 * i - 1, 2 * i + 1, 2 * i);
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  g.setIndex(idx);
+  g.computeVertexNormals();
+  return g;
+}
+
+/** Smooth path through control points (Catmull-Rom), `n` samples. */
+const smoothPath = (pts, n) => new THREE.CatmullRomCurve3(pts).getPoints(n);
+
+/** Elliptical lathe (skirt, kameez, kurta): profile [[radius, y]] bottom → top. */
+function skirt(profile, cz, depthK) {
+  const g = new THREE.LatheGeometry(
+    profile.map(([r, y]) => new THREE.Vector2(r, y)),
+    20
+  );
+  g.scale(1, 1, depthK);
+  g.translate(0, 0, cz);
+  return g;
+}
+
+/**
+ * Body measurements of a template at rest (model space, feet at y = 0).
+ */
+function measure(root) {
+  root.updateMatrixWorld(true);
+  const w = {};
+  root.traverse((o) => {
+    if (o.isBone && BONE_NAMES.includes(o.name)) w[o.name] = o.getWorldPosition(new THREE.Vector3());
+  });
+  const hips = w.Hips;
+  const sh = w.LeftArm && w.RightArm ? (w.LeftArm.y + w.RightArm.y) / 2 : w.Neck.y - 0.05;
+  return {
+    hipsY: hips.y,
+    hipsZ: hips.z,
+    waistY: hips.y + 0.1,
+    chestY: w.Spine2.y,
+    shoulderY: sh,
+    shoulderX: w.LeftArm && w.RightArm ? Math.abs(w.LeftArm.x - w.RightArm.x) / 2 : 0.18,
+    kneeY: w.LeftLeg ? w.LeftLeg.y : hips.y * 0.52,
+    headY: w.Head.y,
+    headZ: w.Head.z,
+  };
+}
 
 /**
  * Precompute each bone's rest local transform and its local axes corresponding to body-space
@@ -87,13 +324,16 @@ export class HumanModelPool {
 
     /** @type {{ man: any[], womanA: any[], womanB: any[] }} */
     this.slots = { man: [], womanA: [], womanB: [] };
-    /** Sticky slot lookup so a person keeps the same outfit tint between frames. @type {Map<string, any>} */
+    /** Sticky slot lookup so a person keeps the same figure between frames. @type {Map<string, any>} */
     this.sticky = new Map();
     this.usedThisFrame = new Set();
+    /** Shared fabric textures and per-colour saree cloths. */
+    this.textures = new Map();
 
-    // Scratch quaternions (zero per-frame allocations)
+    // Scratch objects (zero per-frame allocations)
     this._q1 = new THREE.Quaternion();
-    this._q2 = new THREE.Quaternion();
+    this._v1 = new THREE.Vector3();
+    this._m1 = new THREE.Matrix4();
 
     this.loader = new GLTFLoader();
     this.loader.setMeshoptDecoder(MeshoptDecoder);
@@ -106,6 +346,12 @@ export class HumanModelPool {
     this.loader.setDRACOLoader(this.dracoLoader);
 
     this._loadAll();
+  }
+
+  /** Cached texture by key. */
+  _tex(key, make) {
+    if (!this.textures.has(key)) this.textures.set(key, make());
+    return this.textures.get(key);
   }
 
   async _loadAll() {
@@ -142,29 +388,15 @@ export class HumanModelPool {
           }
         });
         const restMeta = buildRestMeta(template);
+        const body = measure(template);
         const armTuck = key === 'man' ? -0.44 : -0.5;
         const count = POOL_COUNTS[key];
 
         for (let i = 0; i < count; i++) {
           const clone = SkeletonUtils.clone(template);
           clone.visible = false;
-          const bones = {};
-          let topMat = null;
-          let bottomMat = null;
-          clone.traverse((node) => {
-            if (node.isBone && restMeta[node.name]) bones[node.name] = node;
-            if (node.isMesh && node.material) {
-              if (node.name === 'Wolf3D_Outfit_Top') {
-                node.material = node.material.clone();
-                topMat = node.material;
-              } else if (node.name === 'Wolf3D_Outfit_Bottom') {
-                node.material = node.material.clone();
-                bottomMat = node.material;
-              }
-            }
-          });
           this.container.add(clone);
-          this.slots[key].push({ key, root: clone, bones, restMeta, armTuck, topMat, bottomMat, ownerId: null });
+          this.slots[key].push(this._makeSlot(key, clone, restMeta, body, armTuck));
         }
       }
       this.ready = this.slots.man.length > 0;
@@ -172,6 +404,347 @@ export class HumanModelPool {
       // Headless / offline test environments without model files keep procedural fallbacks active
       this.ready = false;
     }
+  }
+
+  /** One pooled figure: own material copies, Indian dress pieces and luggage (shown as worn). */
+  _makeSlot(key, clone, restMeta, body, armTuck) {
+    clone.updateMatrixWorld(true);
+    const bones = {};
+    const mats = {};
+    const blinks = [];
+    clone.traverse((node) => {
+      if (node.isBone && restMeta[node.name]) bones[node.name] = node;
+      if (!node.isMesh || !node.material) return;
+      const name = node.name;
+      if (['Wolf3D_Outfit_Top', 'Wolf3D_Outfit_Bottom', 'Wolf3D_Body', 'Wolf3D_Head', 'Wolf3D_Hair', 'Wolf3D_Outfit_Footwear'].includes(name)) {
+        node.material = node.material.clone();
+        mats[name] = node.material;
+      }
+      const dict = node.morphTargetDictionary;
+      if (dict && dict.eyeBlinkLeft != null) blinks.push([node, dict.eyeBlinkLeft, dict.eyeBlinkRight, dict.mouthSmile]);
+    });
+    // Keep the original prints for the default (shirt) look; fabric replaces them when re-dressed
+    const orig = {};
+    for (const [n, m] of Object.entries(mats)) orig[n] = { map: m.map, color: m.color.clone() };
+
+    const fabric = (opts = {}) => new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.86, metalness: 0, side: THREE.DoubleSide, ...opts });
+    /** Attach a model-space mesh to a bone so it moves with it. */
+    const attach = (boneName, mesh) => {
+      const bone = bones[boneName];
+      if (!bone) return mesh;
+      mesh.applyMatrix4(this._m1.copy(bone.matrixWorld).invert());
+      mesh.castShadow = true;
+      mesh.visible = false;
+      bone.add(mesh);
+      return mesh;
+    };
+    const B = body;
+    const V = (x, y, z) => new THREE.Vector3(x, y, z);
+    const out = (i, path) => {
+      // Across direction for a cloth strip lying on the body: tangent × outward normal
+      const a = path[Math.max(0, i - 1)];
+      const b = path[Math.min(path.length - 1, i + 1)];
+      const t = b.clone().sub(a).normalize();
+      const n = V(path[i].x, 0, path[i].z - B.hipsZ).normalize();
+      return t.cross(n).normalize();
+    };
+    const female = key !== 'man';
+    const acc = {};
+    const accMat = {};
+
+    // Long garments below the waist, rigid with the hips
+    accMat.lower = fabric();
+    const sareeG = skirt(
+      [
+        [0.255, 0.05],
+        [0.24, 0.3],
+        [0.2, B.kneeY],
+        [0.175, B.hipsY - 0.05],
+        [0.155, B.waistY],
+      ],
+      B.hipsZ,
+      0.82
+    );
+    acc.saree = attach('Hips', new THREE.Mesh(sareeG, accMat.lower));
+    const kameezG = skirt(
+      [
+        [0.22, B.kneeY - 0.04],
+        [0.19, B.hipsY - 0.1],
+        [0.165, B.waistY],
+      ],
+      B.hipsZ,
+      0.8
+    );
+    accMat.long = fabric();
+    acc.long = attach('Hips', new THREE.Mesh(kameezG, accMat.long));
+
+    // Pallu: from the right of the waist, up across the chest, over the left shoulder, down the back
+    if (female) {
+      const sy = B.shoulderY;
+      const pallu = smoothPath(
+        [V(0.13, B.waistY, B.hipsZ + 0.11), V(0.02, B.chestY, B.hipsZ + 0.14), V(-0.12, sy + 0.04, B.hipsZ + 0.03), V(-0.11, sy - 0.25, B.hipsZ - 0.13), V(-0.05, B.hipsY + 0.05, B.hipsZ - 0.15)],
+        24
+      );
+      accMat.pallu = fabric();
+      acc.pallu = attach('Spine2', new THREE.Mesh(ribbon(pallu, 0.3, (i) => out(i, pallu)), accMat.pallu));
+      const dup = smoothPath(
+        [
+          V(0.13, B.waistY + 0.04, B.hipsZ + 0.12),
+          V(0.14, sy - 0.06, B.hipsZ + 0.11),
+          V(0.12, sy + 0.04, B.hipsZ - 0.01),
+          V(0, sy - 0.06, B.hipsZ - 0.14),
+          V(-0.12, sy + 0.04, B.hipsZ - 0.01),
+          V(-0.14, sy - 0.06, B.hipsZ + 0.11),
+          V(-0.13, B.waistY + 0.04, B.hipsZ + 0.12),
+        ],
+        32
+      );
+      accMat.dupatta = fabric({ transparent: true, opacity: 0.9 });
+      acc.dupatta = attach('Spine2', new THREE.Mesh(ribbon(dup, 0.2, (i) => out(i, dup)), accMat.dupatta));
+      // Braid down the back from the head
+      const braid = new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.018, 0.42, 8), new THREE.MeshStandardMaterial({ color: 0x17110d, roughness: 0.7 }));
+      braid.position.set(0, B.headY - 0.22, B.headZ - 0.1);
+      braid.rotation.x = 0.12;
+      acc.braid = attach('Head', braid);
+    }
+
+    // Gandhi topi (elderly men): white boat-shaped cap on the head
+    if (!female) {
+      const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.1, 0.075, 4, 1), new THREE.MeshStandardMaterial({ color: 0xf6f4ee, roughness: 0.8 }));
+      cap.scale.set(1.35, 1, 0.75);
+      cap.rotation.y = Math.PI / 4;
+      cap.position.set(0, B.headY + 0.16, B.headZ - 0.01);
+      acc.cap = attach('Head', cap);
+    }
+
+    // Luggage
+    accMat.bag = new THREE.MeshStandardMaterial({ color: 0x1f2937, roughness: 0.75 });
+    const pack = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.42, 0.15), accMat.bag);
+    pack.position.set(0, B.chestY - 0.08, B.hipsZ - 0.19);
+    acc.backpack = attach('Spine2', pack);
+    const sling = new THREE.Group();
+    const slingBag = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.22, 0.09), accMat.bag);
+    slingBag.position.set(0.2, B.hipsY + 0.02, B.hipsZ + 0.02);
+    const strapPath = smoothPath([V(0.2, B.hipsY + 0.12, B.hipsZ + 0.06), V(0.02, B.chestY, B.hipsZ + 0.13), V(-0.12, B.shoulderY + 0.03, B.hipsZ), V(-0.02, B.chestY, B.hipsZ - 0.13), V(0.2, B.hipsY + 0.12, B.hipsZ - 0.03)], 20);
+    const strap = new THREE.Mesh(ribbon(strapPath, 0.035, (i) => out(i, strapPath)), accMat.bag);
+    sling.add(slingBag, strap);
+    acc.sling = attach('Spine2', sling);
+    const bundle = new THREE.Mesh(new THREE.SphereGeometry(0.17, 10, 8), fabric({ color: 0xd9c9a3 }));
+    bundle.scale.set(1.25, 0.6, 1);
+    bundle.position.set(0, B.headY + 0.25, B.headZ);
+    acc.bundle = attach('Head', bundle);
+    // Suitcase: placed at the right hand every frame (upright, whatever the arm does)
+    const suitcase = new THREE.Group();
+    const caseBody = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.5, 0.38), accMat.bag);
+    caseBody.position.y = -0.31;
+    const handle = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.03, 0.14), new THREE.MeshStandardMaterial({ color: 0x111111 }));
+    handle.position.y = -0.04;
+    suitcase.add(caseBody, handle);
+    suitcase.traverse((o) => {
+      if (o.isMesh) o.castShadow = true;
+    });
+    suitcase.visible = false;
+    clone.add(suitcase);
+    acc.suitcase = suitcase;
+
+    return { key, root: clone, bones, restMeta, armTuck, mats, orig, acc, accMat, blinks, female, ownerId: null, dress: null, seed: 0 };
+  }
+
+  /** Re-dress a figure for its new passenger. */
+  _dress(slot, d) {
+    const { mats, orig, acc, accMat } = slot;
+    const top = mats.Wolf3D_Outfit_Top;
+    const bottom = mats.Wolf3D_Outfit_Bottom;
+    const setFabric = (m, color, pattern) => {
+      if (!m) return;
+      const tex = pattern ? this._tex(`f:${pattern}`, () => fabricPattern(pattern)) : null;
+      m.map = tex ?? null;
+      m.color.setHex(color);
+      m.roughness = 0.86;
+      m.metalness = 0;
+      m.needsUpdate = true;
+    };
+    // Skin and hair (multiplied over the models' own textures)
+    mats.Wolf3D_Body?.color.setHex(d.skin);
+    mats.Wolf3D_Head?.color.setHex(d.skin);
+    mats.Wolf3D_Hair?.color.setHex(HAIR);
+    if (mats.Wolf3D_Outfit_Footwear) {
+      mats.Wolf3D_Outfit_Footwear.color.setHex(d.style === 'shirt' ? 0xffffff : 0x8a6a4a);
+    }
+
+    for (const m of Object.values(acc)) m.visible = false;
+    if (d.style === 'shirt' && d.top[1] === 'plain' && frac(slot.seed, 71) < 0.25) {
+      // Some keep the model's own office shirt, tinted
+      top.map = orig.Wolf3D_Outfit_Top.map;
+      top.color.setHex(d.top[0]);
+      top.needsUpdate = true;
+    } else {
+      setFabric(top, d.top[0], d.top[1]);
+    }
+    setFabric(bottom, d.bottom, 'plain');
+
+    if (d.style === 'kurta' || d.style === 'salwar') {
+      setFabric(accMat.long, d.top[0], d.top[1]);
+      acc.long.visible = true;
+    }
+    if (d.style === 'saree') {
+      const [body, border] = d.saree;
+      accMat.lower.map = this._tex(`s:${body}:${border}`, () => sareeTexture(body, border, false));
+      accMat.lower.color.setHex(0xffffff);
+      accMat.lower.needsUpdate = true;
+      acc.saree.visible = true;
+      if (acc.pallu) {
+        accMat.pallu.map = this._tex(`p:${body}:${border}`, () => {
+          const t = sareeTexture(body, border, true);
+          if (t) t.rotation = Math.PI / 2;
+          return t;
+        });
+        accMat.pallu.color.setHex(0xffffff);
+        accMat.pallu.needsUpdate = true;
+        acc.pallu.visible = true;
+      }
+    }
+    if (d.style === 'salwar' && acc.dupatta) {
+      accMat.dupatta.color.setHex(d.dupatta);
+      acc.dupatta.visible = true;
+    }
+    if (acc.braid) acc.braid.visible = d.braid;
+    if (acc.cap) acc.cap.visible = d.cap;
+    accMat.bag.color.setHex(d.bag);
+    if (d.carry && acc[d.carry]) acc[d.carry].visible = true;
+  }
+
+  /**
+   * Bake one dressed figure in several poses into static geometry (for the instanced lifelike
+   * crowd): each pose's skinned vertices, with colours from the outfit and the models' textures.
+   * @param {'man' | 'womanA' | 'womanB'} key
+   * @param {ReturnType<typeof dressFor>} dress
+   * @param {Array<{ mode: 'walk' | 'stand' | 'sit', ph: number }>} poses
+   * @returns {THREE.BufferGeometry[]} one geometry per pose (position, normal, color), feet at y = 0
+   */
+  bakeVariant(key, dress, poses) {
+    const list = this.slots[key];
+    const slot = list[list.length - 1];
+    if (!slot) return [];
+    // Borrow the last figure; it is re-dressed when a passenger claims it again
+    if (slot.ownerId && this.sticky.get(slot.ownerId) === slot) this.sticky.delete(slot.ownerId);
+    slot.ownerId = null;
+    slot.dress = dress;
+    this._dress(slot, dress);
+    const root = slot.root;
+    const pos0 = root.position.clone();
+    const rot0 = root.rotation.y;
+    const sc0 = root.scale.x;
+    root.position.set(0, 0, 0);
+    root.rotation.set(0, 0, 0);
+    root.scale.setScalar(1);
+    for (const [mesh, l, r, sm] of slot.blinks) {
+      const inf = mesh.morphTargetInfluences;
+      if (inf) for (const i of [l, r, sm]) if (i != null) inf[i] = 0;
+    }
+    const out = [];
+    for (const pose of poses) {
+      this._poseSlot(slot, pose.ph, pose.mode, 0, 7);
+      root.updateMatrixWorld(true);
+      if (slot.acc.suitcase.visible) {
+        this._placeSuitcase(slot);
+        root.updateMatrixWorld(true);
+      }
+      out.push(this._bakeGeometry(slot));
+    }
+    root.position.copy(pos0);
+    root.rotation.y = rot0;
+    root.scale.setScalar(sc0);
+    slot.dress = null;
+    return out;
+  }
+
+  /** The visible meshes of a posed figure as one geometry (world = figure space). */
+  _bakeGeometry(slot) {
+    const pos = [];
+    const col = [];
+    const idx = [];
+    const v = new THREE.Vector3();
+    const c = new THREE.Color();
+    const shown = (o) => {
+      for (let p = o; p && p !== slot.root; p = p.parent) if (!p.visible) return false;
+      return true;
+    };
+    slot.root.traverse((o) => {
+      if (!o.isMesh || !shown(o) || o.name === 'Wolf3D_Teeth') return;
+      const g = o.geometry;
+      const P = g.attributes.position;
+      const uv = g.attributes.uv;
+      const m = Array.isArray(o.material) ? o.material[0] : o.material;
+      const texel = this._sampler(m?.map ?? null);
+      const base = pos.length / 3;
+      for (let i = 0; i < P.count; i++) {
+        v.fromBufferAttribute(P, i);
+        if (o.isSkinnedMesh) o.applyBoneTransform(i, v);
+        v.applyMatrix4(o.matrixWorld);
+        pos.push(v.x, v.y, v.z);
+        c.copy(m?.color ?? c.setRGB(1, 1, 1));
+        if (texel && uv) texel(uv.getX(i), uv.getY(i), c);
+        col.push(c.r, c.g, c.b);
+      }
+      if (g.index) for (let i = 0; i < g.index.count; i++) idx.push(base + g.index.getX(i));
+      else for (let i = 0; i < P.count; i++) idx.push(base + i);
+    });
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+    geo.setIndex(idx);
+    geo.computeVertexNormals();
+    return geo;
+  }
+
+  /**
+   * Texel lookup for a texture (multiplies `c` by the linear colour at uv), cached per image.
+   * @returns {((u: number, v: number, c: THREE.Color) => void) | null}
+   */
+  _sampler(map) {
+    const img = map?.image;
+    if (!img || typeof document === 'undefined') return null;
+    this.samplers ??= new Map();
+    if (!this.samplers.has(img)) {
+      let data = null;
+      let w = 0;
+      let h = 0;
+      try {
+        w = Math.min(256, img.width || 256);
+        h = Math.min(256, img.height || 256);
+        const cv = document.createElement('canvas');
+        cv.width = w;
+        cv.height = h;
+        const g = cv.getContext('2d');
+        g.drawImage(img, 0, 0, w, h);
+        data = g.getImageData(0, 0, w, h).data;
+      } catch {
+        data = null;
+      }
+      const lin = (b) => Math.pow(b / 255, 2.2);
+      this.samplers.set(
+        img,
+        data
+          ? (u, vv, c) => {
+              const rx = map.repeat?.x ?? 1;
+              const ry = map.repeat?.y ?? 1;
+              let x = (u * rx + (map.offset?.x ?? 0)) % 1;
+              let y = (vv * ry + (map.offset?.y ?? 0)) % 1;
+              if (x < 0) x += 1;
+              if (y < 0) y += 1;
+              if (map.flipY) y = 1 - y;
+              const px = Math.min(w - 1, Math.floor(x * w));
+              const py = Math.min(h - 1, Math.floor(y * h));
+              const o = (py * w + px) * 4;
+              c.r *= lin(data[o]);
+              c.g *= lin(data[o + 1]);
+              c.b *= lin(data[o + 2]);
+            }
+          : null
+      );
+    }
+    return this.samplers.get(img);
   }
 
   /** Cap total active lifelike slots on reduced-quality GPUs. */
@@ -193,7 +766,8 @@ export class HumanModelPool {
     if (!this.ready || this.disposed || !this.groups.people.visible) return false;
     if (this.usedThisFrame.size >= this.maxActive) return false;
 
-    const primaryKey = p.kind === 'man' ? 'man' : p.hash % 2 === 0 ? 'womanA' : 'womanB';
+    const seed = seedOf(p.id, p.hash);
+    const primaryKey = p.kind === 'man' ? 'man' : seed % 2 === 0 ? 'womanA' : 'womanB';
     const altKey = primaryKey === 'womanA' ? 'womanB' : primaryKey === 'womanB' ? 'womanA' : null;
 
     let slot = this.sticky.get(p.id);
@@ -208,9 +782,10 @@ export class HumanModelPool {
     if (slot.ownerId !== p.id) {
       if (slot.ownerId && this.sticky.get(slot.ownerId) === slot) this.sticky.delete(slot.ownerId);
       slot.ownerId = p.id;
+      slot.seed = seed;
       this.sticky.set(p.id, slot);
-      if (slot.topMat) slot.topMat.color.setHex(TOP_TINTS[p.hash % TOP_TINTS.length]);
-      if (slot.bottomMat) slot.bottomMat.color.setHex(BOTTOM_TINTS[(p.hash >> 3) % BOTTOM_TINTS.length]);
+      slot.dress = dressFor(p.kind === 'man' ? 'man' : p.kind, seed);
+      this._dress(slot, slot.dress);
     }
 
     this.usedThisFrame.add(slot);
@@ -218,7 +793,9 @@ export class HumanModelPool {
     slot.root.position.copy(p.pos);
     slot.root.rotation.set(0, p.yaw, 0);
     slot.root.scale.setScalar(p.scale);
-    this._poseSlot(slot, p.phase, p.mode, p.time, p.hash);
+    this._poseSlot(slot, p.phase, p.mode, p.time, seed);
+    this._face(slot, p.time, seed);
+    if (slot.acc.suitcase.visible) this._placeSuitcase(slot);
     return true;
   }
 
@@ -232,6 +809,32 @@ export class HumanModelPool {
         }
       }
     }
+  }
+
+  /** Eyes blink every few seconds (morph targets); a few passengers smile slightly. */
+  _face(slot, t, seed) {
+    const period = 2.8 + (seed % 9) * 0.35;
+    const ph = (t + (seed % 997) * 0.37) % period;
+    const blink = ph < 0.15 ? Math.sin((ph / 0.15) * Math.PI) : 0;
+    const smile = seed % 5 === 0 ? 0.25 : 0;
+    for (const [mesh, l, r, s] of slot.blinks) {
+      const inf = mesh.morphTargetInfluences;
+      if (!inf) continue;
+      inf[l] = blink;
+      if (r != null) inf[r] = blink;
+      if (s != null) inf[s] = smile;
+    }
+  }
+
+  /** Keep the suitcase upright under the right hand. */
+  _placeSuitcase(slot) {
+    const hand = slot.bones.RightHand;
+    if (!hand) return;
+    slot.root.updateMatrixWorld(true);
+    const p = hand.getWorldPosition(this._v1);
+    slot.root.worldToLocal(p);
+    slot.acc.suitcase.position.copy(p);
+    slot.acc.suitcase.position.x -= 0.1; // clear of the hip and the drape
   }
 
   /** Rotate bone `name` relative to rest pose by `aX` around body +X, `aY` around +Y, `aZ` around +Z. */
@@ -249,6 +852,9 @@ export class HumanModelPool {
     const { Hips } = slot.bones;
     const hMeta = slot.restMeta.Hips;
     const tuck = slot.armTuck;
+    const W = slot.dress?.walk ?? { arm: 0.36, stride: 0.44, sway: 0.012, stoop: 0 };
+    const suitcase = slot.dress?.carry === 'suitcase';
+    const bundle = slot.dress?.carry === 'bundle';
 
     if (mode === 'sit') {
       if (Hips && hMeta) {
@@ -256,7 +862,7 @@ export class HumanModelPool {
       }
       const look = 0.14 * Math.sin(t * 0.45 + hash);
       this._rot(slot, 'Hips', 0, 0, 0);
-      this._rot(slot, 'Spine', -0.06, 0, 0);
+      this._rot(slot, 'Spine', -0.06 - W.stoop * 0.5, 0, 0);
       this._rot(slot, 'Spine1', -0.04, 0, 0);
       this._rot(slot, 'Head', 0.04, look, 0);
       // Thighs forward ~85 deg, knees bent ~85 deg down
@@ -281,9 +887,9 @@ export class HumanModelPool {
         Hips.position.set(hMeta.restPos.x + sway, hMeta.restPos.y, hMeta.restPos.z);
       }
       this._rot(slot, 'Hips', 0, 0, sway * 0.6);
-      this._rot(slot, 'Spine', 0, look * 0.2, -sway * 0.4);
-      this._rot(slot, 'Spine1', 0, 0, 0);
-      this._rot(slot, 'Head', 0.02 * Math.sin(t * 0.7 + hash), look, 0);
+      this._rot(slot, 'Spine', W.stoop * 0.8, look * 0.2, -sway * 0.4);
+      this._rot(slot, 'Spine1', W.stoop * 0.4, 0, 0);
+      this._rot(slot, 'Head', 0.02 * Math.sin(t * 0.7 + hash) - W.stoop * 0.6, look, 0);
       this._rot(slot, 'LeftUpLeg', 0, 0, 0.02);
       this._rot(slot, 'RightUpLeg', 0, 0, -0.02);
       this._rot(slot, 'LeftLeg', 0.04, 0, 0);
@@ -291,28 +897,34 @@ export class HumanModelPool {
       this._rot(slot, 'LeftFoot', 0, 0, 0);
       this._rot(slot, 'RightFoot', 0, 0, 0);
       this._rot(slot, 'LeftArm', -0.06, 0, tuck);
-      this._rot(slot, 'RightArm', -0.06, 0, -tuck);
+      this._rot(slot, 'RightArm', suitcase ? 0 : -0.06, 0, -tuck * (suitcase ? 1.08 : 1));
       this._rot(slot, 'LeftForeArm', -0.18 - 0.05 * Math.sin(t * 0.6 + hash), 0, 0);
-      this._rot(slot, 'RightForeArm', -0.18 + 0.05 * Math.sin(t * 0.6 + hash), 0, 0);
+      this._rot(slot, 'RightForeArm', suitcase ? -0.04 : -0.18 + 0.05 * Math.sin(t * 0.6 + hash), 0, 0);
+      if (bundle) {
+        // Steadying the bundle on the head with the left hand
+        this._rot(slot, 'LeftArm', -0.2, 0, -0.95);
+        this._rot(slot, 'LeftForeArm', -1.9, 0, 0);
+      }
       return;
     }
 
-    // Walking gait synchronized with stride phase `ph`
+    // Walking gait synchronized with stride phase `ph`, in the passenger's own style
     const sw = Math.sin(ph);
-    const bob = Math.abs(Math.cos(ph)) * 0.026;
+    const bob = Math.abs(Math.cos(ph)) * 0.024;
     if (Hips && hMeta) {
-      Hips.position.set(hMeta.restPos.x + sw * 0.012, hMeta.restPos.y + bob, hMeta.restPos.z);
+      Hips.position.set(hMeta.restPos.x + sw * W.sway, hMeta.restPos.y + bob, hMeta.restPos.z);
     }
-    this._rot(slot, 'Hips', 0, sw * 0.06, sw * 0.02);
-    this._rot(slot, 'Spine', -0.03, -sw * 0.05, 0);
-    this._rot(slot, 'Spine1', 0, -sw * 0.04, 0);
-    this._rot(slot, 'Head', 0.02, sw * 0.03, 0);
+    this._rot(slot, 'Hips', 0, sw * 0.06, sw * (0.02 + W.sway));
+    this._rot(slot, 'Spine', -0.03 + W.stoop, -sw * 0.05, 0);
+    this._rot(slot, 'Spine1', W.stoop * 0.5, -sw * 0.04, 0);
+    this._rot(slot, 'Head', 0.02 - W.stoop * 0.7, sw * 0.03, 0);
 
     // Legs: thigh swings forward (-X) and backward (+X), knee bends backward (+X) on swing-through
-    const lHip = -sw * 0.44;
-    const rHip = sw * 0.44;
-    const lKnee = 0.08 + Math.max(0, -Math.cos(ph)) * 0.68;
-    const rKnee = 0.08 + Math.max(0, Math.cos(ph)) * 0.68;
+    const lHip = -sw * W.stride;
+    const rHip = sw * W.stride;
+    const k = W.stride / 0.44;
+    const lKnee = 0.08 + Math.max(0, -Math.cos(ph)) * 0.68 * k;
+    const rKnee = 0.08 + Math.max(0, Math.cos(ph)) * 0.68 * k;
     this._rot(slot, 'LeftUpLeg', lHip, 0, 0);
     this._rot(slot, 'RightUpLeg', rHip, 0, 0);
     this._rot(slot, 'LeftLeg', lKnee, 0, 0);
@@ -320,25 +932,31 @@ export class HumanModelPool {
     this._rot(slot, 'LeftFoot', -lKnee * 0.35 + sw * 0.14, 0, 0);
     this._rot(slot, 'RightFoot', -rKnee * 0.35 - sw * 0.14, 0, 0);
 
-    // Arms: relaxed alongside torso (`tuck`) and swing opposite to legs
-    const lArm = sw * 0.36;
-    const rArm = -sw * 0.36;
+    // Arms: relaxed alongside the torso and swing opposite to the legs; a suitcase arm hangs still
+    const lArm = sw * W.arm;
+    const rArm = suitcase ? 0.02 * sw : -sw * W.arm;
     this._rot(slot, 'LeftArm', lArm, 0, tuck);
-    this._rot(slot, 'RightArm', rArm, 0, -tuck);
+    this._rot(slot, 'RightArm', rArm, 0, -tuck * (suitcase ? 1.08 : 1));
     this._rot(slot, 'LeftForeArm', -0.22 - Math.max(0, -sw) * 0.28, 0, 0);
-    this._rot(slot, 'RightForeArm', -0.22 - Math.max(0, sw) * 0.28, 0, 0);
+    this._rot(slot, 'RightForeArm', suitcase ? -0.04 : -0.22 - Math.max(0, sw) * 0.28, 0, 0);
+    if (bundle) {
+      this._rot(slot, 'LeftArm', -0.2, 0, -0.95);
+      this._rot(slot, 'LeftForeArm', -1.9, 0, 0);
+    }
   }
 
   dispose() {
     this.disposed = true;
     for (const group of Object.values(this.slots)) {
       for (const s of group) {
-        s.topMat?.dispose();
-        s.bottomMat?.dispose();
+        for (const m of Object.values(s.mats)) m.dispose();
+        for (const m of Object.values(s.accMat)) m.dispose();
         this.container.remove(s.root);
       }
       group.length = 0;
     }
+    for (const t of this.textures.values()) t?.dispose();
+    this.textures.clear();
     this.sticky.clear();
     this.usedThisFrame.clear();
     this.ktx2Loader.dispose();
