@@ -124,7 +124,7 @@ export function buildCrowd({ groups, materials, fobJourneys, humans = null, life
     for (let k = 0; k < loops; k++) {
       const pts = Array.from({ length: 5 }, () => [x0 + 6 + r() * (x1 - x0 - 12), y0 + 10 + r() * (y1 - y0 - 20), 0.1]);
       const rt = route([...pts, pts[0]], false);
-      routes.push({ rt, n: Math.max(2, Math.round(rt.totalLen / 10)), width: 3, area: 'HALL' });
+      routes.push({ rt, n: Math.max(2, Math.round(rt.totalLen / 10)), width: 3, area: id.startsWith('HA') ? 'HOLD' : 'HALL' });
     }
   }
 
@@ -198,7 +198,7 @@ export function buildCrowd({ groups, materials, fobJourneys, humans = null, life
   }
   /** Scenario load per area (null = ambient crowd), and how fast people can walk there. */
   let load = null;
-  const pace = { HALL: 1, FOB: 1, PF1: 1, PF23: 1, PF4: 1 };
+  const pace = { HALL: 1, FOB: 1, PF1: 1, PF23: 1, PF4: 1, HOLD: 1 };
   let walkK = 1;
 
   // ---- One InstancedMesh per part ----
@@ -484,7 +484,9 @@ export function buildCrowd({ groups, materials, fobJourneys, humans = null, life
     }
     for (const p of people) {
       const l = load?.[p.area] ?? 0;
-      p.on = !load ? !p.still : p.still ? p.rank < Math.min(1, l) : p.rank < Math.min(1, 0.25 + l * 1.25);
+      // Holding areas not in use stay empty; elsewhere a quarter of the walkers are always about
+      const base = p.area === 'HOLD' ? 0 : 0.25;
+      p.on = !load ? !p.still : p.still ? p.rank < Math.min(1, l) : p.rank < Math.min(1, base + l * 1.25);
     }
   };
 

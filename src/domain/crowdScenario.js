@@ -30,6 +30,28 @@ export const ASSUMPTIONS = Object.freeze({
   note: 'ENGINEERING REFERENCE REQUIRED – NOT VERIFIED',
 });
 
+/**
+ * When the model warns about waiting times and flow (planning assumptions — ENGINEERING REFERENCE
+ * REQUIRED – NOT VERIFIED):
+ *   - long wait: at least `longWaitPeople` people waiting on a platform or in the holding areas
+ *     for more than `longWaitMin` minutes; slow moving: average time in the halls / on the bridges
+ *     above `slowMin` minutes
+ *   - sudden rise: an area's occupancy up by `surgePts` points of its capacity within 5 minutes
+ *   - two-way crowding: both directions on the bridges each above `twoWayShare` of the bridges'
+ *     walking capacity, and together above `twoWayTotal`
+ * The same warning for the same place is repeated at most every `repeatS` seconds.
+ */
+export const WATCH = Object.freeze({
+  longWaitMin: 40,
+  longWaitPeople: 200,
+  slowMin: Object.freeze({ HALL: 20, FOB: 5 }),
+  surgePts: 40,
+  surgeWindowS: 300,
+  twoWayShare: 0.25,
+  twoWayTotal: 0.7,
+  repeatS: 1800,
+});
+
 /** Simulated seconds per real second while running. */
 export const SIM_SPEED = 10;
 
@@ -126,6 +148,22 @@ const PLATFORM_AREAS = [
   ['PF4', 'PF4'],
 ].filter(([z]) => plat(z));
 const boxArea = (x0, y0, x1, y1) => (x1 - x0) * (y1 - y0) * KY;
+
+/**
+ * Pilgrim holding areas outside the station (where the plan has them, e.g. Nashik Road): people
+ * arriving from the road can be held there and let through to the platforms in batches. They are
+ * outside the station, so they do not count towards the station's capacity or "inside".
+ */
+const HOLD_BOXES = AREAS.filter((a) => /^HA\d/.test(a[0]));
+export const HOLDING = HOLD_BOXES.length
+  ? Object.freeze({ id: 'HOLD', name: 'Holding areas', zone: HOLD_BOXES[0][0], m2: Math.round(HOLD_BOXES.reduce((s, a) => s + boxArea(a[1], a[2], a[3], a[4]), 0)) })
+  : null;
+/** Entry the holding areas lead into (people let through are counted there). */
+const HOLD_GATE = GATES.find((g) => /^HA\d/.test(g.zone))?.id ?? null;
+/** Letting people through: full holding areas empty in about this many minutes (steady batches). */
+const RELEASE_MIN = 20;
+/** People let through per second (a steady share of the holding areas' capacity). */
+const releaseRate = (H) => H.cap / (RELEASE_MIN * 60);
 
 /** Walkable areas (m²) of the station, measured from the plan. */
 export function stationAreas() {
@@ -247,6 +285,19 @@ export function createScenario(params = {}) {
     /** Stampede forecasts waiting for their train: did the platform actually go over? */
     pending: [],
     rot: 0,
+    /** People per second right now (smoothed over about a minute): each gate, and both ways on the bridges. */
+    rate: { gateIn: Object.fromEntries(GATES.map((g) => [g.id, 0])), gateOut: Object.fromEntries(GATES.map((g) => [g.id, 0])), up: 0, out: 0 },
+    /** People leaving each area per second (smoothed over 10 minutes): gives the average time spent there. */
+    leave: Object.fromEntries(areas.map((a) => [a.id, 0])),
+    /** Waiting passengers on each platform face by the time they started waiting (oldest first). */
+    queue: Object.fromEntries(TRAIN_PLATFORMS.map((t) => [t.id, []])),
+    /** People in each area every 30 s over the last few minutes (sudden-rise check). */
+    hist: [],
+    /** Busiest moment of each area, the station ('STATION') and the holding areas: { pct, t, people }. */
+    peak: {},
+    twoWay: false,
+    /** Holding areas: 'off' not in use · 'hold' people arriving wait there · 'release' let through in batches. */
+    hold: HOLDING ? { mode: 'off', people: 0, cap: Math.max(1, Math.round((p.capacity * HOLDING.m2) / total)), since: 0, queue: [] } : null,
   };
   // Start the situation part-filled (startPct of each area), so its effect shows at once;
   // with a focus, only the chosen areas start at the chosen level
@@ -260,6 +311,7 @@ export function createScenario(params = {}) {
     s.fobIn[t.id] = (cap.FOB * f('FOB') * 0.5) / TRAIN_PLATFORMS.length;
     s.waiting[t.id] = (cap[t.area] * f(t.area) * 0.8) / shared;
     s.alighted[t.id] = (cap[t.area] * f(t.area) * 0.2) / shared;
+    addCohort(s.queue[t.id], 0, s.waiting[t.id]);
   }
   s.initial = Object.values(areaCounts(s)).reduce((a, b) => a + b, 0);
   for (const a of s.areas) s.lastLevel[a.id] = 'normal';
@@ -358,6 +410,7 @@ export function updateParams(s, params) {
   if (params.capacity !== undefined) {
     const total = s.areas.reduce((a, b) => a + b.m2, 0);
     for (const a of s.areas) a.cap = Math.max(1, Math.round((s.params.capacity * a.m2) / total));
+    if (s.hold) s.hold.cap = Math.max(1, Math.round((s.params.capacity * HOLDING.m2) / total));
   }
   // Future trains take the new numbers
   s.trains = s.trains.filter((t) => t.extra || t.tArr - TRAIN_APPROACH_S <= s.t || !regenerate);
@@ -392,6 +445,28 @@ export function setHoldEntry(s, on) {
   alert(s, 'info', on ? 'Entry held' : 'Gates reopened', 'All gates', on ? 'No one enters from outside for now; train passengers still arrive.' : 'People are entering at the gates again.', null);
 }
 
+/**
+ * Holding areas (where the station has them): 'hold' — people arriving from the road wait there;
+ * 'release' — let them through to the platforms in batches (goes back to 'off' once empty).
+ * @param {'hold' | 'release'} mode
+ */
+export function setHolding(s, mode) {
+  const H = s.hold;
+  if (!H || H.mode === mode) return;
+  if (mode === 'release' && H.people < 1) mode = 'off';
+  H.mode = mode;
+  if (mode === 'hold') {
+    H.since = s.t;
+    alert(s, 'info', 'Holding areas in use', HOLDING.name, `People arriving from the road now wait in the holding areas (room for about ${fmtN(H.cap)}). They go on to the platforms when you let them through.`, 'HOLD', { people: Math.round(H.people), cap: H.cap, pct: pctOf(H.people, H.cap) });
+  } else if (mode === 'release') {
+    alert(s, 'info', 'Letting people through', HOLDING.name, `About ${fmtN(H.people)} people walk on to the platforms in batches over the next ${clearMinutes(H)} minutes.`, 'HOLD', { people: Math.round(H.people), cap: H.cap, pct: pctOf(H.people, H.cap) });
+  }
+}
+
+const pctOf = (n, cap) => Math.round((n / Math.max(1, cap)) * 100);
+/** Minutes until the holding areas are empty when letting people through. */
+const clearMinutes = (H) => Math.max(1, Math.ceil(H.people / (releaseRate(H) * 60)));
+
 const fmtN = (n) => Math.round(n).toLocaleString('en-IN');
 
 /** Add an alert to the timeline. */
@@ -406,6 +481,14 @@ const ACTIONS = {
   'Extra crowded train': 'Announce platform early',
   'Train running late': 'Announce delay',
   'Two trains together': 'Staff PF-2 / 3 stairs',
+  'Sudden rise': 'Slow the flow towards it',
+  'Two-way crowding': 'One side per direction',
+  'Long wait': 'Announce, give water',
+  'Slow moving': 'Check for a blockage',
+  'Holding areas in use': 'Hold arrivals outside',
+  'Letting people through': 'Release in batches',
+  'Holding areas full': 'Let a batch through',
+  'Holding areas empty': 'No action',
 };
 const actionFor = (type, pct) =>
   ACTIONS[type] ?? (type.startsWith('Station') ? (pct >= 80 ? 'Regulate gates, use holding areas' : 'Watch on CCTV') : 'Watch on CCTV');
@@ -428,6 +511,49 @@ const areaOf = (pf) => TRAIN_PLATFORMS.find((t) => t.id === pf)?.area ?? 'PF1';
 /** Move a share of `from` towards its next place, settling over `tau` seconds. */
 const drain = (stock, dt, tau) => Math.min(stock, (stock * dt) / tau);
 
+/** Smoothed rate (per second) of `amount` moved in `dt`, over about `tau` seconds. */
+const ema = (rate, amount, dt, tau) => rate + (amount / dt - rate) * Math.min(1, dt / tau);
+/** People per second → people per minute, rounded. */
+const perMin = (rate) => Math.round(rate * 60);
+
+/** Add people who start waiting at time `t` (joined to the last group if within a minute). */
+function addCohort(list, t, n) {
+  if (!(n > 0)) return;
+  const last = list[list.length - 1];
+  if (last && t - last.t < 60) last.n += n;
+  else list.push({ t, n });
+}
+
+/** Take `n` waiting people away, those waiting longest first. */
+function takeCohort(list, n) {
+  let left = n;
+  while (left > 1e-9 && list.length) {
+    const c = list[0];
+    const k = Math.min(c.n, left);
+    c.n -= k;
+    left -= k;
+    if (c.n <= 1e-6) list.shift();
+  }
+}
+
+/** Average and longest wait (s) of a waiting group, and how many have waited `limitS` or more. */
+function cohortStats(list, now, limitS) {
+  let n = 0;
+  let age = 0;
+  let over = 0;
+  let longest = 0;
+  for (const c of list) {
+    n += c.n;
+    age += c.n * (now - c.t);
+    if (now - c.t >= limitS) over += c.n;
+    if (!longest && c.n >= 0.5) longest = now - c.t;
+  }
+  return { n, avgS: n >= 1 ? age / n : 0, longestS: longest, over };
+}
+
+/** Share of the bridges' walking capacity open (one bridge closed in the 'fobClosed' event). */
+const fobOpenShare = (s) => (s.params.events?.fobClosed && FOBS.length > 1 ? (FOBS.length - 1) / FOBS.length : 1);
+
 /**
  * Advance the simulation by `dt` simulated seconds (pure model; call in small steps).
  * @param {ReturnType<typeof createScenario>} s
@@ -438,11 +564,34 @@ export function step(s, dt) {
   const P = s.params;
   const ids = TRAIN_PLATFORMS.map((t) => t.id);
 
-  // Gates: people come in unless entry is held
-  const inflow = s.holdEntry ? 0 : (P.entryPerMin / 60) * dt;
-  s.hallIn += inflow;
-  s.entered += inflow;
-  for (const g of GATES) s.gateIn[g.id] += inflow * g.inShare;
+  // Gates: people come in unless entry is held. With the holding areas in use, people arriving
+  // wait there (outside the station) and come in when they are let through.
+  const arriving = s.holdEntry ? 0 : (P.entryPerMin / 60) * dt;
+  let inflow = arriving;
+  let released = 0;
+  const H = s.hold;
+  if (H) {
+    if (H.mode === 'hold') {
+      const take = Math.min(arriving, Math.max(0, H.cap - H.people));
+      H.people += take;
+      addCohort(H.queue, s.t, take);
+      inflow -= take;
+    } else if (H.people > 0) {
+      released = Math.min(H.people, releaseRate(H) * dt);
+      H.people -= released;
+      takeCohort(H.queue, released);
+    }
+  }
+  s.hallIn += inflow + released;
+  s.entered += inflow + released;
+  /** People through each gate this step, in and out. */
+  const gIn = {};
+  for (const g of GATES) {
+    gIn[g.id] = inflow * g.inShare + (HOLD_GATE ? (g.id === HOLD_GATE ? released : 0) : released * g.inShare);
+    s.gateIn[g.id] += gIn[g.id];
+  }
+  /** People leaving each area this step (for the average time spent there). */
+  const left = Object.fromEntries(s.areas.map((a) => [a.id, 0]));
 
   // Each person heads for the platform of an upcoming train (the next two that they can reach)
   // (with a focus, most head for the focused platforms' trains)
@@ -454,7 +603,7 @@ export function step(s, dt) {
   const wSum = weight.reduce((a, b) => a + b, 0);
 
   // FOB walking capacity is shared by both directions (each gets half; spare half goes across)
-  const budget = fobFlowPerS() * (P.events?.fobClosed ? (FOBS.length - 1) / FOBS.length : 1) * dt;
+  const budget = fobFlowPerS() * fobOpenShare(s) * dt;
   const totalAlighted = ids.reduce((a, pf) => a + s.alighted[pf], 0);
   const wantUp = drain(s.hallIn, dt, 150);
   const wantOut = drain(totalAlighted, dt, 90);
@@ -468,9 +617,16 @@ export function step(s, dt) {
     const m = drain(s.fobIn[pf], dt, 90);
     s.fobIn[pf] -= m;
     s.waiting[pf] += m;
+    addCohort(s.queue[pf], s.t, m);
+    left.FOB += m;
   }
   // Alighted passengers walk to a FOB, cross it and leave by the gates
-  for (const pf of ids) if (totalAlighted > 0) s.alighted[pf] -= (out * s.alighted[pf]) / totalAlighted;
+  for (const pf of ids) {
+    if (totalAlighted <= 0) continue;
+    const k = (out * s.alighted[pf]) / totalAlighted;
+    s.alighted[pf] -= k;
+    left[areaOf(pf)] += k;
+  }
   s.fobOut += out;
   const down = drain(s.fobOut, dt, 90);
   s.fobOut -= down;
@@ -478,7 +634,16 @@ export function step(s, dt) {
   const gone = drain(s.hallOut, dt, 120);
   s.hallOut -= gone;
   s.exited += gone;
+  left.HALL += up + gone;
+  left.FOB += down;
   for (const g of GATES) s.gateOut[g.id] += gone * g.outShare;
+  // Flow right now: each gate both ways, and the bridges towards the platforms and towards the exits
+  for (const g of GATES) {
+    s.rate.gateIn[g.id] = ema(s.rate.gateIn[g.id], gIn[g.id], dt, 60);
+    s.rate.gateOut[g.id] = ema(s.rate.gateOut[g.id], gone * g.outShare, dt, 60);
+  }
+  s.rate.up = ema(s.rate.up, up, dt, 60);
+  s.rate.out = ema(s.rate.out, out, dt, 60);
 
   // Trains: arrive (passengers get off, waiting passengers board), then depart
   for (const t of s.trains) {
@@ -490,6 +655,8 @@ export function step(s, dt) {
       s.offTrains += t.alight;
       const board = t.takes === false ? 0 : s.waiting[t.platform] * P.boardShare;
       s.waiting[t.platform] -= board;
+      takeCohort(s.queue[t.platform], board);
+      left[areaOf(t.platform)] += board;
       s.exited += board;
       s.onTrains += board;
       t.board = board;
@@ -500,10 +667,23 @@ export function step(s, dt) {
       s.trainsDeparted++;
     }
   }
+  for (const a of s.areas) s.leave[a.id] = ema(s.leave[a.id], left[a.id] ?? 0, dt, 600);
   s.t += dt;
   // Keep the train list and the log short (recent departures stay for the trains list)
   s.trains = s.trains.filter((t) => !t.gone || t.tArr + 1800 > s.t);
   if (s.log.length > 30) s.log.splice(0, s.log.length - 30);
+  // People in each area every 30 s, kept for the last few minutes
+  if (!s.hist.length || s.t - s.hist[s.hist.length - 1].t >= 30) {
+    s.hist.push({ t: s.t, c: areaCounts(s) });
+    s.hist = s.hist.filter((h) => h.t >= s.t - WATCH.surgeWindowS - 30);
+  }
+  // Holding areas emptied by letting people through: no longer in use
+  if (H && H.mode === 'release' && H.people < 1) {
+    H.people = 0;
+    H.queue.length = 0;
+    H.mode = 'off';
+    alert(s, 'info', 'Holding areas empty', HOLDING.name, 'Everyone held there has gone on to the platforms.', 'HOLD');
+  }
   checkAlerts(s);
 }
 
@@ -598,6 +778,152 @@ function checkAlerts(s) {
       s.pending.push({ alertId: s.alertSeq, k: t.k, area: area.id });
     }
   }
+
+  watchTimeAndFlow(s, counts, inside);
+}
+
+/** Whether a warning of this key was given within the last `quietS` seconds (else note it now). */
+function quiet(s, key, quietS) {
+  if (s.t - (s.warned[key] ?? -1e9) < quietS) return true;
+  s.warned[key] = s.t;
+  return false;
+}
+
+/** Note the busiest moment of something. */
+function notePeak(s, id, people, cap) {
+  const pct = pctOf(people, cap);
+  if (pct > (s.peak[id]?.pct ?? -1)) s.peak[id] = { pct, t: s.t, people: Math.round(people) };
+}
+
+/**
+ * Waiting times, sudden rises, two-way crowding on the bridges and the holding areas; also notes
+ * the busiest moments for the report.
+ */
+function watchTimeAndFlow(s, counts, inside) {
+  for (const a of s.areas) notePeak(s, a.id, counts[a.id], a.cap);
+  notePeak(s, 'STATION', inside, s.params.capacity);
+  const H = s.hold;
+  if (H) notePeak(s, 'HOLD', H.people, H.cap);
+
+  // Sudden rise: an area's occupancy up by surgePts points of its capacity within 5 minutes
+  const recent = s.hist.filter((h) => h.t >= s.t - WATCH.surgeWindowS);
+  if (recent.length >= 2) {
+    for (const a of s.areas) {
+      const low = Math.min(...recent.map((h) => h.c[a.id]));
+      const rise = pctOf(counts[a.id] - low, a.cap);
+      const pct = pctOf(counts[a.id], a.cap);
+      if (rise < WATCH.surgePts || pct < ASSUMPTIONS.levels[0] || quiet(s, `surge:${a.id}`, WATCH.repeatS)) continue;
+      const fromTrain = s.trains.some((t) => t.done && areaOf(t.platform) === a.id && s.t - t.tArr < WATCH.surgeWindowS);
+      alert(
+        s,
+        'crowded',
+        'Sudden rise',
+        a.name,
+        `People here went up from about ${fmtN(low)} to ${fmtN(counts[a.id])} in the last few minutes (${rise}% of its capacity).${fromTrain ? ' A train has just come in.' : ''} Suggested: slow down the flow towards it and keep the stairs and exits clear.`,
+        a.id,
+        { people: Math.round(counts[a.id]), cap: a.cap, pct, note: `+${rise}% in ${Math.round(WATCH.surgeWindowS / 60)} min` }
+      );
+    }
+  }
+
+  // Two-way crowding: people going to the platforms and people leaving trains meet on the bridges
+  const fobCap = fobFlowPerS() * fobOpenShare(s);
+  const { up, out } = s.rate;
+  s.twoWay = up >= WATCH.twoWayShare * fobCap && out >= WATCH.twoWayShare * fobCap && up + out >= WATCH.twoWayTotal * fobCap;
+  if (s.twoWay && !quiet(s, 'twoway', WATCH.repeatS)) {
+    const where = FOBS.length ? 'each bridge' : 'the crossing';
+    alert(
+      s,
+      'crowded',
+      'Two-way crowding',
+      FOB_NAME,
+      `People walking to the platforms (about ${perMin(up)} a minute) and people leaving trains (about ${perMin(out)} a minute) are meeting on the ${FOB_NAME.toLowerCase()}. Suggested: keep one side of ${where} for each direction and put staff at the stair heads.`,
+      'FOB',
+      { note: `${perMin(up)} to platforms · ${perMin(out)} leaving per min` }
+    );
+  }
+
+  // Holding areas full: people arriving now go straight into the station
+  if (H && H.mode === 'hold' && H.people >= H.cap * 0.98 && !quiet(s, 'hold:full', WATCH.repeatS)) {
+    alert(
+      s,
+      'crowded',
+      'Holding areas full',
+      HOLDING.name,
+      `The holding areas are full (about ${fmtN(H.people)} people). People arriving now go straight into the station. Suggested: let a batch through when the platforms have room, or hold entry at the gates.`,
+      'HOLD',
+      { people: Math.round(H.people), cap: H.cap, pct: pctOf(H.people, H.cap) }
+    );
+  }
+
+  // Waiting times (after the first ten minutes, once the figures have settled)
+  if (s.t < 600) return;
+  const limit = WATCH.longWaitMin * 60;
+  for (const t of TRAIN_PLATFORMS) {
+    const st = cohortStats(s.queue[t.id], s.t, limit);
+    const over = Math.min(st.over, s.waiting[t.id]);
+    if (over < WATCH.longWaitPeople || quiet(s, `wait:${t.id}`, WATCH.repeatS)) continue;
+    const next = s.trains.find((q) => !q.done && q.platform === t.id);
+    alert(
+      s,
+      'busy',
+      'Long wait',
+      t.name,
+      `About ${fmtN(over)} people have been waiting more than ${WATCH.longWaitMin} minutes (longest ${Math.round(st.longestS / 60)} min). ${next ? `Their next train is due in ${Math.max(1, Math.ceil((next.tArr - s.t) / 60))} min.` : 'No train is due here yet.'} Suggested: announce when their train is due; give water and shade.`,
+      t.area,
+      { note: `${fmtN(over)} waiting over ${WATCH.longWaitMin} min` }
+    );
+  }
+  if (H && H.mode === 'hold') {
+    const st = cohortStats(H.queue, s.t, limit);
+    if (st.over >= WATCH.longWaitPeople && !quiet(s, 'wait:HOLD', WATCH.repeatS)) {
+      alert(
+        s,
+        'busy',
+        'Long wait',
+        HOLDING.name,
+        `About ${fmtN(st.over)} people have been held for more than ${WATCH.longWaitMin} minutes (longest ${Math.round(st.longestS / 60)} min). Suggested: let a batch through when the platforms have room.`,
+        'HOLD',
+        { people: Math.round(H.people), cap: H.cap, pct: pctOf(H.people, H.cap), note: `${fmtN(st.over)} held over ${WATCH.longWaitMin} min` }
+      );
+    }
+  }
+  for (const a of s.areas) {
+    const slow = WATCH.slowMin[a.id];
+    const avgMin = avgMinutes(s, a.id, counts[a.id]);
+    if (!slow || avgMin == null || avgMin < slow || counts[a.id] < a.cap * 0.3 || quiet(s, `slow:${a.id}`, WATCH.repeatS)) continue;
+    alert(
+      s,
+      'busy',
+      'Slow moving',
+      a.name,
+      `People are taking about ${Math.round(avgMin)} minutes to get through (usually under ${slow}). Suggested: check for a blockage and open more stairs or gates.`,
+      a.id,
+      { people: Math.round(counts[a.id]), cap: a.cap, pct: pctOf(counts[a.id], a.cap) }
+    );
+  }
+}
+
+/** Average minutes people spend in a hall / bridge area (people there ÷ people leaving), or null early on. */
+function avgMinutes(s, id, people) {
+  const leave = s.leave[id] ?? 0;
+  if (s.t < 300 || leave < 0.01) return null;
+  return people / leave / 60;
+}
+
+/** Waiting time on a platform area (all its faces): average and longest, minutes. */
+function platformWait(s, areaId) {
+  let n = 0;
+  let age = 0;
+  let longest = 0;
+  for (const t of TRAIN_PLATFORMS) {
+    if (t.area !== areaId) continue;
+    const st = cohortStats(s.queue[t.id], s.t, Infinity);
+    n += st.n;
+    age += st.avgS * st.n;
+    longest = Math.max(longest, st.longestS);
+  }
+  return { avgMin: n >= 1 ? age / n / 60 : 0, longestMin: longest / 60 };
 }
 
 /** Run `seconds` of simulated time in 5 s steps (tests and fast-forward). */
@@ -648,8 +974,65 @@ export function snapshot(s) {
   const areas = s.areas.map((a) => {
     const people = Math.round(counts[a.id]);
     const pct = Math.round((people / a.cap) * 100);
-    return { id: a.id, name: a.name, people, cap: a.cap, pct, level: levelOf(pct) };
+    // Time spent there: waiting passengers on platforms (average and longest), passing through elsewhere
+    const isPlatform = TRAIN_PLATFORMS.some((t) => t.area === a.id);
+    const wait = isPlatform ? platformWait(s, a.id) : null;
+    const avg = isPlatform ? (s.t >= 300 ? wait.avgMin : null) : avgMinutes(s, a.id, counts[a.id]);
+    return {
+      id: a.id,
+      name: a.name,
+      people,
+      cap: a.cap,
+      pct,
+      level: levelOf(pct),
+      avgMin: avg == null ? null : Math.round(avg),
+      longestMin: wait && s.t >= 300 ? Math.round(wait.longestMin) : null,
+      peak: s.peak[a.id] ? { pct: s.peak[a.id].pct, clock: clockText(s.peak[a.id].t) } : null,
+    };
   });
+  const H = s.hold;
+  const held = H ? cohortStats(H.queue, s.t, Infinity) : null;
+  const holding = H
+    ? {
+        name: HOLDING.name,
+        zone: HOLDING.zone,
+        mode: H.mode,
+        people: Math.round(H.people),
+        cap: H.cap,
+        pct: pctOf(H.people, H.cap),
+        level: levelOf(pctOf(H.people, H.cap)),
+        avgMin: held.n >= 1 ? Math.round(held.avgS / 60) : null,
+        longestMin: held.n >= 1 ? Math.round(held.longestS / 60) : null,
+        releasePerMin: H.mode === 'release' ? perMin(releaseRate(H)) : 0,
+        clearMin: H.mode === 'release' ? clearMinutes(H) : null,
+        peak: s.peak.HOLD ? { pct: s.peak.HOLD.pct, clock: clockText(s.peak.HOLD.t) } : null,
+      }
+    : null;
+  const fobCap = fobFlowPerS() * fobOpenShare(s);
+  const flow = {
+    gates: GATES.map((g) => ({
+      id: g.id,
+      name: g.name,
+      side: g.side,
+      zone: g.zone,
+      use: g.use,
+      inPerMin: perMin(s.rate.gateIn[g.id]),
+      outPerMin: perMin(s.rate.gateOut[g.id]),
+      capPerMin: Math.round(gateCapacityPerHour(g) / 60),
+    })),
+    bridges: {
+      name: FOB_NAME,
+      count: FOBS.length,
+      toPlatforms: perMin(s.rate.up),
+      toExits: perMin(s.rate.out),
+      capPerMin: perMin(fobCap),
+      pct: pctOf(s.rate.up + s.rate.out, fobCap),
+      twoWay: s.twoWay,
+      closed: !!s.params.events?.fobClosed && FOBS.length > 1,
+    },
+  };
+  flow.inPerMin = flow.gates.reduce((a, g) => a + g.inPerMin, 0);
+  flow.outPerMin = flow.gates.reduce((a, g) => a + g.outPerMin, 0);
   const pct = Math.round((inside / s.params.capacity) * 100);
   const order = ['normal', 'busy', 'crowded', 'critical'];
   const worst = areas.reduce((w, a) => (order.indexOf(a.level) > order.indexOf(w.level) ? a : w), { level: levelOf(pct), name: 'Station', pct });
@@ -714,24 +1097,32 @@ export function snapshot(s) {
       })),
     alerts: s.alerts.map((a) => ({ ...a, no: a.id, clock: clockText(a.t) })).reverse(),
     events: { ...(s.params.events ?? {}) },
-    advice: adviceFor(worst, next, s.holdEntry),
+    advice: adviceFor(worst, next, s.holdEntry, holding),
     trains: trainStages(s),
     log: s.log.slice(-4).reverse(),
+    holding,
+    flow,
+    peak: s.peak.STATION ? { pct: s.peak.STATION.pct, people: s.peak.STATION.people, clock: clockText(s.peak.STATION.t) } : null,
+    params: { ...s.params, events: { ...(s.params.events ?? {}) } },
   };
 }
 
 /** Plain-language actions for station staff (operational suggestions, not a standard). */
-function adviceFor(worst, next, holdEntry) {
+function adviceFor(worst, next, holdEntry, holding) {
   const out = [];
+  const holdNow = holding && holding.mode !== 'hold';
   if (worst.level === 'critical') {
     out.push(holdEntry ? 'Entry is held at the gates — keep it held until the level drops' : 'Hold entry at the gates now');
     out.push(`Clear ${worst.name}: open all exits and FOB stairs, stop people stopping on stairs`);
     out.push('Send RPF / GRP staff to the FOB stair heads; announce on PA');
+    if (holdNow) out.push('Start using the holding areas for people arriving from the road');
   } else if (worst.level === 'crowded') {
     out.push(`${worst.name} is crowded — regulate entry and keep people moving`);
-    out.push('Use the holding areas to queue passengers before letting them up');
+    out.push(holdNow ? 'Start using the holding areas for people arriving from the road' : 'Use the holding areas to queue passengers before letting them up');
   } else if (worst.level === 'busy') {
     out.push('Busy — watch the FOB stairs and platform ends on CCTV');
+  } else if (holding?.mode === 'hold' && holding.people > 0) {
+    out.push(`Platforms have room — let a batch through from the holding areas (${holding.people.toLocaleString('en-IN')} waiting)`);
   }
   if (next && (next.level === 'critical' || next.level === 'crowded')) {
     out.push(`Train to ${next.name} in ${next.inMin} min will push it to ${next.projectedPct}% — announce early, staff the stairs`);

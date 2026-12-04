@@ -42,10 +42,19 @@ describe('routing and sign-in', () => {
 
   it('sends signed-out visitors on station and old addresses back to /', () => {
     render(<Root />);
-    for (const p of ['/nasik-road/2d', '/nasik-road/3d', '/panel', '/2d', '/3d']) {
+    for (const p of ['/nasik-road/2d', '/nasik-road/3d', '/nasik-road/summary', '/panel', '/2d', '/3d']) {
       go(p);
       expect(path()).toBe('/');
     }
+  });
+
+  it('opens the read-only crowd summary at /<station>/summary', () => {
+    signIn('admin@snredatas.com', 'admin@123');
+    render(<Root />);
+    go('/nasik-road/summary');
+    expect(screen.getByRole('heading', { name: 'Nasik Road' })).toBeInTheDocument();
+    expect(screen.getByText('No simulation running')).toBeInTheDocument();
+    expect(screen.queryByRole('switch', { name: '3D view' })).not.toBeInTheDocument();
   });
 
   it('maps /<station>/2d and /3d to the view mode and the switch updates the URL', () => {

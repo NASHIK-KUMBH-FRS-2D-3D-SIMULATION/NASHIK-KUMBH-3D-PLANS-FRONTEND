@@ -9,6 +9,7 @@ import { stationBySlug, stationPath } from '../data/station.js';
  *   /                     Login (signed in: straight on to the last station and view)
  *   /<station>/2d         Station panel, 2D plan        (e.g. /devlali/2d)
  *   /<station>/3d         Station panel, 3D digital twin (e.g. /nasik-road/3d)
+ *   /<station>/summary    Decision-maker summary, read only (follows the simulation in this browser)
  *   /<station>            → /<station>/2d
  *   /panel /2d /3d        Old addresses (also with ?station=) → the station's new address
  *   anything else         → the last station when signed in, otherwise /
@@ -27,7 +28,7 @@ export function normalizePath(p) {
  * What an address is.
  * @param {string} path
  * @param {string} [search]
- * @returns {{ kind: 'login' } | { kind: 'station', station: string, view: '2d' | '3d' } | { kind: 'redirect', to: string } | { kind: 'unknown' }}
+ * @returns {{ kind: 'login' } | { kind: 'station', station: string, view: '2d' | '3d' } | { kind: 'summary', station: string } | { kind: 'redirect', to: string } | { kind: 'unknown' }}
  */
 export function parseRoute(path, search = '') {
   const p = normalizePath(path);
@@ -45,6 +46,10 @@ export function parseRoute(path, search = '') {
     // Canonical spelling of the slug (an id or other case becomes the slug)
     if (parts[0] !== st.slug) return { kind: 'redirect', to: stationPath(st.id, parts[1]) };
     return { kind: 'station', station: st.id, view: parts[1] };
+  }
+  if (parts.length === 2 && parts[1] === 'summary') {
+    if (parts[0] !== st.slug) return { kind: 'redirect', to: `/${st.slug}/summary` };
+    return { kind: 'summary', station: st.id };
   }
   return { kind: 'unknown' };
 }

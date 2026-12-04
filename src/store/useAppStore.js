@@ -64,6 +64,7 @@ export const useAppStore = create((set) => ({
     walk: true,
     labels: true,
     heat: false,
+    flow: false,
   },
   detailsOpen: false,
   menuOpen: false,

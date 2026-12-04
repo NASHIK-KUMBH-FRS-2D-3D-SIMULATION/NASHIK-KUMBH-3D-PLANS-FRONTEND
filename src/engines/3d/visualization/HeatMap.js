@@ -52,8 +52,8 @@ function floors() {
     out.push({ area: slotArea[p.z], x0: p.x0, x1: p.x1, y0: p.y0, y1: p.y1, h: PH + 0.03 });
   }
   for (const f of FOBS) out.push({ area: 'FOB', x0: f.x - 3.5, x1: f.x + 3.5, y0: f.top, y1: f.bot, h: DT + 0.04 });
-  for (const [, x0, y0, x1, y1, kind] of AREAS) {
-    if (kind === 'pave' || kind === 'sand') out.push({ area: 'HALL', x0, x1, y0, y1, h: kind === 'sand' ? 0.12 : 0.11 });
+  for (const [id, x0, y0, x1, y1, kind] of AREAS) {
+    if (kind === 'pave' || kind === 'sand') out.push({ area: id.startsWith('HA') ? 'HOLD' : 'HALL', x0, x1, y0, y1, h: kind === 'sand' ? 0.12 : 0.11 });
   }
   for (const b of BLDS) if (b.indoor) out.push({ area: 'HALL', x0: b.x0, x1: b.x1, y0: b.y0, y1: b.y1, h: 0.07 });
   return out;

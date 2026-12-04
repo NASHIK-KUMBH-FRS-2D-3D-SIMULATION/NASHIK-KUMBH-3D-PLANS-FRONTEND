@@ -167,7 +167,7 @@ vec3 dcPose(vec3 p, float w) {
 export function buildDenseCrowd({ groups, materials, lifelike = null }) {
   const r = rng(77);
   /** @type {Record<string, Array<{ x: number, h: number, z: number, yaw: number, walk: [number, number] }>>} */
-  const cells = { PF1: [], PF23: [], PF4: [], FOB: [], HALL: [] };
+  const cells = { PF1: [], PF23: [], PF4: [], FOB: [], HALL: [], HOLD: [] };
   const band = { PF1: 'PF1', ISL: 'PF23', PF4: 'PF4' };
   const jitter = () => (r() - 0.5) * STEP * 0.45;
   const stepY = STEP / ZS;
@@ -215,7 +215,8 @@ export function buildDenseCrowd({ groups, materials, lifelike = null }) {
     for (let x = x0 + 3; x <= x1 - 3; x += STEP) {
       for (let y = y0 + 6; y <= y1 - 6; y += stepY) {
         const walks = r() < 0.35;
-        cells.HALL.push({
+        // The holding areas fill with the people held there (their own scenario area)
+        cells[id.startsWith('HA') ? 'HOLD' : 'HALL'].push({
           x: x + jitter(),
           h: 0.1,
           z: (y + jitter() / ZS) * ZS,

@@ -27,6 +27,7 @@ import { SceneManager } from './core/SceneManager.js';
 import { MemoryManager } from './optimization/MemoryManager.js';
 import { buildCrowd } from './simulation/CrowdSimulation.js';
 import { buildDenseCrowd } from './simulation/DenseCrowd.js';
+import { buildFlowLayer } from './simulation/FlowLayer.js';
 import { buildHeatMap } from './visualization/HeatMap.js';
 import { HumanModelPool } from './simulation/HumanModelPool.js';
 import { LifelikeCrowd } from './simulation/LifelikeCrowd.js';
@@ -93,6 +94,8 @@ export class Engine {
     this.dense = buildDenseCrowd({ ...deps, lifelike: this.lifelike });
     // Crowd heat map (persons/m² on every walkable floor), shown with the "Heat map" layer
     this.heat = buildHeatMap(deps);
+    // People per minute each way at the entries / exits and on the bridges, shown with the "Flow" layer
+    this.flowLayer = buildFlowLayer(deps);
     // Pins do not interrupt the fly-through; only the Follow switch stops it
     this.pins = new PinBuilder(this.scene, (z) => {
       if (!this.follow.active) this.events.onRegion?.(z);
@@ -229,6 +232,7 @@ export class Engine {
     this.crowd.update(dt, this.camera.position);
     this.dense.update(elapsed, this.camera.position);
     this.heat.update(dt, [this.crowd, live ? this.dense : null], live?.density ?? null, this.camera.position.y);
+    this.flowLayer.update(dt, live?.flow ?? null, this.camera.position);
     for (const car of this.fobs.lifts) {
       const { lo, hi, ph } = car.userData.lift;
       const s = (Math.sin(elapsed * 0.35 + ph) + 1) / 2;
@@ -354,7 +358,7 @@ export class Engine {
     this.focusSig = sig;
     this.focusKey = list.length ? sig : null;
     if (!list.length) {
-      this.setRoofsSeeThrough(!!this.layers.heat);
+      this.setRoofsSeeThrough(!!(this.layers.heat || this.layers.flow));
       this.net.setJointsVisible(!!this.layers.joints);
       return;
     }
@@ -485,7 +489,7 @@ export class Engine {
 
   /**
    * Roof sheets (shelters, FOBs, goods sheds, passages) see-through or solid: see-through while
-   * the crowd heat map is shown, so the floors under them read from above.
+   * the crowd heat map or the flow arrows are shown, so the floors and decks under them read from above.
    */
   setRoofsSeeThrough(on) {
     if (!this.roofMats) {
@@ -512,10 +516,10 @@ export class Engine {
   setLayers(layers) {
     const g = this.sceneMgr.groups;
     if (layers.fov !== undefined) g.fov.visible = layers.fov;
-    if (layers.heat !== undefined) {
-      this.heat.setVisible(layers.heat);
-      this.setRoofsSeeThrough(layers.heat);
-    }
+    if (layers.heat !== undefined) this.heat.setVisible(layers.heat);
+    if (layers.flow !== undefined) this.flowLayer.setVisible(layers.flow);
+    // Heat map and flow arrows lie on floors and bridge decks: roofs turn see-through for either
+    if (layers.heat !== undefined || layers.flow !== undefined) this.setRoofsSeeThrough(!!((layers.heat ?? this.layers.heat) || (layers.flow ?? this.layers.flow)));
     if (layers.joints !== undefined) this.net.setJointsVisible(layers.joints);
     if (layers.ofc !== undefined) g.ofc.visible = layers.ofc;
     if (layers.jb !== undefined) g.jb.visible = layers.jb;

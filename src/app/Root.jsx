@@ -1,6 +1,7 @@
 import { useEffect } from 'react';
 import { lastView, rememberView, STATION, STATION_ID, stationPath } from '../data/station.js';
 import { LoginScreen } from '../features/login/LoginScreen.jsx';
+import { SummaryView } from '../features/summary/SummaryView.jsx';
 import { useAppStore } from '../store/useAppStore.js';
 import { App } from './App.jsx';
 import { isSignedIn } from './auth.js';
@@ -39,6 +40,7 @@ const home = () => stationPath(STATION_ID, lastView());
  * Top-level routes (see router.js):
  *   /                          Login, or on to the last station when signed in
  *   /<station>/2d, /<station>/3d   Station panel (signed in only; otherwise back to /)
+ *   /<station>/summary         Decision-maker summary, read only (signed in only)
  *   old addresses              redirected to the new ones
  */
 export function Root() {
@@ -62,11 +64,13 @@ export function Root() {
 
   // Tab title: the project at sign-in, the station inside the panel
   useEffect(() => {
-    document.title = route.kind === 'login' ? 'Kumbh Railway Stations · CCTV Plans' : `${STATION.en} Railway Station`;
+    document.title =
+      route.kind === 'login' ? 'Kumbh Railway Stations · CCTV Plans' : route.kind === 'summary' ? `${STATION.en} · Crowd summary` : `${STATION.en} Railway Station`;
   }, [route.kind]);
 
   if (redirect || reload) return null;
   if (route.kind === 'login') return <LoginScreen />;
+  if (route.kind === 'summary') return <SummaryView />;
   return <PanelRoute view={route.view} />;
 }
 

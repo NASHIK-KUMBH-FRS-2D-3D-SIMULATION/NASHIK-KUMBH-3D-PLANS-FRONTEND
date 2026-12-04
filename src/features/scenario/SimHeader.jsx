@@ -5,6 +5,7 @@ import { ZM } from '../../data/zones.js';
 import { ASSUMPTIONS, defaultCapacity, PRESETS, TRAIN_PLATFORMS } from '../../domain/crowdScenario.js';
 import { useAppStore } from '../../store/useAppStore.js';
 import { Icon } from '../../ui/icons.jsx';
+import { HoldingCard } from './HoldingCard.jsx';
 import { crowdViewKind, scenarioRunner } from './scenarioRunner.js';
 
 const fmt = (n) => Math.round(n).toLocaleString('en-IN');
@@ -370,6 +371,7 @@ function SimMenu() {
                             </button>
                           </div>
                         </div>
+                        {snap.holding ? <HoldingCard h={snap.holding} /> : null}
                       </div>
                     </section>
                   ) : null}

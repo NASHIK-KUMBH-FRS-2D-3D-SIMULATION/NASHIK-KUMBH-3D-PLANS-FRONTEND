@@ -2,8 +2,10 @@ import {
   addSurgeTrain,
   areaCounts,
   createScenario,
+  HOLDING,
   PRESETS,
   setHoldEntry,
+  setHolding,
   SIM_SPEED,
   snapshot,
   step,
@@ -11,6 +13,7 @@ import {
   updateParams,
 } from '../../domain/crowdScenario.js';
 import { useAppStore } from '../../store/useAppStore.js';
+import { SIM_CHANNEL } from './summaryLink.js';
 
 /**
  * Runs the crowd scenario (SIMULATED) in real time, independent of 2D / 3D: the model advances
@@ -38,7 +41,29 @@ let raf = 0;
 let last = 0;
 let lastPush = 0;
 
-const push = () => useAppStore.getState().setScenarioSnap(sim ? snapshot(sim) : null);
+/**
+ * The latest snapshot also goes out on a browser channel, so a decision-maker view open in another
+ * window or tab of this browser follows the same run (no server: same browser only).
+ */
+const channel = typeof BroadcastChannel !== 'undefined' ? new BroadcastChannel(SIM_CHANNEL) : null;
+if (channel) {
+  // A view that has just opened asks for the current state
+  channel.onmessage = (e) => {
+    // Only the window running the simulation answers (other windows of the app load this module too)
+    if (e.data?.type === 'hello' && sim) channel.postMessage({ type: 'snap', snap: useAppStore.getState().scenarioSnap, scenario: shareable() });
+  };
+}
+/** The run's settings a remote view shows (no UI state). */
+const shareable = () => {
+  const sc = useAppStore.getState().scenario;
+  return { running: sc.running, paused: sc.paused, preset: sc.preset };
+};
+
+const push = () => {
+  const snap = sim ? snapshot(sim) : null;
+  useAppStore.getState().setScenarioSnap(snap);
+  channel?.postMessage({ type: 'snap', snap, scenario: shareable() });
+};
 
 function loop(now) {
   raf = requestAnimationFrame(loop);
@@ -95,6 +120,7 @@ export const scenarioRunner = {
   togglePause() {
     const st = useAppStore.getState();
     st.setScenario({ paused: !st.scenario.paused });
+    push();
   },
   /** Change numbers while running (future trains take them). */
   setParams(params) {
@@ -115,6 +141,13 @@ export const scenarioRunner = {
       push();
     }
   },
+  /** Holding areas: 'hold' people arriving there, or 'release' them to the platforms in batches. */
+  setHolding(mode) {
+    if (sim) {
+      setHolding(sim, mode);
+      push();
+    }
+  },
   /** For the 3D model each frame: trains on each platform line and each area's load (0–1+). */
   live() {
     if (!sim) return null;
@@ -131,6 +164,22 @@ export const scenarioRunner = {
     }
     // Modelled crowd density of each area, persons per m² (for the heat map)
     const density = Object.fromEntries(sim.areas.map((a) => [a.id, counts[a.id] / Math.max(1, a.m2)]));
-    return { trains: trainStages(sim), load, cover, density };
+    // Holding areas: filled in proportion to the people held there
+    const H = sim.hold;
+    if (H) {
+      load.HOLD = H.people / H.cap;
+      cover.HOLD = Math.min(0.92, load.HOLD);
+      density.HOLD = H.people / Math.max(1, HOLDING.m2);
+    }
+    // People per minute at each gate and both ways on the bridges (for the 3D flow arrows)
+    const r = sim.rate;
+    const flow = {
+      gates: Object.fromEntries(Object.keys(r.gateIn).map((id) => [id, { in: r.gateIn[id] * 60, out: r.gateOut[id] * 60 }])),
+      toPlatforms: r.up * 60,
+      toExits: r.out * 60,
+      twoWay: sim.twoWay,
+      closed: !!sim.params.events?.fobClosed,
+    };
+    return { trains: trainStages(sim), load, cover, density, flow };
   },
 };

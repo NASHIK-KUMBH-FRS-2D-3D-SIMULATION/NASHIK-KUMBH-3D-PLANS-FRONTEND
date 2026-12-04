@@ -157,6 +157,7 @@ const LAYER_GROUPS = [
   [
     ['walk', 'People', 'Passenger movement'],
     ['heat', 'Heat map', 'Crowd density on every platform, bridge deck and forecourt, persons per m² (3D, simulated crowd)', '3d'],
+    ['flow', 'Flow', 'Which way people are walking, and how many per minute, at every entry, exit and foot over bridge (3D, while a simulation runs)', '3d'],
     ['labels', 'Labels', 'Place and camera labels'],
   ],
 ];

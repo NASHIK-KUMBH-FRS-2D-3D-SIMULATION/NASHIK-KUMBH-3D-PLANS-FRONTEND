@@ -6,6 +6,7 @@ import { useAppStore } from '../../store/useAppStore.js';
 import { SceneSkeleton } from '../../ui/SceneSkeleton.jsx';
 import { CameraCard } from '../plan2d/CameraCard.jsx';
 import { STATION_ID } from '../../data/station.js';
+import { FlowKey } from './FlowKey.jsx';
 import { HeatLegend } from './HeatLegend.jsx';
 import { Compass, NavControls3D } from './NavControls3D.jsx';
 import { StreetView3D } from './StreetView3D.jsx';
@@ -185,8 +186,9 @@ export function Viewer3D() {
         </Compass>
       </div>
 
-      {/* Bottom-right dock, one row of equal-height tiles: heat key · Street View */}
-      <div className="dock3" role="group" aria-label="Heat map key and Street View">
+      {/* Bottom-right dock, one row of equal-height tiles: flow key · heat key · Street View */}
+      <div className="dock3" role="group" aria-label="Flow key, heat map key and Street View">
+        <FlowKey />
         <HeatLegend />
         <span className="dock-slot" ref={setDockSlot} />
       </div>

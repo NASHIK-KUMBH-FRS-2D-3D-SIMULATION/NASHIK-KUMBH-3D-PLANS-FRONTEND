@@ -1,8 +1,11 @@
 import { useEffect, useState } from 'react';
 import { GATES } from '../../data/gates.js';
-import { ASSUMPTIONS, FOCUS_AREAS, LEVEL_TEXT, levelOf, TRAIN_KINDS } from '../../domain/crowdScenario.js';
+import { ASSUMPTIONS, FOCUS_AREAS, HOLDING, LEVEL_TEXT, levelOf, TRAIN_KINDS, WATCH } from '../../domain/crowdScenario.js';
 import { useAppStore } from '../../store/useAppStore.js';
 import { Icon } from '../../ui/icons.jsx';
+import { openReport } from './report.js';
+import { HoldingCard } from './HoldingCard.jsx';
+import { openSummaryWindow } from './summaryLink.js';
 
 const fmt = (n) => Math.round(n).toLocaleString('en-IN');
 
@@ -11,10 +14,11 @@ const TABS = [
   { id: 'entries', label: 'Entries' },
   { id: 'exits', label: 'Exits' },
   { id: 'inside', label: 'Inside' },
+  { id: 'flow', label: 'Flow' },
   { id: 'trains', label: 'Trains' },
 ];
 
-const ZONE_OF_AREA = Object.fromEntries(FOCUS_AREAS.map((a) => [a.id, a.zone]));
+const ZONE_OF_AREA = Object.fromEntries([...FOCUS_AREAS.map((a) => [a.id, a.zone]), ...(HOLDING ? [[HOLDING.id, HOLDING.zone]] : [])]);
 /** Sides of the station the entries / exits are on, in the station's own words. */
 const SIDES = [...new Set(GATES.map((g) => g.side))];
 /** Occupancy in plain words, under the percentage. */
@@ -26,6 +30,129 @@ const Fill = ({ pct }) => (
     <i style={{ width: `${Math.min(100, pct)}%` }} />
   </span>
 );
+
+/** Minutes in plain words ("—" until the figure has settled). */
+const mins = (m) => (m == null ? '—' : m < 1 ? 'under 1 min' : `${m} min`);
+
+/** Time spent in an area: average (platforms: waiting for the train) and, on platforms, the longest wait. */
+const TimeCell = ({ a }) => (
+  <td className="n tm-here">
+    {mins(a.avgMin)}
+    {a.longestMin != null && a.longestMin > 0 ? <small>longest {a.longestMin} min</small> : null}
+  </td>
+);
+
+/**
+ * Flow (tender: "directional flow detection", "conflict situation"): people per minute on the
+ * bridges in each direction, and at every entry / exit, right now.
+ */
+function FlowView({ flow }) {
+  const go = useAppStore((s) => s.setCurrentRegion);
+  const b = flow.bridges;
+  const share = (n) => Math.round((n / Math.max(1, b.capPerMin)) * 100);
+  return (
+    <>
+      <div className={`flow-state ${b.twoWay ? 'warn' : ''}`}>
+        <Icon name={b.twoWay ? 'alert' : 'flow'} size="sm" />
+        <span>
+          <b>{b.twoWay ? 'Two-way crowding on the bridges' : `${b.name}: moving freely`}</b>
+          <small>
+            {b.twoWay
+              ? 'People going to the platforms and people leaving trains are meeting. Keep one side of each bridge for each direction.'
+              : `${b.pct}% of their walking capacity in use${b.closed ? ' · one bridge closed' : ''}.`}
+          </small>
+        </span>
+      </div>
+      <table className="dt">
+        <thead>
+          <tr>
+            <th>{b.name}</th>
+            <th className="n">People / min</th>
+            <th className="n">Of capacity</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>
+              <span className="dir in" aria-hidden="true">
+                ➜
+              </span>
+              Towards the platforms
+            </td>
+            <td className="n">{fmt(b.toPlatforms)}</td>
+            <td className="n occ">
+              <span className={`pc lv-${levelOf(share(b.toPlatforms) * 2)}`}>{share(b.toPlatforms)}%</span>
+              <Fill pct={share(b.toPlatforms) * 2} />
+            </td>
+          </tr>
+          <tr>
+            <td>
+              <span className="dir out" aria-hidden="true">
+                ➜
+              </span>
+              Leaving, towards the exits
+            </td>
+            <td className="n">{fmt(b.toExits)}</td>
+            <td className="n occ">
+              <span className={`pc lv-${levelOf(share(b.toExits) * 2)}`}>{share(b.toExits)}%</span>
+              <Fill pct={share(b.toExits) * 2} />
+            </td>
+          </tr>
+        </tbody>
+        <tfoot>
+          <tr className="total">
+            <td>Both ways</td>
+            <td className="n">
+              {fmt(b.toPlatforms + b.toExits)}
+              <small className="sub">of {fmt(b.capPerMin)}</small>
+            </td>
+            <td className="n occ">
+              <span className={`pc lv-${levelOf(b.pct)}`}>{b.pct}%</span>
+              <Fill pct={b.pct} />
+            </td>
+          </tr>
+        </tfoot>
+      </table>
+
+      <table className="dt flow-t">
+        <thead>
+          <tr>
+            <th>Entry / exit</th>
+            <th className="n">Coming in / min</th>
+            <th className="n">Going out / min</th>
+          </tr>
+        </thead>
+        {SIDES.map((side) => (
+          <tbody key={side}>
+            <tr className="grp">
+              <th colSpan={3}>{side}</th>
+            </tr>
+            {flow.gates
+              .filter((g) => g.side === side)
+              .map((g) => (
+                <tr key={g.id} className="link-row" tabIndex={0} title="Show on the map" onClick={() => go(g.zone)} onKeyDown={(e) => e.key === 'Enter' && go(g.zone)}>
+                  <td>{g.name}</td>
+                  <td className="n">{g.use === 'out' ? <span className="muted">exit only</span> : fmt(g.inPerMin)}</td>
+                  <td className="n">{g.use === 'in' ? <span className="muted">entry only</span> : fmt(g.outPerMin)}</td>
+                </tr>
+              ))}
+          </tbody>
+        ))}
+        <tfoot>
+          <tr className="total">
+            <td>All entries and exits</td>
+            <td className="n">{fmt(flow.inPerMin)}</td>
+            <td className="n">{fmt(flow.outPerMin)}</td>
+          </tr>
+        </tfoot>
+      </table>
+      <p className="dr-foot">
+        People per minute over the last minute (simulated). Turn on the <b>Flow</b> layer to see the arrows on the 3D model. Two-way crowding is flagged when both directions are busy at once
+        (each over {Math.round(WATCH.twoWayShare * 100)}% and together over {Math.round(WATCH.twoWayTotal * 100)}% of the bridges' capacity — assumption, not verified).
+      </p>
+    </>
+  );
+}
 
 /** Entries or exits: location, its capacity per hour and how many have passed so far. */
 function GateTable({ rows, total, countLabel, trainRow }) {
@@ -111,6 +238,12 @@ export function SimDrawer() {
           <h3>Crowd simulation</h3>
           <small>{v ? `Simulated · ${v.clock}` : 'Simulated · not running'}</small>
         </div>
+        <button type="button" className="ibtn" title="Report: print or save as PDF" aria-label="Open the printable report" disabled={!v} onClick={() => openReport(v)}>
+          <Icon name="print" />
+        </button>
+        <button type="button" className="ibtn" title="Summary for decision makers: opens in a new window, read only" aria-label="Open the decision-maker summary in a new window" onClick={openSummaryWindow}>
+          <Icon name="eye" />
+        </button>
         <button type="button" className="ibtn" title={wide ? 'Narrow' : 'Widen'} aria-label={wide ? 'Narrow the panel' : 'Widen the panel'} onClick={() => setWide(!wide)}>
           <Icon name={wide ? 'collapse' : 'expand'} />
         </button>
@@ -173,7 +306,10 @@ export function SimDrawer() {
                       </td>
                       <td>
                         <b className="ty">{a.type}</b>
-                        <small>{a.location}</small>
+                        <small>
+                          {a.location}
+                          {a.pct == null && a.note ? ` · ${a.note}` : ''}
+                        </small>
                       </td>
                       <td className="n">{a.pct != null ? fmt(a.people) : '—'}</td>
                       <td className="n muted">{a.pct != null ? fmt(a.cap) : '—'}</td>
@@ -202,6 +338,9 @@ export function SimDrawer() {
                   <th>Area</th>
                   <th className="n">Capacity</th>
                   <th className="n">Now</th>
+                  <th className="n" title="Average time people spend here. On platforms: how long people have been waiting for their train.">
+                    Time here
+                  </th>
                   <th className="n">Occupancy</th>
                 </tr>
               </thead>
@@ -211,6 +350,7 @@ export function SimDrawer() {
                     <td>{a.name}</td>
                     <td className="n muted">{fmt(a.cap)}</td>
                     <td className="n">{fmt(a.people)}</td>
+                    <TimeCell a={a} />
                     <td className="n occ">
                       <span className={`pc lv-${a.level}`}>{a.pct}%</span>
                       <Fill pct={a.pct} />
@@ -223,6 +363,7 @@ export function SimDrawer() {
                   <td>Station</td>
                   <td className="n">{fmt(v.capacity)}</td>
                   <td className="n">{fmt(v.inside)}</td>
+                  <td />
                   <td className="n occ">
                     <span className={`pc lv-${levelOf(v.pct)}`}>{v.pct}%</span>
                     <Fill pct={v.pct} />
@@ -234,10 +375,23 @@ export function SimDrawer() {
               {LEVEL_TEXT[v.level]}
               {v.next ? ` · Next train ${v.next.name}, ${v.next.inMin ? `in ${v.next.inMin} min` : 'arriving'}: ${fmt(v.next.alight)} getting off, platform will be ${v.next.projectedPct}% full.` : ''}
               <br />
-              Capacity: {ASSUMPTIONS.personsPerM2} person per m² of walkable area (assumption, not verified).
+              Capacity: {ASSUMPTIONS.personsPerM2} person per m² of walkable area (assumption, not verified). A long-wait alert is raised when {WATCH.longWaitPeople}+ people
+              wait over {WATCH.longWaitMin} min.
             </p>
+            {v.holding ? (
+              <section className="dr-hold" aria-label="Holding areas">
+                <h4>Outside the station</h4>
+                <HoldingCard h={v.holding} compact />
+                <p className="dr-note">
+                  {v.holding.mode === 'hold' && v.holding.people > 0 ? `Waiting here: average ${mins(v.holding.avgMin)}, longest ${mins(v.holding.longestMin)}. ` : ''}
+                  People held here are outside the station, so they are not counted in the station figures above.
+                </p>
+              </section>
+            ) : null}
           </>
         ) : null}
+
+        {v && view === 'flow' ? <FlowView flow={v.flow} /> : null}
 
         {v && view === 'trains' ? (
           <>

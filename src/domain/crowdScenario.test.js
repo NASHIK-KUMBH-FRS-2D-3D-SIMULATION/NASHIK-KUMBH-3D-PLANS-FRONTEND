@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { addSurgeTrain, createScenario, defaultCapacity, levelOf, PRESETS, run, snapshot, stationAreas, updateParams } from './crowdScenario.js';
+import { addSurgeTrain, createScenario, defaultCapacity, HOLDING, levelOf, PRESETS, run, setHolding, snapshot, stationAreas, updateParams, WATCH } from './crowdScenario.js';
 
 describe('crowd scenario (simulated)', () => {
   it('measures walkable areas from the plan and derives a capacity', () => {
@@ -145,5 +145,101 @@ describe('trains arriving and departing', () => {
     expect(hour.filter((t) => t.brings)).toHaveLength(12);
     expect(hour.filter((t) => t.takes)).toHaveLength(4);
     for (const t of hour.filter((q) => !q.brings)) expect(t.alight).toBe(0);
+  });
+});
+
+describe('time spent, flow and sudden rises (tender Ch. IV items 3 and 4)', () => {
+  it('gives the time spent in each area and waiting times on the platforms', () => {
+    const v = snapshot(run(createScenario(PRESETS.moderate), 3600));
+    for (const a of v.areas) {
+      expect(a.avgMin).not.toBeNull();
+      expect(Number.isFinite(a.avgMin)).toBe(true);
+    }
+    const pf = v.areas.filter((a) => a.id.startsWith('PF'));
+    for (const a of pf) expect(a.longestMin).toBeGreaterThanOrEqual(a.avgMin);
+    // halls and bridges are walked through in minutes
+    expect(v.areas.find((a) => a.id === 'FOB').avgMin).toBeLessThan(WATCH.slowMin.FOB);
+  });
+
+  it('a late train raises a long-wait alert on its platform', () => {
+    const v = snapshot(run(createScenario({ ...PRESETS.moderate, events: { delay: 'PF4' } }), 2700));
+    expect(v.alerts.some((a) => a.type === 'Long wait' && a.location === 'Platform 4')).toBe(true);
+  });
+
+  it('measures people per minute at the gates and both ways on the bridges', () => {
+    const v = snapshot(run(createScenario(PRESETS.moderate), 1800));
+    // everyone coming in passes a gate: the gate rates add up to the entry rate
+    expect(v.flow.inPerMin).toBeGreaterThan(PRESETS.moderate.entryPerMin * 0.9);
+    expect(v.flow.inPerMin).toBeLessThan(PRESETS.moderate.entryPerMin * 1.1);
+    expect(v.flow.bridges.toPlatforms).toBeGreaterThan(0);
+    expect(v.flow.bridges.capPerMin).toBeGreaterThan(v.flow.bridges.toPlatforms);
+    expect(v.flow.gates.filter((g) => g.use === 'out').every((g) => g.inPerMin === 0)).toBe(true);
+  });
+
+  it('flags two-way crowding on the bridges at the Kumbh peak, not on a normal day', () => {
+    const heavy = snapshot(run(createScenario(PRESETS.heavy), 3600));
+    expect(heavy.alerts.some((a) => a.type === 'Two-way crowding')).toBe(true);
+    const light = snapshot(run(createScenario(PRESETS.light), 3600));
+    expect(light.alerts.some((a) => a.type === 'Two-way crowding')).toBe(false);
+    expect(light.flow.bridges.twoWay).toBe(false);
+  });
+
+  it('flags a sudden rise when a packed extra train arrives, and nothing on a light day', () => {
+    const s = run(createScenario(PRESETS.moderate), 900);
+    addSurgeTrain(s, 'PF1');
+    run(s, 600);
+    expect(snapshot(s).alerts.some((a) => a.type === 'Sudden rise')).toBe(true);
+    const light = snapshot(run(createScenario(PRESETS.light), 7200));
+    expect(light.alerts.filter((a) => a.type === 'Sudden rise' || a.type === 'Long wait')).toHaveLength(0);
+  });
+
+  it('records the busiest moment of the station and each area', () => {
+    const v = snapshot(run(createScenario(PRESETS.heavy), 1800));
+    expect(v.peak.pct).toBeGreaterThanOrEqual(v.pct);
+    for (const a of v.areas) expect(a.peak.pct).toBeGreaterThanOrEqual(a.pct);
+  });
+});
+
+describe('holding areas (tender Ch. IV item 1: holding-area mobilisation)', () => {
+  it('holds people arriving outside the station, then lets them through in batches', () => {
+    expect(HOLDING).not.toBeNull();
+    const s = run(createScenario(PRESETS.heavy), 300);
+    expect(snapshot(s).holding.mode).toBe('off');
+    setHolding(s, 'hold');
+    const enteredBefore = s.entered;
+    const offBefore = s.offTrains;
+    run(s, 300);
+    let v = snapshot(s);
+    expect(v.holding.mode).toBe('hold');
+    expect(v.holding.people).toBeGreaterThan(PRESETS.heavy.entryPerMin * 4);
+    // while held, only train passengers come into the station
+    expect(s.entered - enteredBefore).toBeCloseTo(s.offTrains - offBefore, 0);
+    expect(v.alerts.some((a) => a.type === 'Holding areas in use')).toBe(true);
+
+    setHolding(s, 'release');
+    v = snapshot(s);
+    expect(v.holding.mode).toBe('release');
+    expect(v.holding.clearMin).toBeGreaterThan(0);
+    run(s, 1800);
+    v = snapshot(s);
+    expect(v.holding.mode).toBe('off');
+    expect(v.holding.people).toBe(0);
+    expect(v.alerts.some((a) => a.type === 'Holding areas empty')).toBe(true);
+    // people stay conserved: those held were not inside, those let through were counted in
+    expect(Math.abs(v.inside - (s.initial + v.entered - v.exited))).toBeLessThanOrEqual(2);
+  });
+
+  it('warns when the holding areas are full', () => {
+    const s = createScenario(PRESETS.heavy);
+    setHolding(s, 'hold');
+    run(s, 1800);
+    const v = snapshot(s);
+    expect(v.holding.pct).toBeGreaterThanOrEqual(98);
+    expect(v.alerts.some((a) => a.type === 'Holding areas full')).toBe(true);
+  });
+
+  it('suggests using the holding areas when the station is crowded', () => {
+    const v = snapshot(run(createScenario(PRESETS.heavy), 1800));
+    expect(v.advice.some((a) => /holding areas/i.test(a))).toBe(true);
   });
 });

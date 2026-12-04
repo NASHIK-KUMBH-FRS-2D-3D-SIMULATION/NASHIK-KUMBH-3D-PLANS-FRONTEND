@@ -821,3 +821,39 @@
   shadow, a hairline stem down to a small ring on the ground. No pulsing; markers about half
   their former size. The rest of the model dims a little less (16 %) so the station stays
   readable behind the pins. Old markers are freed when the highlight changes.
+
+## 2026-12-04 — Tender Ch. IV dashboard items: waiting time, surges, two-way flow, holding areas, summary, report
+
+All SIMULATED (crowd model, no backend); thresholds are planning assumptions marked
+ENGINEERING REFERENCE REQUIRED – NOT VERIFIED (`WATCH` in `src/domain/crowdScenario.js`).
+
+- **Time here / dwell time** (item 4): side panel › Inside has a "Time here" column — average
+  time people spend in halls and on bridges, and on platforms how long people have been waiting
+  for their train (average and longest; waiting passengers tracked oldest-first). "Long wait"
+  alert when 200+ people wait over 40 min; "Slow moving" when halls / bridges take far longer than
+  usual.
+- **Sudden rise / surge** (item 4): alert when an area's occupancy jumps by 40 % of its capacity
+  within 5 minutes (e.g. a packed extra train).
+- **Two-way crowding / conflict** (item 3): alert when people going to the platforms and people
+  leaving trains crowd the bridges at the same time.
+- **Directional flow** (item 4): new side-panel tab **Flow** — people per minute both ways on the
+  bridges and at every entry / exit; new 3D layer **Flow** — green arrows coming in / to the
+  platforms, blue going out, sized by the flow, with a per-minute tag at every gate and bridge
+  (red when two-way crowding); roofs turn see-through as for the heat map; key in the 3D dock.
+- **Holding-area mobilisation** (item 1, Nashik Road): "Start holding people" sends people
+  arriving from the road into the holding areas (outside the station, not counted inside); "Let
+  people through" releases them in steady batches (full areas empty in about 20 min). The holding
+  areas fill and empty in 3D and on the heat map. Card in the simulation dialog and under Inside;
+  alerts for in use / full / empty / long wait; advice suggests them when the station is crowded.
+- **Decision-maker summary** (item 7): `/<station>/summary` — read-only, phone-friendly page:
+  status, key figures, what to do now, areas, holding areas, bridges, latest alerts. Opens from the
+  side panel (eye icon) or the menu (Crowd summary) and follows the run in this browser
+  (BroadcastChannel; another window or tab, same browser only).
+- **Crowd report** (item 7): print icon in the side panel opens a printable page — situation,
+  areas with time here and busiest moment, holding areas, flow, advice, every alert with its
+  suggested action — with Print / Save as PDF.
+- **Linked camera systems** (items 10, 11): side menu lists the Maharashtra Govt Ghat-area CCTV
+  and the existing CCTV at Devlali, Odha, Kherwadi and Kasbe Sukene as "Locations awaited";
+  `src/data/linkedCameras.js` takes their locations when received. No positions invented.
+- Tests: waiting times, long wait on a late train, gate / bridge flow, two-way crowding, sudden
+  rise, busiest moments, holding / release / full, summary route, report (111 tests).
