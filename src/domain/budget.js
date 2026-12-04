@@ -17,13 +17,13 @@ function countTypes(cameras) {
     else if (c.type === 'P') P++;
     else if (c.type === 'F') F++;
   }
-  // hd: the Full HD survey cameras (Sch-A 1–3); F: 4K UHD face-recognition cameras (Sch-A 31)
+  // hd: the Full HD survey cameras (Sch-A 1–3); F: 4K UHD analytics cameras (Sch-A 31)
   return { B, D, P, F, hd: B + D + P, n: B + D + P + F };
 }
 
 /**
  * Verify every survey line's drawn counts against its plan counts and check the 347–350 budget
- * (the budget is for the Full HD survey cameras; the 4K face-recognition cameras are LOA Sch-A 31).
+ * (the budget is for the Full HD survey cameras; the 4K analytics cameras are LOA Sch-A 31).
  * @param {readonly import('../data/types.js').CameraPoint[]} points
  * @param {readonly import('../data/types.js').Camera[]} cameras
  * @param {readonly import('../data/types.js').SurveyLine[]} surveyLines

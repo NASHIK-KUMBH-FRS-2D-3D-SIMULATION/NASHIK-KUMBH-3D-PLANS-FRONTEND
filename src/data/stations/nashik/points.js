@@ -335,7 +335,7 @@ export function buildPoints() {
   );
 
   /*
-   * --- 4K UHD face-recognition cameras (LOA Sch-A 31, licence Sch-A 32, server Sch-A 33) ---
+   * --- 4K UHD analytics cameras: face recognition, left object, crowd (LOA Sch-A 31, licence Sch-A 32, server Sch-A 33) ---
    * PROPOSED DESIGN: the LOA gives 88 for all five stations with no station-wise split. Nashik Road
    * gets one at every place people pass in single file or a narrow stream, facing the people walking
    * towards it: each entry and exit (one per ≈6 m of clear width, each way it is used), both ends

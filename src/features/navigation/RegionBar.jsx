@@ -29,7 +29,7 @@ export function RegionBar() {
       <span className="fb-name">
         <b>{row.zone.name}</b>
         <span className="fs">
-          {row.n} cameras · {row.B} bullet · {row.D} dome · {row.P} PTZ{row.F ? ` · ${row.F} 4K face rec.` : ''} · {row.jb} JB
+          {row.n} cameras · {row.B} bullet · {row.D} dome · {row.P} PTZ{row.F ? ` · ${row.F} 4K analytics` : ''} · {row.jb} JB
         </span>
       </span>
       <button type="button" className="fb-link" title="Open region quantities" onClick={() => openDetails(true, 'region')}>

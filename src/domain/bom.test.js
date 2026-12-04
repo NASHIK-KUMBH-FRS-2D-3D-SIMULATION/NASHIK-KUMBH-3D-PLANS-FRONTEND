@@ -15,29 +15,29 @@ describe('bom domain', () => {
     const bySchA = Object.fromEntries(bom.map((r) => [r.schA, r.qty]));
     const regTotals = sumRegionRows(PLAN.regionRows);
 
-    expect(bySchA['1']).toBe(277);
-    expect(bySchA['2']).toBe(37);
-    expect(bySchA['3']).toBe(34);
-    expect(bySchA['31']).toBe(45);
-    expect(bySchA['32']).toBe(45);
-    expect(bySchA['33']).toBe(6);
-    expect(bySchA['13']).toBe(95);
-    expect(bySchA['18']).toBe(119);
-    expect(bySchA['19']).toBe(119);
-    expect(bySchA['21']).toBe(119);
-    expect(bySchA['23']).toBe(119);
-    expect(bySchA['22']).toBe(1428);
-    expect(bySchA['24']).toBe(1428);
-    expect(bySchA['25']).toBe(13880);
-    expect(bySchA['26']).toBe(13880);
-    expect(bySchA['27']).toBe(7930);
-    expect(bySchA['29']).toBe(7930);
+    expect(bySchA['1']).toBe(269);
+    expect(bySchA['2']).toBe(31);
+    expect(bySchA['3']).toBe(36);
+    expect(bySchA['31']).toBe(55);
+    expect(bySchA['32']).toBe(55);
+    expect(bySchA['33']).toBe(7);
+    expect(bySchA['13']).toBe(100);
+    expect(bySchA['18']).toBe(122);
+    expect(bySchA['19']).toBe(122);
+    expect(bySchA['21']).toBe(122);
+    expect(bySchA['23']).toBe(122);
+    expect(bySchA['22']).toBe(1464);
+    expect(bySchA['24']).toBe(1464);
+    expect(bySchA['25']).toBe(13990);
+    expect(bySchA['26']).toBe(13990);
+    expect(bySchA['27']).toBe(8040);
+    expect(bySchA['29']).toBe(8040);
 
     expect(regTotals.B).toBe(bySchA['1']);
     expect(regTotals.D).toBe(bySchA['2']);
     expect(regTotals.P).toBe(bySchA['3']);
     expect(regTotals.F).toBe(bySchA['31']);
-    expect(regTotals.n).toBe(393);
+    expect(regTotals.n).toBe(391);
     expect(regTotals.poles).toBe(bySchA['13']);
     expect(regTotals.jb).toBe(bySchA['18']);
     expect(regTotals.ofc).toBe(bySchA['27']);
@@ -49,8 +49,8 @@ describe('bom domain', () => {
     expect(SURVEY_NOTE.text).toMatch(/preliminary site survey/i);
 
     const rows = buildCameraScheduleRows(PLAN);
-    expect(rows).toHaveLength(394); // 1 header + 393 cameras
+    expect(rows).toHaveLength(392); // 1 header + 391 cameras
     const csv = buildCameraCsv(PLAN);
-    expect(csv.split('\n')).toHaveLength(394);
+    expect(csv.split('\n')).toHaveLength(392);
   });
 });

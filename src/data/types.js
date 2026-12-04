@@ -2,7 +2,7 @@
  * JSDoc type definitions for the Nashik Road CCTV digital twin data & domain model.
  */
 
-/** @typedef {'PCL'|'STN'|'PF1'|'PF23'|'PF4'|'PF4B'|'FOB1'|'FOB2'|'FOB3'|'ENT2'|'ENT1'|'NBLD'|'FOB4'|'EXPK'|'FOB5'|'HOP'|'HA1'|'HA2'|'YD1'|'YD2'|'YD3'|'YD4'|'GDS'|'LCR'} ZoneId */
+/** @typedef {'PCL'|'STB'|'STN'|'PF1'|'PF23'|'PF4'|'PF4B'|'FOB1'|'FOB2'|'FOB3'|'ENT2'|'ENT1'|'NBLD'|'FOB4'|'EXPK'|'FOB5'|'HOP'|'HA1'|'HA2'|'YD1'|'YD2'|'YD3'|'YD4'|'GDS'|'LCR'} ZoneId */
 
 /** @typedef {{id: ZoneId, name: string, sub: string, col: string, box: [number, number, number, number]}} Zone */
 
@@ -17,14 +17,14 @@
  * @property {string} id        P001 …
  * @property {ZoneId} zone
  * @property {string} line      survey line id (S01 … S57)
- * @property {string} src       'S' (survey) | 'A' (added) | 'F' (4K face recognition, LOA Sch-A 31)
+ * @property {string} src       'S' (survey) | 'A' (added) | 'F' (4K analytics: FRS, left object, crowd — LOA Sch-A 31)
  * @property {number} x
  * @property {number} y
  * @property {string} label
  * @property {number[]} bullets directions in degrees: 0 = towards Devlali, 180 = towards Manmad, 90 = station side, 270 = PF-4 side
  * @property {number} domes
  * @property {number} ptz
- * @property {number[]} frs     4K face-recognition cameras: the direction each one looks (towards the faces)
+ * @property {number[]} frs     4K analytics cameras: the direction each one looks (towards the faces)
  * @property {boolean} pole
  * @property {string} mount
  * @property {string} note

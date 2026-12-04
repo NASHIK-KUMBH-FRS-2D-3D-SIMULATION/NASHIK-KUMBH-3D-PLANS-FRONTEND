@@ -326,7 +326,7 @@ export class Engine {
    */
   /**
    * Legend focus: dim the whole scene and highlight the chosen kinds (several at once) — camera
-   * types (B bullet, D dome, P PTZ, F 4K face recognition, pole) and junction boxes / OFC joints
+   * types (B bullet, D dome, P PTZ, F 4K analytics, pole) and junction boxes / OFC joints
    * with a coloured beacon each; network layers (jb, cat6, ofc, joint) drawn solid in front of the
    * dimmed model. An empty list restores everything.
    * @param {string[] | string | null} keys

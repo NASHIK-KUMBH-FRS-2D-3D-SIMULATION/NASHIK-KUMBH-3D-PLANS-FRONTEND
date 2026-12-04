@@ -27,7 +27,7 @@ describe('coverageEngine domain', () => {
     expect(ha1.coveragePct).toBeGreaterThan(50);
 
     const summary = analyzeStationCoverage(PLAN);
-    expect(summary.byRegion).toHaveLength(24);
+    expect(summary.byRegion).toHaveLength(23);
     expect(summary.overallCoveragePct).toBeGreaterThan(0);
   });
 });

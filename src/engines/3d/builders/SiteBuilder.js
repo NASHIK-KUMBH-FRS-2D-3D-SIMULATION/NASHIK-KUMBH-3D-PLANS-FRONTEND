@@ -331,7 +331,7 @@ export function buildSite({ groups, materials, labels }) {
       if (PLAT[slot] && BAND[band]) labels.add(BAND_NAMES[band].en, PLAT[slot][0] + 60, (BAND[band][0] + BAND[band][1]) / 2, ROOF + 3, 'lz', slot);
     }
   }
-  const areaZones = NK ? ['HA1', 'HA2', 'HOP', 'YD1', 'YD2', 'YD3', 'YD4', 'GDS', 'LCR', 'PCL', 'PF4B'] : ZONES.filter((z) => ['APM', 'APD', 'GDS', 'LCR'].includes(z.id)).map((z) => z.id);
+  const areaZones = NK ? ['HA1', 'HA2', 'HOP', 'YD1', 'YD2', 'YD3', 'YD4', 'GDS', 'LCR', 'PCL', 'PF4B', 'STB'] : ZONES.filter((z) => ['APM', 'APD', 'GDS', 'LCR'].includes(z.id)).map((z) => z.id);
   for (const z of areaZones) {
     const b = ZM[z].box;
     labels.add(titleCase(ZM[z].name), (b[0] + b[2]) / 2, (b[1] + b[3]) / 2, 9, 'lz', z);

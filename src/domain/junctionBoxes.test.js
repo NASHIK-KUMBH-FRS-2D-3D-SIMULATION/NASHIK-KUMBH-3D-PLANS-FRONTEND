@@ -2,8 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { PLAN } from './plan.js';
 
 describe('junctionBoxes domain', () => {
-  it('creates 119 JBs (103 Full HD + 16 face recognition) with at most 4 cameras per JB and assigns every point & camera', () => {
-    expect(PLAN.jbs).toHaveLength(119);
+  it('creates 122 JBs (Full HD and 4K analytics on separate JBs) with at most 4 cameras per JB and assigns every point & camera', () => {
+    expect(PLAN.jbs).toHaveLength(122);
 
     let assignedCameras = 0;
     for (const jb of PLAN.jbs) {
@@ -11,7 +11,7 @@ describe('junctionBoxes domain', () => {
       expect(jb.cameras).toBeLessThanOrEqual(4);
       assignedCameras += jb.cameras;
     }
-    expect(assignedCameras).toBe(393);
+    expect(assignedCameras).toBe(391);
     // Face-recognition cameras sit on their own JBs, never mixed with the surveyed Full HD ones
     for (const jb of PLAN.jbs) {
       const kinds = new Set(jb.pointIds.map((id) => PLAN.pointById[id].src === 'F'));

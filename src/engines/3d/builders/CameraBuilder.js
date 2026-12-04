@@ -19,7 +19,7 @@ import { underSteel } from "./roofKit.js";
 import { verandahRoofAt } from "./EntranceBuilder.js";
 
 /**
- * Builds realistic 3D camera hardware (Bullet, Dome, PTZ, 4K face recognition), instanced octagonal GI poles,
+ * Builds realistic 3D camera hardware (Bullet, Dome, PTZ, 4K analytics), instanced octagonal GI poles,
  * obstruction-clipped 3D FOV polygons matching 2D, raycast picking targets, and LOD controls.
  */
 export function buildCameras({ groups, materials }) {
@@ -225,7 +225,7 @@ export function buildCameras({ groups, materials }) {
     return r;
   };
 
-  /** 4K face-recognition camera: box housing with a wide glass front, tilted down at faces. */
+  /** 4K analytics camera (FRS, left object, crowd): box housing with a wide glass front, tilted down at faces. */
   const buildFaceModel = (parent, yaw) => {
     const r = new THREE.Group();
     r.rotation.y = yaw;
@@ -353,7 +353,7 @@ export function buildCameras({ groups, materials }) {
       : null;
     const ceilingIn = indoor ? (roofAt(p.x, p.y) ?? bld?.h ?? null) : null;
     // Under a shelter or canopy the camera hangs from the roof on a drop rod (never through it);
-    // face-recognition cameras sit low (≈3 m) so they see faces, not the tops of heads
+    // 4K analytics cameras sit low (≈3 m) so they see faces, not the tops of heads
     const face = p.src === "F";
     const h = face
       ? (deck ? DT : base) + 2.9

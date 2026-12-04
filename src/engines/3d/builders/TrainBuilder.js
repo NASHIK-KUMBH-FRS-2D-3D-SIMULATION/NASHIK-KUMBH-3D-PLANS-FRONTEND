@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { ZS } from './helpers3d.js';
-import { PARCEL_BUFFER_X, PARCEL_SIDING } from '../../../data/site.js';
+import { PARCEL_BUFFER_X, PARCEL_SIDING, STABLING_LINES } from '../../../data/site.js';
 import { TRAIN_RUNS as RUNS, X_LIMITS } from '../../../data/frame.js';
 import { CONTACT_H, RAIL_OFFSET, RAIL_TOP } from './TrackBuilder.js';
 
@@ -280,7 +280,7 @@ export function buildTrains({ groups, materials }) {
       P.lamp.push(at(cylX(0.14, 0.06), ex + s * 0.06, 3.85));
       P.dark.push(at(box(0.1, 0.55, 2.8).rotateZ(s * 0.4), ex + s * 0.35, 0.45)); // cowcatcher
     }
-    if (opts.panto) pantograph(P, cx + 3, 4.0, true);
+    if (opts.panto) pantograph(P, cx + 3, 4.0, opts.panto !== 'down');
     // Gangway bellows to the next vehicle
     if (!opts.last) P.dark.push(at(box(D.pitch - D.L + 0.3, 2.2, 1.35), x - D.L - (D.pitch - D.L) / 2, 2.35));
     // Rear of the train: red tail lamp and the "X" board
@@ -328,6 +328,28 @@ export function buildTrains({ groups, materials }) {
     g.position.set(0, RAIL_TOP, PARCEL_SIDING[0][1] * ZS);
     const P = newParts();
     for (let i = 0; i < 2; i++) coach(P, PARCEL_BUFFER_X - 1.2 - i * LHB.pitch, 'parcel', 'red', { last: i === 1 });
+    addMeshes(g, P);
+    groups.struct.add(g);
+  }
+
+  // Stabled rakes on the stabling lines, front at the buffer stop: an 8-car MEMU (pantographs
+  // down) on the outermost line and a 10-coach LHB rake without its locomotive on the second
+  const stabled = [
+    [STABLING_LINES[3], 8, true],
+    [STABLING_LINES[1], 10, false],
+  ];
+  for (const [line, n, memu] of stabled) {
+    if (!line) continue;
+    const g = new THREE.Group();
+    g.position.set(0, RAIL_TOP, line.y * ZS);
+    const P = newParts();
+    let x = line.x1 - 1.2;
+    for (let i = 0; i < n; i++) {
+      const last = i === n - 1;
+      if (memu) coach(P, x, 'memu', 'white', { memu: true, cab: i === 0 ? 1 : last ? -1 : 0, panto: i % 4 === 0 ? 'down' : false, last });
+      else coach(P, x, EXPRESS_ORDER[i % EXPRESS_ORDER.length], 'blue', { last });
+      x -= memu ? MEMU.pitch : LHB.pitch;
+    }
     addMeshes(g, P);
     groups.struct.add(g);
   }

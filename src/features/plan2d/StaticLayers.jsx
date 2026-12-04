@@ -325,9 +325,9 @@ export const StructLayer = memo(function StructLayer({ cur }) {
           PF-4 signal shutter
         </text>
       ) : null}
-      {showName(['FOB1', 'FOB2']) ? (
-        <text x={-200} y={112} fontSize={4.6} className="lab2 rl fade on">
-          PF-4 side ground (beyond the PF-4 north end)
+      {showName(['STB']) ? (
+        <text x={-530} y={64} fontSize={4.6} className="lab2 rl fade on">
+          Stabling lines 1–4 (Bhusawal side) · exact position to be confirmed at site
         </text>
       ) : null}
 

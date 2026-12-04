@@ -19,7 +19,7 @@ import { turnoutCurve } from './nashik/site.js';
  *
  * Cameras are a PLANNED DESIGN (no station-wise allocation exists in the LOA / tender, and no site
  * survey yet): bullets back-to-back along each platform, PTZ at platform ends and station limits,
- * domes at FOB landings and in the halls, 4K face-recognition cameras at entries / exits and FOBs,
+ * domes at FOB landings and in the halls, 4K analytics cameras at entries / exits and FOBs,
  * all inside the LOA quantities left after Nashik Road.
  */
 
@@ -373,7 +373,7 @@ export function makePack(S) {
   }
   ln++;
   for (const l of S.lcs ?? []) P(l.z[0], L(ln), l.x + 8, yv(l.camV ?? 30), `${l.name}`, { b: [90, 270], p: 1 }, { pole: true, note: 'Covers both LC gates and the road crossing.' });
-  // 4K UHD face-recognition cameras (LOA Sch-A 31): entries / exits, FOB exits and decks
+  // 4K UHD analytics cameras (LOA Sch-A 31): entries / exits, FOB exits and decks
   let fr = 0;
   const FR = (z, x, v, label, f, mount) => P(z, 'F' + String(++fr).padStart(2, '0'), x, typeof v === 'number' ? v : yv(v[0]), label, { f }, { mount, note: 'Faces the people walking towards it (planned).' });
   for (const e of S.entries ?? []) FR(e.z, e.x, [e.v], `${e.name} (4K analytics)`, e.dirs ?? [90, 270], e.mount ?? 'Entry portal frame');

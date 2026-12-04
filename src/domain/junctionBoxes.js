@@ -56,7 +56,7 @@ export function assignJunctionBoxes(points, { zones, zroute, fobs, plats }) {
   for (const zone of zones) {
     const vert = zone.id.startsWith("FOB");
     const axisKey = (p) => (vert ? p.y * KY + p.x * 0.01 : p.x);
-    // Full HD cameras first, then the 4K face-recognition cameras on their own JBs (their own PoE
+    // Full HD cameras first, then the 4K analytics cameras on their own JBs (their own PoE
     // switch for the 4K streams), so adding them leaves the surveyed JBs exactly as they were
     const sets = [
       points.filter((p) => p.zone === zone.id && p.src !== "F"),

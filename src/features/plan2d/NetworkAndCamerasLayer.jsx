@@ -223,6 +223,7 @@ export function NetworkAndCamerasLayer({
 
   const zoneTitles = STATION_ID !== 'nashik' ? ZONES.filter((z) => !/^(PF|FOB)/.test(z.id)).map((z) => [z.id, (z.box[0] + z.box[2]) / 2, z.box[1] - 3, 'middle']) : [
     ['PF4B', -250, 7, 'start'],
+    ['STB', -345, 44, 'middle'],
     ['HA1', 301, 467, 'middle'],
     ['HA2', 398, 467, 'middle'],
     ['HOP', 186, 467, 'middle'],
