@@ -793,3 +793,14 @@
   from the inner side. Clicking a station sends the train there, it stops, the station lights up
   and opens in the same view. The train runs under the station names, clipped to the line; with
   reduced motion it simply stands at the station.
+
+## 2026-12-04 — Station change card, train runs once from the previous station
+
+- Changing station shows a "Changing station" card: the current station's name slides up and
+  away, the next one rises into place (with its Marathi name and code) while a dot runs along a
+  rail from one to the other; then the next station opens. The same card is put up by
+  index.html the moment the next page starts loading (no blank page) and fades out once the app
+  has drawn; a safety timeout removes it if the sign-in screen opens instead.
+- Station line: no train on a normal visit. After a station change the train sets off once from
+  the previous station, runs to the new one, stops (the station lights up) and fades away; a
+  refresh does not replay it. The last change is kept for the tab only (sessionStorage).

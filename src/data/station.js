@@ -74,11 +74,42 @@ export const rememberView = (view) => store.set(VIEW_KEY, view === '3d' ? '3d' :
  * current one.
  */
 export function switchStation(id, view) {
-  if (!stationBySlug(id) || id === STATION_ID) return;
+  const to = stationBySlug(id);
+  if (!to || id === STATION_ID) return;
   store.set(KEY, id);
   const v = view ?? ((globalThis.location?.pathname ?? '').split('/').filter(Boolean)[1] === '3d' ? '3d' : lastView());
   rememberView(v);
+  // Remembered for this tab: the next page shows the change card and runs the train from here
+  const card = (st) => ({ id: st.id, slug: st.slug, en: st.en, mr: st.mr, code: st.code });
+  try {
+    globalThis.sessionStorage?.setItem(SWITCH_KEY, JSON.stringify({ from: card(STATION), to: card(to), at: Date.now() }));
+  } catch {
+    // storage blocked: the station still opens, without the arrival animation
+  }
   globalThis.location.assign(stationPath(id, v));
+}
+
+/** Last station change in this tab ({ from, to, at }), read by index.html, the change card and the line. */
+export const SWITCH_KEY = 'nk-switch';
+
+/** The station change that opened this page (the previous station and this one), if it was just now. */
+export function arrivedFrom() {
+  try {
+    const r = JSON.parse(globalThis.sessionStorage?.getItem(SWITCH_KEY) ?? 'null');
+    if (!r || Date.now() - r.at > 20000 || r.to?.id !== STATION_ID || r.from?.id === STATION_ID) return null;
+    return r;
+  } catch {
+    return null;
+  }
+}
+
+/** Forget the station change once its arrival animation has played (a refresh does not replay it). */
+export function clearArrival() {
+  try {
+    globalThis.sessionStorage?.removeItem(SWITCH_KEY);
+  } catch {
+    // nothing stored
+  }
 }
 
 /** Lettering for the station's name boards: Marathi, Hindi, English (and its platform-board spelling). */

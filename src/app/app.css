@@ -3978,7 +3978,7 @@ html[data-scn='wide'] #card { right: 936px; }
 .sl-track li.cur .sl-code {
   color: rgba(255, 255, 255, 0.8);
 }
-/* The train on the line: runs end to end, stops at the station shown; runs to a station clicked */
+/* The train on the line: after a station change it runs once from the previous station to this one */
 .sl-rail {
   position: absolute;
   inset: 0;
@@ -3991,6 +3991,7 @@ html[data-scn='wide'] #card { right: 936px; }
   top: 50%;
   height: 16px;
   opacity: 0;
+  transition: opacity 0.4s ease;
   will-change: transform;
 }
 .sl-train.on {
@@ -4010,7 +4011,7 @@ html[data-scn='wide'] #card { right: 936px; }
   from { opacity: 1; }
   to { opacity: 0.2; }
 }
-/* The station shown, while the train stands at it */
+/* The station shown, lit while the train stands at it */
 .sl-track li.halt button {
   animation: sl-halt 1.6s ease-out 2;
 }
@@ -4018,29 +4019,8 @@ html[data-scn='wide'] #card { right: 936px; }
   from { box-shadow: 0 0 0 0 color-mix(in srgb, var(--accent) 45%, transparent); }
   to { box-shadow: 0 0 0 7px transparent; }
 }
-/* Station the train is heading for, then lit as it stops there */
-.sl-track li.next button {
-  border-color: var(--accent);
-  color: var(--accent);
-}
-.sl-track li.next .sl-dot {
-  border-color: var(--accent);
-  animation: sl-wait 0.9s ease-in-out infinite;
-}
-@keyframes sl-wait {
-  50% { background: var(--accent); }
-}
-.sl-track li.arrive button {
-  animation: sl-arrive 0.38s ease-out;
-}
-@keyframes sl-arrive {
-  from { box-shadow: 0 0 0 0 color-mix(in srgb, var(--accent) 55%, transparent); }
-  to { box-shadow: 0 0 0 8px transparent; }
-}
 @media (prefers-reduced-motion: reduce) {
   .sl-track li.halt button,
-  .sl-track li.next .sl-dot,
-  .sl-track li.arrive button,
   .sl-train.run .sl-lamp { animation: none; }
 }
 .sr-only {
