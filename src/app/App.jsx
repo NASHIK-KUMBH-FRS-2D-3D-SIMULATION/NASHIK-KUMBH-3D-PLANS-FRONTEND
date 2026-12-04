@@ -6,7 +6,6 @@ import { FullscreenButton } from '../features/navigation/FullscreenButton.jsx';
 import { MapFooter } from '../features/navigation/MapFooter.jsx';
 import { ProfileMenu } from '../features/navigation/ProfileMenu.jsx';
 import { SideMenu } from '../features/navigation/SideMenu.jsx';
-import { StationChange } from '../features/navigation/StationChange.jsx';
 import { StationLine } from '../features/navigation/StationLine.jsx';
 import { StationTitle } from '../features/navigation/StationTitle.jsx';
 import { Plan2D } from '../features/plan2d/Plan2D.jsx';
@@ -167,7 +166,6 @@ export function App() {
 
       <SideMenu onJumpToPoint={(pointId) => setJumpRequest({ pointId, seq: Date.now() })} />
       <DetailsModal />
-      <StationChange />
     </>
   );
 }

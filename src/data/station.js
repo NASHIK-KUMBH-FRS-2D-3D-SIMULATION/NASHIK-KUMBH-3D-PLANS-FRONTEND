@@ -79,7 +79,7 @@ export function switchStation(id, view) {
   store.set(KEY, id);
   const v = view ?? ((globalThis.location?.pathname ?? '').split('/').filter(Boolean)[1] === '3d' ? '3d' : lastView());
   rememberView(v);
-  // Remembered for this tab: the next page shows the change card and runs the train from here
+  // Remembered for this tab: on the next page the train runs on the station line from here
   const card = (st) => ({ id: st.id, slug: st.slug, en: st.en, mr: st.mr, code: st.code });
   try {
     globalThis.sessionStorage?.setItem(SWITCH_KEY, JSON.stringify({ from: card(STATION), to: card(to), at: Date.now() }));
@@ -89,7 +89,7 @@ export function switchStation(id, view) {
   globalThis.location.assign(stationPath(id, v));
 }
 
-/** Last station change in this tab ({ from, to, at }), read by index.html, the change card and the line. */
+/** Last station change in this tab ({ from, to, at }), read by the station line. */
 export const SWITCH_KEY = 'nk-switch';
 
 /** The station change that opened this page (the previous station and this one), if it was just now. */

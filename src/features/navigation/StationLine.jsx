@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { arrivedFrom, clearArrival, STATION_ID, STATIONS } from '../../data/station.js';
+import { arrivedFrom, clearArrival, STATION_ID, STATIONS, switchStation } from '../../data/station.js';
 import { useAppStore } from '../../store/useAppStore.js';
-import { changeStation } from './StationChange.jsx';
 
 /** Left to right as on the plan: Manmad end on the left, Mumbai end on the right. */
 const LINE = [...STATIONS].reverse();
@@ -9,7 +8,7 @@ const LINE = [...STATIONS].reverse();
 const TRAIN_W = 94;
 const GAP = 4;
 const SPEED = 170;
-/** Wait for the change card to clear before the train sets off; how long it stands before going (ms). */
+/** Wait for the plan to draw before the train sets off; how long it stands before going (ms). */
 const START_DELAY_MS = 950;
 const STAND_MS = 1300;
 
@@ -51,7 +50,7 @@ function Train() {
 /**
  * Station line under the map, end to end: the railway as a track line with the five tender
  * stations on it in line order; the station shown is marked. Clicking another station opens it in
- * the same view (2D or 3D) through the change card. When a station has just been opened this way,
+ * the same view (2D or 3D). When a station has just been opened this way,
  * a train runs once along the line from the previous station to this one, stops, the station
  * lights up, and the train goes.
  */
@@ -129,7 +128,7 @@ export function StationLine() {
   const open = (id) => {
     if (id === STATION_ID || leaving) return;
     setLeaving(true);
-    changeStation(id, mode);
+    switchStation(id, mode);
   };
 
   return (

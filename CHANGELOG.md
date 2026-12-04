@@ -804,3 +804,12 @@
 - Station line: no train on a normal visit. After a station change the train sets off once from
   the previous station, runs to the new one, stops (the station lights up) and fades away; a
   refresh does not replay it. The last change is kept for the tab only (sessionStorage).
+
+## 2026-12-04 — Station change card removed, new login panel
+
+- The "Changing station" card (and its copy in index.html) is removed: changing station goes
+  straight to the next station with the existing loading skeleton. The train still runs once on
+  the station line from the previous station to the new one.
+- Login, left panel: SNR logo removed; new deep railway-blue panel with a faint drafting grid
+  and a railway track along its foot, saffron project line, white title, and the five stations
+  as a route (gold dots on a line, Manmad end → Mumbai end) above the division.

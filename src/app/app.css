@@ -2605,13 +2605,12 @@ table.t-mat .unit {
   background: var(--panel);
 }
 
-/* Left: station illustration + project summary */
+/* Left: railway-blue panel with the project summary and the station route */
 .login-art {
   position: relative;
   overflow: hidden;
-  background: #eef1ff;
-  color: #1f2a6b;
-  border-right: 1px solid var(--line);
+  background: #0f2049;
+  color: #e8edfb;
 }
 
 .login-scene {
@@ -2627,19 +2626,13 @@ table.t-mat .unit {
   height: 100%;
   display: flex;
   flex-direction: column;
-  justify-content: space-between;
   gap: 32px;
-  padding: clamp(28px, 6vh, 64px) clamp(28px, 7%, 80px);
-}
-
-.login-mark {
-  width: auto;
-  height: 52px;
-  align-self: flex-start;
+  padding: clamp(28px, 6vh, 64px) clamp(28px, 7%, 80px) clamp(64px, 12vh, 120px);
 }
 
 .login-art-text {
   max-width: 520px;
+  margin: auto 0;
 }
 
 .login-art-text h2 {
@@ -2648,29 +2641,18 @@ table.t-mat .unit {
   font-weight: 700;
   line-height: 1.12;
   letter-spacing: -0.025em;
-  color: #1f2a6b;
+  color: #ffffff;
 }
 
 .login-art-text p {
-  margin: 0 0 22px;
+  margin: 0 0 26px;
   max-width: 440px;
   font-size: 15px;
   line-height: 1.6;
-  color: #4b5583;
+  color: #b9c3e6;
 }
 
-.login-kicker {
-  display: inline-block;
-  padding: 6px 12px;
-  border: 1px solid rgba(42, 58, 146, 0.16);
-  border-radius: 999px;
-  background: rgba(255, 255, 255, 0.6);
-  color: #2a3a92;
-  font-size: 12px;
-  font-weight: 600;
-}
-
-/* Project eyebrow and tender facts on the login art */
+/* Project eyebrow, in saffron */
 .login-eyebrow {
   display: inline-block;
   margin-bottom: 14px;
@@ -2678,13 +2660,60 @@ table.t-mat .unit {
   font-weight: 700;
   letter-spacing: 0.08em;
   text-transform: uppercase;
-  color: #c2410c;
+  color: #fbbf24;
 }
+
+/* The five stations as a route: dots on a thin line, Manmad end → Mumbai end */
+.login-route {
+  position: relative;
+  display: grid;
+  gap: 12px;
+  margin: 0 0 26px;
+  padding: 0;
+  list-style: none;
+  max-width: 300px;
+}
+.login-route::before {
+  content: "";
+  position: absolute;
+  left: 5px;
+  top: 8px;
+  bottom: 8px;
+  width: 2px;
+  border-radius: 2px;
+  background: rgba(255, 255, 255, 0.22);
+}
+.login-route li {
+  position: relative;
+  display: grid;
+  grid-template-columns: 12px 1fr auto;
+  align-items: center;
+  gap: 14px;
+  font-size: 14px;
+  font-weight: 600;
+  color: #ffffff;
+}
+.login-route i {
+  width: 12px;
+  height: 12px;
+  border: 2px solid #fbbf24;
+  border-radius: 50%;
+  background: #0f2049;
+}
+.login-route b {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  color: #9fb0e0;
+}
+
 .login-facts {
   display: flex;
   flex-wrap: wrap;
   gap: 10px 26px;
   margin: 0;
+  padding-top: 18px;
+  border-top: 1px solid rgba(255, 255, 255, 0.14);
 }
 .login-facts div {
   display: flex;
@@ -2696,49 +2725,18 @@ table.t-mat .unit {
   font-weight: 600;
   letter-spacing: 0.04em;
   text-transform: uppercase;
-  color: #6b7299;
+  color: #9fb0e0;
 }
 .login-facts dd {
   margin: 0;
   font-size: 13.5px;
   font-weight: 650;
-  color: #1f2a6b;
-}
-
-/* The five stations of the group, in line order */
-.login-stations {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  margin: 0 0 22px;
-  padding: 0;
-  list-style: none;
-}
-.login-stations li {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  padding: 7px 12px 7px 8px;
-  border: 1px solid rgba(42, 58, 146, 0.14);
-  border-radius: 10px;
-  background: rgba(255, 255, 255, 0.72);
-  font-size: 13px;
-  font-weight: 600;
-  color: #1f2a6b;
-}
-.login-stations b {
-  padding: 2px 6px;
-  border-radius: 6px;
-  background: #e6edff;
-  color: #2a3a92;
-  font-size: 10.5px;
-  font-weight: 700;
-  letter-spacing: 0.03em;
+  color: #ffffff;
 }
 
 .login-copy {
   font-size: 12px;
-  color: #6b7299;
+  color: #8e9cc9;
 }
 
 /* Right: sign-in form */
@@ -2874,16 +2872,13 @@ table.t-mat .unit {
     height: 100%;
     overflow: auto;
   }
-  .login-art {
-    border-right: 0;
-    border-bottom: 1px solid var(--line);
-  }
   .login-art-inner {
     gap: 16px;
     padding: 22px 22px 18px;
   }
-  .login-mark {
-    height: 38px;
+  .login-route,
+  .login-facts {
+    display: none;
   }
   .login-art-text h2 {
     font-size: 24px;

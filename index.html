@@ -6,65 +6,9 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Kumbh Railway Stations · CCTV Plans</title>
     <meta name="description" content="Nashik Road CCTV digital twin by SNR EDatas Private Limited" />
-    <style>
-      /* Station change card: shown while one station's plan closes and the next one opens */
-      .stx { position: fixed; inset: 0; z-index: 2147483000; display: grid; place-items: center; background: rgba(244, 246, 248, 0.86); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); opacity: 0; transition: opacity 0.22s ease; font-family: "Plus Jakarta Sans", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color: #0f172a; }
-      .stx.show { opacity: 1; }
-      .stx-card { width: min(420px, calc(100vw - 32px)); padding: 22px 26px 20px; background: #fff; border: 1px solid #dbe1e8; border-radius: 16px; box-shadow: 0 18px 48px rgba(15, 23, 42, 0.16); text-align: center; }
-      .stx-label { font-size: 12px; font-weight: 600; color: #475569; }
-      .stx-names { position: relative; height: 66px; margin: 8px 0 14px; overflow: hidden; }
-      .stx-name { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; transition: transform 0.42s cubic-bezier(0.3, 0.7, 0.2, 1), opacity 0.42s ease; }
-      .stx-name b { font-size: 30px; font-weight: 800; line-height: 1.1; }
-      .stx-name small { font-size: 13px; color: #475569; }
-      .stx-new { transform: translateY(70%); opacity: 0; }
-      .stx.swap .stx-old { transform: translateY(-70%); opacity: 0; }
-      .stx.swap .stx-new { transform: none; opacity: 1; }
-      .stx-route { display: flex; align-items: center; gap: 10px; font-size: 12px; font-weight: 600; color: #475569; }
-      .stx-route .to { color: #1d4ed8; }
-      .stx-rail { position: relative; flex: 1; height: 2px; border-radius: 2px; background: #cbd5e1; }
-      .stx-rail b { position: absolute; top: 50%; left: 0; width: 10px; height: 10px; margin: -5px 0 0 -5px; border-radius: 50%; background: #1d4ed8; box-shadow: 0 0 0 4px rgba(29, 78, 216, 0.18); transition: left 0.9s cubic-bezier(0.45, 0.05, 0.25, 1); }
-      .stx.swap .stx-rail b { left: 100%; }
-      .stx.still .stx-name, .stx.still .stx-rail b { transition: none; }
-      @media (prefers-reduced-motion: reduce) { .stx-name, .stx-rail b { transition: none; } }
-    </style>
   </head>
   <body>
     <div id="root"></div>
-    <script>
-      // Arriving from a station change: show the card with the new station at once (no blank page);
-      // the app fades it out when it has opened (src/features/navigation/StationChange.jsx)
-      (function () {
-        try {
-          var r = JSON.parse(sessionStorage.getItem('nk-switch') || 'null');
-          if (!r || Date.now() - r.at > 20000) return;
-          if (location.pathname.split('/').filter(Boolean)[0] !== r.to.slug) return;
-          var el = function (tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text) e.textContent = text; return e; };
-          var name = function (st, cls) { var n = el('div', 'stx-name ' + cls); n.appendChild(el('b', '', st.en)); n.appendChild(el('small', '', st.mr + ' · ' + st.code)); return n; };
-          var root = el('div', 'stx show swap still');
-          root.id = 'stx-boot';
-          root.setAttribute('role', 'status');
-          var card = el('div', 'stx-card');
-          card.appendChild(el('div', 'stx-label', 'Changing station'));
-          var names = el('div', 'stx-names');
-          names.appendChild(name(r.from, 'stx-old'));
-          names.appendChild(name(r.to, 'stx-new'));
-          card.appendChild(names);
-          var route = el('div', 'stx-route');
-          route.appendChild(el('span', '', r.from.en));
-          var rail = el('i', 'stx-rail');
-          rail.appendChild(el('b'));
-          route.appendChild(rail);
-          route.appendChild(el('span', 'to', r.to.en));
-          card.appendChild(route);
-          root.appendChild(card);
-          document.body.appendChild(root);
-          // Safety: never leave the card up (e.g. the sign-in screen opens instead of the app)
-          setTimeout(function () { root.classList.remove('show'); setTimeout(function () { root.remove(); }, 300); }, 5000);
-        } catch (e) {
-          // storage blocked or bad record: open without the card
-        }
-      })();
-    </script>
     <script type="module" src="/src/main.jsx"></script>
   </body>
 </html>
