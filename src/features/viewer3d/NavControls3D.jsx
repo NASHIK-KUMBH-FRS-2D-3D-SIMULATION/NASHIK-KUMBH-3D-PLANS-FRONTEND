@@ -29,7 +29,7 @@ const KEY_ACTIONS = {
 };
 
 /**
- * Compass in the bottom-right dock: drag it to turn and tilt, click it for the standard view; the
+ * Compass, top left: drag it to turn and tilt, click it for the standard view; the
  * viewing direction (children) reads beside it in the same pill.
  * @param {{ engineRef: import('react').RefObject<import('../../engines/3d/index.js').Engine | null>, needleDeg: number, children?: import('react').ReactNode }} props
  */

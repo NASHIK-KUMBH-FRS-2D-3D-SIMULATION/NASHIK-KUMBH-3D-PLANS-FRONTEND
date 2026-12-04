@@ -2,6 +2,7 @@ import { lazy, Suspense, useEffect, useState } from 'react';
 import { DetailsModal } from '../features/details/DetailsModal.jsx';
 import { RegionBar } from '../features/navigation/RegionBar.jsx';
 import { FocusSummary } from '../features/navigation/FocusSummary.jsx';
+import { FullscreenButton } from '../features/navigation/FullscreenButton.jsx';
 import { MapFooter } from '../features/navigation/MapFooter.jsx';
 import { ProfileMenu } from '../features/navigation/ProfileMenu.jsx';
 import { SideMenu } from '../features/navigation/SideMenu.jsx';
@@ -140,6 +141,8 @@ export function App() {
         </span>
       </div>
       <span className="hdr-div" aria-hidden="true" />
+      {/* Right end, equal tiles: full screen · alerts (3D) · account */}
+      <FullscreenButton />
       {mode === '3d' ? <AlertsBell /> : null}
       <ProfileMenu />
     </>

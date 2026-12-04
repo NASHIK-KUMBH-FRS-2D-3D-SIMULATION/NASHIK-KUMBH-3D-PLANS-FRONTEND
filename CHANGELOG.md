@@ -772,3 +772,24 @@
   narrower screens the dock steps up above it.
 - All bottom controls (zoom, 3D pad, region bar, hints) sit above the station line via one
   shared offset (`--ui-b`).
+
+## 2026-12-04 — Train on the station line, direction indicator back top left
+
+- 3D direction indicator (compass + "Facing …") is back in the top-left corner, as one tile; the
+  bottom-right dock keeps the heat map key and Street View.
+- Station line: a small MEMU train stands at the station shown. Click another station and the
+  train runs along the line to it (headlight blinking, the station outlined while it waits), stops
+  at it, the station lights up, and that station opens in the same view. The train stops on the
+  side it came in from, and after the page opens it stands there, facing the way it travelled.
+  With reduced motion turned on, the station opens straight away.
+
+## 2026-12-04 — Full-screen button, continuous train service on the station line
+
+- Header: full-screen toggle (expand / collapse icon) at the right end, a tile matching the
+  alerts bell, then the account; Esc also leaves full screen.
+- Station line: the train now runs all the time — a 4-car MEMU rake comes in from one end,
+  brakes into the station shown (the station pulses while it stands), departs and runs out at
+  the other end; the next one comes the other way. Stations at the ends are always approached
+  from the inner side. Clicking a station sends the train there, it stops, the station lights up
+  and opens in the same view. The train runs under the station names, clipped to the line; with
+  reduced motion it simply stands at the station.

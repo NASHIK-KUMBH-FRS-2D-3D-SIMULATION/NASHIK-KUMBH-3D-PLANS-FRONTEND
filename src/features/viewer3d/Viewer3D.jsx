@@ -178,11 +178,15 @@ export function Viewer3D() {
       {phase !== 'ready' ? <SceneSkeleton fading={phase === 'fading'} /> : null}
       <NavControls3D engineRef={engineRef} />
 
-      {/* Bottom-right dock, one row of equal-height tiles: compass + direction · heat key · Street View */}
-      <div className="dock3" role="group" aria-label="View direction and tools">
+      {/* Direction indicator, top left: compass + the way the view faces */}
+      <div className="compass3">
         <Compass engineRef={engineRef} needleDeg={needleDeg}>
           <HeadingLabel bearing={bearing} />
         </Compass>
+      </div>
+
+      {/* Bottom-right dock, one row of equal-height tiles: heat key · Street View */}
+      <div className="dock3" role="group" aria-label="Heat map key and Street View">
         <HeatLegend />
         <span className="dock-slot" ref={setDockSlot} />
       </div>

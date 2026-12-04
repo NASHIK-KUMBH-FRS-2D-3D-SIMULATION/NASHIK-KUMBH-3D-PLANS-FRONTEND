@@ -997,7 +997,15 @@ table.t tr.grp td {
   color: #fff;
 }
 
-/* 3D dock, bottom right: one row of equal-height tiles (compass + direction · heat key · Street View) */
+/* Direction indicator, top left: compass and the way the view faces, in one tile */
+.compass3 {
+  position: fixed;
+  left: 16px;
+  top: 72px;
+  z-index: 15;
+}
+
+/* 3D dock, bottom right: one row of equal-height tiles (heat key · Street View) */
 .dock3 {
   position: fixed;
   right: 16px;
@@ -1349,6 +1357,7 @@ table.t tr.grp td {
   #compass,
   #hud3,
   .dock3,
+  .compass3,
   .stn-line,
   #pad3,
   #caption,
@@ -3610,8 +3619,9 @@ table.t-mat .unit {
 }
 
 
-/* Alerts bell: a clean bordered tile matching the header groups, badge on its corner */
-.ibtn.bell {
+/* Alerts bell and full-screen button: clean bordered tiles matching the header groups */
+.ibtn.bell,
+.ibtn.fs-btn {
   position: relative;
   width: 40px;
   height: 40px;
@@ -3620,8 +3630,10 @@ table.t-mat .unit {
   background: var(--panel);
   color: var(--ink2);
 }
-.ibtn.bell:hover { background: var(--paper); color: var(--ink); }
-.ibtn.bell.on { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); }
+.ibtn.bell:hover,
+.ibtn.fs-btn:hover { background: var(--paper); color: var(--ink); }
+.ibtn.bell.on,
+.ibtn.fs-btn.on { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); }
 .ibtn.bell .badge {
   position: absolute;
   top: -7px;
@@ -3965,6 +3977,79 @@ html[data-scn='wide'] #card { right: 936px; }
 }
 .sl-track li.cur .sl-code {
   color: rgba(255, 255, 255, 0.8);
+}
+/* The train on the line: runs end to end, stops at the station shown; runs to a station clicked */
+.sl-rail {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+.sl-train {
+  position: absolute;
+  left: 0;
+  top: 50%;
+  height: 16px;
+  opacity: 0;
+  will-change: transform;
+}
+.sl-train.on {
+  opacity: 1;
+}
+.sl-train > span {
+  display: block;
+}
+.sl-train svg {
+  display: block;
+  filter: drop-shadow(0 1px 1px rgba(15, 23, 42, 0.25));
+}
+.sl-train.run .sl-lamp {
+  animation: sl-lamp 0.5s steps(2, jump-none) infinite;
+}
+@keyframes sl-lamp {
+  from { opacity: 1; }
+  to { opacity: 0.2; }
+}
+/* The station shown, while the train stands at it */
+.sl-track li.halt button {
+  animation: sl-halt 1.6s ease-out 2;
+}
+@keyframes sl-halt {
+  from { box-shadow: 0 0 0 0 color-mix(in srgb, var(--accent) 45%, transparent); }
+  to { box-shadow: 0 0 0 7px transparent; }
+}
+/* Station the train is heading for, then lit as it stops there */
+.sl-track li.next button {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+.sl-track li.next .sl-dot {
+  border-color: var(--accent);
+  animation: sl-wait 0.9s ease-in-out infinite;
+}
+@keyframes sl-wait {
+  50% { background: var(--accent); }
+}
+.sl-track li.arrive button {
+  animation: sl-arrive 0.38s ease-out;
+}
+@keyframes sl-arrive {
+  from { box-shadow: 0 0 0 0 color-mix(in srgb, var(--accent) 55%, transparent); }
+  to { box-shadow: 0 0 0 8px transparent; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sl-track li.halt button,
+  .sl-track li.next .sl-dot,
+  .sl-track li.arrive button,
+  .sl-train.run .sl-lamp { animation: none; }
+}
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
 }
 @media (max-width: 900px) {
   .sl-code { display: none; }
