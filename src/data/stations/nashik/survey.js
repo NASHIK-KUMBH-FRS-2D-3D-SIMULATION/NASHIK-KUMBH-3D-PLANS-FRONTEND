@@ -5,24 +5,24 @@
  */
 
 /** Survey team comment (04-12-2026): passenger FOBs are 3 only. */
-const FOB_REMOVED = 'Removed: survey team comment 04-12-2026 — passenger FOBs are 3 only (FOB-3, FOB-4, FOB-5); FOB-1 and FOB-2 are out of the plan.';
+const FOB_REMOVED = 'Removed: survey team comment 04-12-2026 — passenger FOBs are 3 only; the old FOB-1 and FOB-2 are out of the plan (the 3 kept FOBs are renumbered FOB-1, FOB-2, FOB-3).';
 
 const RAW_SV = [
   ['S01', 'PF23', 'Platform 2 (650 m): 16 bullet, one pair every ≈100 m + 2 PTZ (one at each end)', { B: 16, P: 2 }],
   ['S02', 'PF23', 'Platform 3 (650 m): 16 bullet, one pair every ≈100 m + 2 PTZ (one at each end)', { B: 16, P: 2 }],
-  ['S03', 'FOB4', 'FOB-4 (just outside the new station building): 4 bullet', { B: 4 }],
-  ['S04', 'FOB1', 'FOB-1 walk-over bridge: stair feet (ground / platform level), 3 dome', { D: 3 }, {}, FOB_REMOVED],
-  ['S05', 'FOB1', 'FOB-1 walk-over bridge: stair heads on the deck, 3 dome', { D: 3 }, {}, FOB_REMOVED],
-  ['S06', 'FOB1', 'FOB-1 first floor: 2 bullet', { B: 2 }, {}, FOB_REMOVED],
-  ['S07', 'FOB2', 'FOB-2 ramps to PF-1, PF-2, PF-3, PF-4 (≈90 m each, sloped): 2 bullet per ramp', { B: 8 }, {}, FOB_REMOVED],
-  ['S08', 'FOB2', 'FOB-2 floor / skywalk: 8 bullet', { B: 8 }, {}, FOB_REMOVED],
-  ['S09', 'FOB3', 'FOB-3 lifts (3), ground + first floor: 3 + 3 dome', { D: 6 }],
-  ['S10', 'FOB3', 'FOB-3 escalators (3, beside the lifts): 1 bullet each', { B: 3 }],
-  ['S11', 'FOB3', 'FOB-3 staircases (3, beside the escalators): 1 bullet each', { B: 3 }],
-  ['S12', 'FOB3', 'FOB-3 slope at the PF-4 end (leaving the platform through the FOB): 2 bullet', { B: 2 }],
-  ['S13', 'FOB3', 'FOB-3 first-floor walking area: 5 bullet', { B: 5 }],
-  ['S14', 'FOB5', 'FOB-5 ramps (3 × ≈90 m, PF-1, PF-2/3, PF-4): 2 bullet per ramp', { B: 6 }],
-  ['S15', 'FOB5', 'FOB-5 floor: 6 bullet', { B: 6 }],
+  ['S03', 'FOB2', 'FOB-2 (just outside the new station building): 4 bullet', { B: 4 }],
+  ['S04', 'OLD-FOB1', 'Old FOB-1 walk-over bridge: stair feet (ground / platform level), 3 dome', { D: 3 }, {}, FOB_REMOVED],
+  ['S05', 'OLD-FOB1', 'Old FOB-1 walk-over bridge: stair heads on the deck, 3 dome', { D: 3 }, {}, FOB_REMOVED],
+  ['S06', 'OLD-FOB1', 'Old FOB-1 first floor: 2 bullet', { B: 2 }, {}, FOB_REMOVED],
+  ['S07', 'OLD-FOB2', 'Old FOB-2 ramps to PF-1, PF-2, PF-3, PF-4 (≈90 m each, sloped): 2 bullet per ramp', { B: 8 }, {}, FOB_REMOVED],
+  ['S08', 'OLD-FOB2', 'Old FOB-2 floor / skywalk: 8 bullet', { B: 8 }, {}, FOB_REMOVED],
+  ['S09', 'FOB1', 'FOB-1 lifts (3), ground + first floor: 3 + 3 dome', { D: 6 }],
+  ['S10', 'FOB1', 'FOB-1 escalators (3, beside the lifts): 1 bullet each', { B: 3 }],
+  ['S11', 'FOB1', 'FOB-1 staircases (3, beside the escalators): 1 bullet each', { B: 3 }],
+  ['S12', 'FOB1', 'FOB-1 slope at the PF-4 end (leaving the platform through the FOB): 2 bullet', { B: 2 }],
+  ['S13', 'FOB1', 'FOB-1 first-floor walking area: 5 bullet', { B: 5 }],
+  ['S14', 'FOB3', 'FOB-3 ramps (3 × ≈90 m, PF-1, PF-2/3, PF-4): 2 bullet per ramp', { B: 6 }],
+  ['S15', 'FOB3', 'FOB-3 floor: 6 bullet', { B: 6 }],
   ['S16', 'PF4', 'Platform 4 (610 m): 16 bullet, one pair every ≈100 m + 1 PTZ towards Devlali / Mumbai (LTT)', { B: 16, P: 1 }],
   ['S17', 'PF1', 'Platform 1: 1 PTZ at the Nashik Road board / signal shutter end + 1 PTZ at the other end', { P: 2 }],
   ['S18', 'PF1', 'Platform 1 junctions towards the SSE office: 6 bullet', { B: 6 }],
@@ -34,7 +34,7 @@ const RAW_SV = [
   ['S24', 'STN', 'Godavari waiting hall, 5 rooms: 5 dome', { D: 5 }],
   ['S25', 'STN', 'Lobby: 1 dome', { D: 1 }],
   ['S26', 'STN', 'Near the Godavari waiting hall: 1 dome + 1 bullet', { D: 1, B: 1 }],
-  ['S27', 'STN', 'Near FOB-1: 2 bullet', { B: 2 }],
+  ['S27', 'STN', 'Near the old FOB-1 (Godavari hall end): 2 bullet', { B: 2 }],
   ['S28', 'PCL', 'Near the parcel office: 2 bullet', { B: 2 }],
   ['S29', 'PCL', 'Parcel track: 7 bullet + 1 PTZ', { B: 7, P: 1 }, { B: 5, P: 1 }, "Parcel track ≈120 m: 3 poles ≈40 m apart (5 bullet) + the PTZ at the track end cover it; the 4th pole repeated the next pole's view."],
   ['S30', 'PCL', 'Platform 1 up to the end board: 6 bullet', { B: 6 }],
@@ -89,7 +89,7 @@ export const SVM = Object.freeze(Object.fromEntries(SV.map((s) => [s.id, s])));
 
 /**
  * Full HD camera budget: 347–350 in the survey of 01-12-2026, revised by the survey team's comments
- * of 04-12-2026 — FOB-1 and FOB-2 out (−24: 18 bullet, 6 dome; lines S04–S08) and the
+ * of 04-12-2026 — the old FOB-1 and FOB-2 out (−24: 18 bullet, 6 dome; lines S04–S08) and the
  * Bhusawal-side stabling lines in (+12: 10 bullet, 2 PTZ; line S58).
  */
 export const BUDGET = Object.freeze([335, 338]);

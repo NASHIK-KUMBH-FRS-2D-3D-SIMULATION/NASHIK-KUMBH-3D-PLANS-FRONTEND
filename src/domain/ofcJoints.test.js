@@ -6,7 +6,7 @@ describe('OFC joints (derived from route geometry)', () => {
   const joints = computeOfcJoints(PLAN.ofcRoutes, PLAN.jbs);
   const route = joints.filter((j) => j.kind !== 'splice');
 
-  it('finds the branch joint where the FOB-5 riser leaves the PF-1 trench', () => {
+  it('finds the branch joint where the FOB-3 riser leaves the PF-1 trench', () => {
     for (const x of [187]) {
       const j = route.find((q) => Math.abs(q.x - x) < 3 && Math.abs(q.y - 267) < 3);
       expect(j, `riser at x ${x}`).toBeTruthy();

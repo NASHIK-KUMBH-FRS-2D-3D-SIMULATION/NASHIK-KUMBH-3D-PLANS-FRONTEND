@@ -258,7 +258,8 @@ export function buildCameras({ groups, materials }) {
     parent.add(g);
     if (hasArm) {
       const a = new THREE.Mesh(CG.arm, brMat);
-      a.position.set(-x / 2, 0.12, -z / 2);
+      // Arm resting on the dome base (base top at 0.075), so the dome hangs from it with no gap
+      a.position.set(-x / 2, 0.098, -z / 2);
       a.rotation.y = Math.atan2(-z, x);
       a.scale.x = Math.hypot(x, z) / 0.24;
       g.add(a);
@@ -275,15 +276,22 @@ export function buildCameras({ groups, materials }) {
     }
   };
 
-  const buildPtzModel = (parent, x, z) => {
+  /**
+   * PTZ on its pendant pipe. On a pole it hangs from an arm off the pole (the pole is taken up past
+   * the arm); hung from a roof or ceiling (`hung`) it sits lower so the pipe meets the drop rod, with
+   * an arm only when it is set off the rod.
+   */
+  const buildPtzModel = (parent, x, z, hung) => {
     const g = new THREE.Group();
-    g.position.set(x, 0, z);
+    g.position.set(x, hung ? -0.16 : 0, z);
     parent.add(g);
-    const a = new THREE.Mesh(CG.arm, brMat);
-    a.position.set(-x / 2, 0.36, -z / 2);
-    a.rotation.y = Math.atan2(-z, x);
-    a.scale.x = Math.max(0.3, Math.hypot(x, z) / 0.24);
-    g.add(a);
+    if (!hung || Math.hypot(x, z) > 0.01) {
+      const a = new THREE.Mesh(CG.arm, brMat);
+      a.position.set(-x / 2, 0.36, -z / 2);
+      a.rotation.y = Math.atan2(-z, x);
+      a.scale.x = Math.max(0.3, Math.hypot(x, z) / 0.24);
+      g.add(a);
+    }
     for (const [geo, m, y] of [
       [CG.pPipe, brMat, 0.26],
       [CG.pHous, housMat, 0.1],
@@ -417,7 +425,8 @@ export function buildCameras({ groups, materials }) {
       dummy.updateMatrix();
       poleMatrices.push(dummy.matrix.clone());
     } else if (!deck && !indoor && !lw) {
-      const len = h - base + 0.25;
+      // The pole runs up past the highest bracket: the PTZ arm (0.36 above the camera group, scaled)
+      const len = h - base + (p.ptz ? 0.36 * SC + 0.07 : 0.25);
       dummy.position.set(X, base + len / 2, Z);
       dummy.rotation.set(0, 0, 0);
       // Free-standing cameras (open platform ends, stair feet, open areas: no wall or column within
@@ -509,7 +518,7 @@ export function buildCameras({ groups, materials }) {
 
     for (const cam of ptzCams) {
       const [ox, oz] = slot(k++);
-      buildPtzModel(g, ox || 0.3, oz);
+      buildPtzModel(g, mounted ? ox || 0.3 : ox, oz, !mounted);
       const fovMesh = fovMeshFor(buildFovGeo(p, cam), fovP, "P", p.id);
       fovMesh.position.y = base + 0.07;
       groups.fov.add(fovMesh);

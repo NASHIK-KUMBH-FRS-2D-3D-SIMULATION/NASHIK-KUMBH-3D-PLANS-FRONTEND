@@ -445,7 +445,8 @@ export function buildFobs({ groups, materials, labels }) {
         back: 1,
       });
     }
-    if (f.id === 'FOB1' || f.id === 'FOB4') {
+    // Straight-through crossings on the plain stair bridges (Nashik Road FOB-2 at the new building)
+    if (STATION_ID === 'nashik' ? f.id === 'FOB2' : f.id === 'FOB1') {
       journeys.push({
         pts: [
           [f.x, f.top + 4, DT],

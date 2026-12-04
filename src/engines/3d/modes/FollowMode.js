@@ -11,18 +11,18 @@ import { avoidObstacles } from './walkAvoid.js';
 export const FOLLOW_SPEEDS = [0.25, 0.5, 1, 1.5, 2];
 
 /**
- * Inside walk-through at eye height: main entrance → booking hall → Platform 1 → FOB-3 stairs →
- * Platform 2 / 3 → FOB-5 stairs → Platform 4 → Devlali end. Uses the real stair links of the FOBs;
+ * Inside walk-through at eye height: main entrance → booking hall → Platform 1 → FOB-1 stairs →
+ * Platform 2 / 3 → FOB-3 stairs → Platform 4 → Devlali end. Uses the real stair links of the FOBs;
  * the line is then steered round whatever stands in the scene (see walkAvoid.js).
  * @param {Array<{ fob: string, kind: string, foot: number[], top: number[] }>} links
  */
 function buildInsideSegments(links) {
   const V = (x, y, h) => new THREE.Vector3(x, h + EYE, y * ZS);
   const stair = (fob, y) => links.find((l) => l.fob === fob && l.kind === 'Stairs' && Math.abs(l.foot[1] - y) < 6);
-  const a = stair('FOB3', 251);
-  const b = stair('FOB3', 179);
-  const c = stair('FOB5', 160.5);
-  const d = stair('FOB5', 92);
+  const a = stair('FOB1', 251);
+  const b = stair('FOB1', 179);
+  const c = stair('FOB3', 160.5);
+  const d = stair('FOB3', 92);
   if (!a || !b || !c || !d) return [];
   const P = (l, end) => V(l[end][0], l[end][1], l[end][2]);
   const walk = { curve: 'centripetal', lookAhead: 9 };
@@ -49,13 +49,13 @@ function buildInsideSegments(links) {
       ...walk,
     },
     {
-      n: 'Platform 1 towards FOB-3',
+      n: 'Platform 1 towards FOB-1',
       p: [V(-36, 251, PH), V(-62, 251, PH), P(a, 'foot')],
       sp: 3,
       ...walk,
     },
     {
-      n: 'Up FOB-3, across the bridge, down to Platform 2 / 3',
+      n: 'Up FOB-1, across the bridge, down to Platform 2 / 3',
       p: [P(a, 'foot'), P(a, 'top'), V(-114, 240, DT), V(-114, 190, DT), P(b, 'top'), P(b, 'foot')],
       sp: 2.4,
       ...walk,
@@ -67,7 +67,7 @@ function buildInsideSegments(links) {
       ...walk,
     },
     {
-      n: 'Up FOB-5, across the bridge, down to Platform 4',
+      n: 'Up FOB-3, across the bridge, down to Platform 4',
       p: [P(c, 'foot'), P(c, 'top'), V(183, 150, DT), V(183, 100, DT), P(d, 'top'), P(d, 'foot'), V(152, 86, PH)],
       sp: 2.4,
       ...walk,
@@ -109,7 +109,7 @@ function buildFollowSegments() {
       sp: 4,
     },
     {
-      n: 'Up FOB-3: across the deck from PF-1 to PF-4',
+      n: 'Up FOB-1: across the deck from PF-1 to PF-4',
       p: [V(-80, 251, PH + EYE), V(-112, 251, DT + EYE), V(-116, 200, DT + EYE), V(-116, 60, DT + EYE), V(-150, 32, EYE + 2)],
       t: [V(-112, 251, DT), V(-116, 230, DT + EYE), V(-116, 150, DT + EYE), V(-116, 30, DT + EYE), V(-170, 32, 1)],
       sp: 3,

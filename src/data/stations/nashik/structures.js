@@ -93,7 +93,7 @@ export const MAIN_HALL = Object.freeze({ x0: -27, x1: 1, door0: -22, door1: -4, 
 /**
  * Washroom block on Platform 1 (plan coords; x m, y plan units), on the back side of the platform
  * beyond the last PF-1 shelter, nearest the RPF post and the India Post office: clear of the
- * walking line, the bench / column line, the FOB-5 stairs and the PF-1 OFC trench (y 267).
+ * walking line, the bench / column line, the FOB-3 stairs and the PF-1 OFC trench (y 267).
  * Position is a visual placement (not surveyed).
  */
 export const WASHROOM_PF1 = Object.freeze({ x0: 131, x1: 147, y0: 256, y1: 266, h: 3.4 });

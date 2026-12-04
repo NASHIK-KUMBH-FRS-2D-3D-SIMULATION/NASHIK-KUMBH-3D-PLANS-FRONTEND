@@ -44,16 +44,16 @@ export function buildLoaComparison(plan) {
   const nkJbs = plan.totals.jbs;
 
   const scheduleA = [
-    { schA: '1', item: 'Full HD Bullet IP Cameras', combinedQty: 550, nkAllocatedQty: plan.totals.all.B, unit: 'Nos', basis: 'Survey Plan (01-12-2026)' },
-    { schA: '2', item: 'Full HD Dome IP Cameras', combinedQty: 46, nkAllocatedQty: plan.totals.all.D, unit: 'Nos', basis: 'Survey Plan (01-12-2026)' },
-    { schA: '3', item: 'Full HD PTZ IP Cameras', combinedQty: 177, nkAllocatedQty: plan.totals.all.P, unit: 'Nos', basis: 'Survey Plan (01-12-2026)' },
+    { schA: '1', item: 'Full HD Bullet IP Cameras', combinedQty: 550, nkAllocatedQty: plan.totals.all.B, unit: 'Nos', basis: 'Survey plan (01-12-2026, rev. 04-12-2026)' },
+    { schA: '2', item: 'Full HD Dome IP Cameras', combinedQty: 46, nkAllocatedQty: plan.totals.all.D, unit: 'Nos', basis: 'Survey plan (01-12-2026, rev. 04-12-2026)' },
+    { schA: '3', item: 'Full HD PTZ IP Cameras', combinedQty: 177, nkAllocatedQty: plan.totals.all.P, unit: 'Nos', basis: 'Survey plan (01-12-2026, rev. 04-12-2026)' },
     { schA: '31', item: '4K UHD IP Cameras (FRS, left object, crowd analytics)', combinedQty: 88, nkAllocatedQty: plan.totals.all.F, unit: 'Nos', basis: 'Entries, exits, stairs, FOBs, holding areas, passages (survey comment 04-12-2026)' },
-    { schA: '13', item: '5-metre Octagonal GI Poles', combinedQty: 161, nkAllocatedQty: plan.totals.poles, unit: 'Nos', basis: 'Survey Plan (01-12-2026)' },
+    { schA: '13', item: '5-metre Octagonal GI Poles', combinedQty: 161, nkAllocatedQty: plan.totals.poles, unit: 'Nos', basis: 'Survey plan (01-12-2026, rev. 04-12-2026)' },
     { schA: '18', item: '19-inch 9U wall-mount racks (JB)', combinedQty: 793, nkAllocatedQty: nkJbs, unit: 'Nos', basis: 'Derived 1 JB / 4 cameras' },
     { schA: '19', item: '8-port L2 managed PoE switches (accepted make DIGISOL 1510PL)', combinedQty: 849, nkAllocatedQty: nkJbs, unit: 'Nos', basis: '1 per JB' },
     { schA: '21', item: '12-port LIUs', combinedQty: 754, nkAllocatedQty: nkJbs, unit: 'Nos', basis: '1 per JB' },
     { schA: '25', item: 'CAT-6E networking cable', combinedQty: 58200, nkAllocatedQty: nkCat6, unit: 'm', basis: 'Calculated JB→Camera runs' },
-    { schA: '27', item: 'Aerial armoured 6-core single-mode OFC', combinedQty: 76400, nkAllocatedQty: nkOfc, unit: 'm', basis: '4,850 m survey + 3,080 m est.' },
+    { schA: '27', item: 'Aerial armoured 6-core single-mode OFC', combinedQty: 76400, nkAllocatedQty: nkOfc, unit: 'm', basis: `${plan.totals.ofc.survey.toLocaleString('en-IN')} m survey + ${plan.totals.ofc.estimated.toLocaleString('en-IN')} m est.` },
     { schA: '29', item: 'PLB HDPE 40/33 duct', combinedQty: 74400, nkAllocatedQty: nkOfc, unit: 'm', basis: 'Matched to NK OFC routes' },
     { schA: '17', item: '19-inch 42U racks', combinedQty: 10, nkAllocatedQty: null, unit: 'Nos', basis: 'Control room allocation pending verification' },
     { schA: '4', item: 'Type-2 VMS Servers / NVR equipment', combinedQty: 26, nkAllocatedQty: null, unit: 'Nos', basis: 'Station-wise NVR allocation pending' },

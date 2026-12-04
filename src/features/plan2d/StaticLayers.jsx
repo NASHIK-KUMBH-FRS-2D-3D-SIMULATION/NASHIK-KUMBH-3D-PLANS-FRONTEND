@@ -392,7 +392,7 @@ export const StructLayer = memo(function StructLayer({ cur }) {
         stroke="var(--ofc)"
         strokeWidth={1.6}
         rx={2}
-        className={fadeClass(['STN', 'PF1', 'PF23', 'PF4', 'FOB3', 'PF4B', 'ENT1', 'ENT2', 'EXPK'], cur)}
+        className={fadeClass(['STN', 'PF1', 'PF23', 'PF4', 'FOB1', 'PF4B', 'ENT1', 'ENT2', 'EXPK'], cur)}
         {...NSS}
       />
       {cur ? (

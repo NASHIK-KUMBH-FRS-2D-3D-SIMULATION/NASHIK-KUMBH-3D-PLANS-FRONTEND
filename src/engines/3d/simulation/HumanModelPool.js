@@ -13,13 +13,15 @@ import { getAssetEntry } from '../assets/AssetRegistry.js';
  *
  * Every pooled figure is re-dressed when it is given to a new passenger (SIMULATED, not survey):
  *  - men: shirt and trousers; kurta-pyjama; saffron pilgrim kurta (Kumbh); an elderly man in a
- *    white kurta and Gandhi topi
+ *    white kurta-pyjama
  *  - women: saree (draped skirt with a woven border, pallu over the left shoulder, braid) or
  *    salwar kameez (knee-length printed kameez, salwar, dupatta over both shoulders)
- *  - Indian skin tones and black hair; luggage: backpack, shoulder bag, suitcase in hand, or a
- *    cloth bundle on the head
+ *  - Indian skin tones and black hair; luggage: backpack, shoulder bag or suitcase in hand
+ *    (nothing is carried on the head)
  *  - own way of walking: stride, arm swing, hip sway, an older passenger's stoop, the arm that
- *    carries a suitcase held still; eyes blink now and then (morph targets).
+ *    carries a suitcase held still; the gait follows measured human joint curves (heel strike,
+ *    knee give, push-off) and its cycle matches the passenger's stride so feet do not slide;
+ *    eyes blink now and then (morph targets).
  * The outfits keep the models' fold normal maps under new fabric colours and prints. Nearest
  * passengers (walking, waiting, seated) claim a figure; the rest stay instanced figures.
  */
@@ -98,26 +100,38 @@ export function seedOf(id, n) {
 }
 const pickOf = (seed, list, salt) => list[(Math.imul(seed ^ salt, 2654435761) >>> 0) % list.length];
 const frac = (seed, salt) => ((Math.imul(seed ^ salt, 2246822519) >>> 0) % 10000) / 10000;
+const TAU = Math.PI * 2;
+/** Smooth bump centred at m (width s) on the gait cycle, wrapping around 0 / 1. */
+const bump = (v, m, s) => {
+  const d = ((((v - m) % 1) + 1.5) % 1) - 0.5;
+  return Math.exp(-(d * d) / (2 * s * s));
+};
+/**
+ * Walk-phase factor for a passenger: the crowd advances the phase one cycle per 1.45 m walked (the
+ * stride of the 0.44 reference); a shorter stride takes more cycles over the same distance, so the
+ * feet stay planted instead of sliding.
+ */
+export const cycleScale = (dress) => 0.44 / Math.max(0.2, dress?.walk?.stride ?? 0.44);
 
 /** The outfit, luggage and walk for a passenger. */
 export function dressFor(kind, seed) {
   const u = frac(seed, 11);
   const carryRoll = frac(seed, 23);
-  const carry = carryRoll < 0.22 ? 'backpack' : carryRoll < 0.4 ? 'sling' : carryRoll < 0.55 ? 'suitcase' : carryRoll < 0.6 ? 'bundle' : null;
+  const carry = carryRoll < 0.22 ? 'backpack' : carryRoll < 0.4 ? 'sling' : carryRoll < 0.55 ? 'suitcase' : null;
   const walk = {
     arm: 0.22 + frac(seed, 31) * 0.2,
     stride: 0.36 + frac(seed, 37) * 0.12,
     sway: 0.01 + frac(seed, 41) * 0.012,
     stoop: 0,
   };
-  const d = { skin: pickOf(seed, SKIN, 3), carry, bag: pickOf(seed, BAGS, 5), walk, cap: false, braid: false };
+  const d = { skin: pickOf(seed, SKIN, 3), carry, bag: pickOf(seed, BAGS, 5), walk, braid: false };
   if (kind === 'man') {
     if (u < 0.5) Object.assign(d, { style: 'shirt', top: pickOf(seed, SHIRT, 7), bottom: pickOf(seed, TROUSER, 13) });
     else if (u < 0.8) Object.assign(d, { style: 'kurta', top: [pickOf(seed, KURTA_M, 17), 'plain'], bottom: pickOf(seed, PYJAMA, 19) });
-    else if (u < 0.9) Object.assign(d, { style: 'kurta', top: [SAFFRON, 'plain'], bottom: SAFFRON, carry: carry ?? 'bundle' });
+    else if (u < 0.9) Object.assign(d, { style: 'kurta', top: [SAFFRON, 'plain'], bottom: SAFFRON, carry: carry ?? 'sling' });
     else {
-      // Elderly passenger: white kurta-pyjama, Gandhi topi, a slight stoop and a slower walk
-      Object.assign(d, { style: 'kurta', top: [0xf4f2ea, 'plain'], bottom: 0xf4f2ea, cap: true });
+      // Elderly passenger: white kurta-pyjama, a slight stoop and a slower walk
+      Object.assign(d, { style: 'kurta', top: [0xf4f2ea, 'plain'], bottom: 0xf4f2ea });
       Object.assign(walk, { stoop: 0.13, stride: 0.3, arm: 0.16 });
     }
   } else if (kind === 'saree') {
@@ -508,15 +522,6 @@ export class HumanModelPool {
       acc.braid = attach('Head', braid);
     }
 
-    // Gandhi topi (elderly men): white boat-shaped cap on the head
-    if (!female) {
-      const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.1, 0.075, 4, 1), new THREE.MeshStandardMaterial({ color: 0xf6f4ee, roughness: 0.8 }));
-      cap.scale.set(1.35, 1, 0.75);
-      cap.rotation.y = Math.PI / 4;
-      cap.position.set(0, B.headY + 0.16, B.headZ - 0.01);
-      acc.cap = attach('Head', cap);
-    }
-
     // Luggage
     accMat.bag = new THREE.MeshStandardMaterial({ color: 0x1f2937, roughness: 0.75 });
     const pack = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.42, 0.15), accMat.bag);
@@ -529,10 +534,6 @@ export class HumanModelPool {
     const strap = new THREE.Mesh(ribbon(strapPath, 0.035, (i) => out(i, strapPath)), accMat.bag);
     sling.add(slingBag, strap);
     acc.sling = attach('Spine2', sling);
-    const bundle = new THREE.Mesh(new THREE.SphereGeometry(0.17, 10, 8), fabric({ color: 0xd9c9a3 }));
-    bundle.scale.set(1.25, 0.6, 1);
-    bundle.position.set(0, B.headY + 0.25, B.headZ);
-    acc.bundle = attach('Head', bundle);
     // Suitcase: placed at the right hand every frame (upright, whatever the arm does)
     const suitcase = new THREE.Group();
     const caseBody = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.5, 0.38), accMat.bag);
@@ -609,7 +610,6 @@ export class HumanModelPool {
       acc.dupatta.visible = true;
     }
     if (acc.braid) acc.braid.visible = d.braid;
-    if (acc.cap) acc.cap.visible = d.cap;
     accMat.bag.color.setHex(d.bag);
     if (d.carry && acc[d.carry]) acc[d.carry].visible = true;
   }
@@ -793,7 +793,7 @@ export class HumanModelPool {
     slot.root.position.copy(p.pos);
     slot.root.rotation.set(0, p.yaw, 0);
     slot.root.scale.setScalar(p.scale);
-    this._poseSlot(slot, p.phase, p.mode, p.time, seed);
+    this._poseSlot(slot, p.phase * cycleScale(slot.dress), p.mode, p.time, seed);
     this._face(slot, p.time, seed);
     if (slot.acc.suitcase.visible) this._placeSuitcase(slot);
     return true;
@@ -854,7 +854,6 @@ export class HumanModelPool {
     const tuck = slot.armTuck;
     const W = slot.dress?.walk ?? { arm: 0.36, stride: 0.44, sway: 0.012, stoop: 0 };
     const suitcase = slot.dress?.carry === 'suitcase';
-    const bundle = slot.dress?.carry === 'bundle';
 
     if (mode === 'sit') {
       if (Hips && hMeta) {
@@ -900,49 +899,56 @@ export class HumanModelPool {
       this._rot(slot, 'RightArm', suitcase ? 0 : -0.06, 0, -tuck * (suitcase ? 1.08 : 1));
       this._rot(slot, 'LeftForeArm', -0.18 - 0.05 * Math.sin(t * 0.6 + hash), 0, 0);
       this._rot(slot, 'RightForeArm', suitcase ? -0.04 : -0.18 + 0.05 * Math.sin(t * 0.6 + hash), 0, 0);
-      if (bundle) {
-        // Steadying the bundle on the head with the left hand
-        this._rot(slot, 'LeftArm', -0.2, 0, -0.95);
-        this._rot(slot, 'LeftForeArm', -1.9, 0, 0);
-      }
       return;
     }
 
-    // Walking gait synchronized with stride phase `ph`, in the passenger's own style
-    const sw = Math.sin(ph);
-    const bob = Math.abs(Math.cos(ph)) * 0.024;
+    /*
+     * Walking: one gait cycle per `ph` turn (u = 0 left heel strike, 0.5 right heel strike), joint
+     * curves after normal human gait data (sagittal plane):
+     *  - hip: flexed ≈25° at heel strike, extended ≈10° at push-off
+     *  - knee: a small give (≈15°) as the foot takes the weight, nearly straight in mid-stance,
+     *    ≈60° in early swing to clear the floor, straight again just before heel strike
+     *  - ankle: foot lowered flat after heel strike, shin rolls over it, push-off, toes up in swing
+     *  - pelvis lowest at double support and highest in mid-stance, shifted over the stance leg
+     *  - arms swing opposite the legs, slightly behind them, elbows bending more going forward
+     * Scaled to the passenger's own stride, arm swing, sway and stoop.
+     */
+    const u = (((ph / TAU) % 1) + 1) % 1;
+    const kS = W.stride / 0.44;
+    const kK = 0.7 + 0.3 * kS;
+    const leg = (v) => ({
+      hip: 0.13 * kS + 0.31 * kS * Math.cos(TAU * v),
+      knee: 0.05 + 0.24 * kK * bump(v, 0.13, 0.06) + 1.0 * kK * bump(v, 0.72, 0.1),
+      ankle: 0.12 * bump(v, 0.06, 0.04) - 0.17 * bump(v, 0.42, 0.11) + 0.3 * kS * bump(v, 0.62, 0.06) - 0.08 * bump(v, 0.8, 0.08),
+    });
+    const L = leg(u);
+    const R = leg(u + 0.5);
+    const c = Math.cos(TAU * u); // +1: left leg forward
+    const lift = (1 - Math.cos(2 * TAU * u)) / 2; // 0 at double support, 1 in mid-stance
+    const shift = Math.cos(TAU * (u - 0.2)); // over the stance leg
     if (Hips && hMeta) {
-      Hips.position.set(hMeta.restPos.x + sw * W.sway, hMeta.restPos.y + bob, hMeta.restPos.z);
+      Hips.position.set(hMeta.restPos.x + shift * W.sway, hMeta.restPos.y - 0.012 * kS + lift * 0.022 * kS, hMeta.restPos.z);
     }
-    this._rot(slot, 'Hips', 0, sw * 0.06, sw * (0.02 + W.sway));
-    this._rot(slot, 'Spine', -0.03 + W.stoop, -sw * 0.05, 0);
-    this._rot(slot, 'Spine1', W.stoop * 0.5, -sw * 0.04, 0);
-    this._rot(slot, 'Head', 0.02 - W.stoop * 0.7, sw * 0.03, 0);
+    this._rot(slot, 'Hips', 0, c * 0.07 * kS, -shift * (0.025 + W.sway));
+    this._rot(slot, 'Spine', -0.02 + W.stoop, -c * 0.05 * kS, shift * 0.012);
+    this._rot(slot, 'Spine1', W.stoop * 0.5, -c * 0.035 * kS, shift * 0.01);
+    this._rot(slot, 'Head', 0.02 - W.stoop * 0.7, c * 0.02, -shift * 0.01);
 
-    // Legs: thigh swings forward (-X) and backward (+X), knee bends backward (+X) on swing-through
-    const lHip = -sw * W.stride;
-    const rHip = sw * W.stride;
-    const k = W.stride / 0.44;
-    const lKnee = 0.08 + Math.max(0, -Math.cos(ph)) * 0.68 * k;
-    const rKnee = 0.08 + Math.max(0, Math.cos(ph)) * 0.68 * k;
-    this._rot(slot, 'LeftUpLeg', lHip, 0, 0);
-    this._rot(slot, 'RightUpLeg', rHip, 0, 0);
-    this._rot(slot, 'LeftLeg', lKnee, 0, 0);
-    this._rot(slot, 'RightLeg', rKnee, 0, 0);
-    this._rot(slot, 'LeftFoot', -lKnee * 0.35 + sw * 0.14, 0, 0);
-    this._rot(slot, 'RightFoot', -rKnee * 0.35 - sw * 0.14, 0, 0);
+    this._rot(slot, 'LeftUpLeg', -L.hip, 0, 0.015);
+    this._rot(slot, 'RightUpLeg', -R.hip, 0, -0.015);
+    this._rot(slot, 'LeftLeg', L.knee, 0, 0);
+    this._rot(slot, 'RightLeg', R.knee, 0, 0);
+    this._rot(slot, 'LeftFoot', L.ankle, 0, 0);
+    this._rot(slot, 'RightFoot', R.ankle, 0, 0);
 
-    // Arms: relaxed alongside the torso and swing opposite to the legs; a suitcase arm hangs still
-    const lArm = sw * W.arm;
-    const rArm = suitcase ? 0.02 * sw : -sw * W.arm;
+    // Arms: opposite the legs, a little behind them in time, a little more forward than back
+    const ca = Math.cos(TAU * (u - 0.04));
+    const lArm = ca * W.arm - 0.03;
+    const rArm = suitcase ? 0.015 * ca : -ca * W.arm - 0.03;
     this._rot(slot, 'LeftArm', lArm, 0, tuck);
     this._rot(slot, 'RightArm', rArm, 0, -tuck * (suitcase ? 1.08 : 1));
-    this._rot(slot, 'LeftForeArm', -0.22 - Math.max(0, -sw) * 0.28, 0, 0);
-    this._rot(slot, 'RightForeArm', suitcase ? -0.04 : -0.22 - Math.max(0, sw) * 0.28, 0, 0);
-    if (bundle) {
-      this._rot(slot, 'LeftArm', -0.2, 0, -0.95);
-      this._rot(slot, 'LeftForeArm', -1.9, 0, 0);
-    }
+    this._rot(slot, 'LeftForeArm', -0.2 - Math.max(0, -lArm) * 0.75, 0, 0);
+    this._rot(slot, 'RightForeArm', suitcase ? -0.04 : -0.2 - Math.max(0, -rArm) * 0.75, 0, 0);
   }
 
   dispose() {

@@ -718,3 +718,23 @@
 - Simulation / notifications sidebar can be pinned: while pinned it stays open (the bell and the
   header counters switch its tab instead of closing it, the ✕ is hidden), also after a refresh,
   until it is unpinned.
+
+## 2026-12-04 — Survey team comment: 3 FOBs, stabling lines, 4K analytics cameras
+
+- Passenger FOBs are 3 only: FOB-3, FOB-4 and FOB-5 stay. FOB-1 and FOB-2 are removed from the
+  plan with their cameras (survey lines S04–S08: 18 bullet + 6 dome, and their 4K points), OFC
+  routes OF-08 / OF-09 and entry gates G5 / G7 / G10 (gate shares moved to G2 and G8). Full HD
+  budget now 335–338 (was 347–350).
+- Bhusawal-side stabling lines: 4 lines on the PF-4 side at the Manmad end, with a ladder from the
+  PF-4 line and buffer stops near FOB-3 (new region "Stabling lines", position to be confirmed at
+  site). Survey line S58: 5 poles × 2 bullet + 2 PTZ on 4 JBs, OFC route OF-20. The 3D model shows
+  a stabled MEMU and an LHB rake on two of the lines.
+- 4K UHD cameras are now "4K analytics" (face recognition, left object, crowd density) everywhere
+  in the app. 20 new 4K cameras at the foot of every FOB staircase / escalator / lift / ramp,
+  inside both holding areas, the holding-area parking entry, the main concourse doorway onto PF-1
+  and the PF-4 reservation counter: 4K total 45 → 55. AI video-analytics licences (Sch-A 8) now
+  allocated one per 4K camera.
+- Totals: 391 cameras (336 Full HD + 55 4K), 246 points, 122 JBs, 100 poles, OFC 8,040 m,
+  Cat-6E 13,990 m. Tests updated to the new counts.
+- Updated survey report: `npm run report` builds
+  `reports/Nashik_Road_CCTV_Survey_Update_04-12-2026.pdf` (and .html) from the plan model.

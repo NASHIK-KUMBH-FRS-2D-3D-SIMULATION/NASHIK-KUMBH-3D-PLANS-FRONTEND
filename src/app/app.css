@@ -3937,7 +3937,7 @@ html[data-scn='wide'] #card { right: 936px; }
   .drawer.wide { width: 100%; }
 }
 
-/* Crowd heat map key (3D): small button with the colour ramp; opens a see-through card */
+/* Crowd heat map key (3D): small button with the colour ramp; opens a card, one level per row */
 .heat-wrap {
   position: fixed;
   right: 80px;
@@ -3976,45 +3976,44 @@ html[data-scn='wide'] #card { right: 936px; }
   height: 10px;
 }
 .heat-card {
-  width: 320px;
+  width: 380px;
   max-height: calc(100vh - 200px);
   overflow: auto;
-  padding: 12px 14px;
-  border: 1px solid rgba(148, 163, 184, 0.35);
-  border-radius: 14px;
-  background: color-mix(in srgb, var(--panel) 78%, transparent);
-  -webkit-backdrop-filter: blur(12px) saturate(140%);
-  backdrop-filter: blur(12px) saturate(140%);
-  box-shadow: 0 14px 34px rgba(15, 23, 42, 0.18);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--panel);
+  box-shadow: 0 12px 32px rgba(15, 23, 42, 0.16);
   color: var(--ink);
-  font-size: 13px;
+  font-size: 13.5px;
   animation: profile-in 0.16s ease-out;
 }
 .hc-head {
   display: flex;
   align-items: flex-start;
-  gap: 8px;
-  margin-bottom: 10px;
+  gap: 10px;
+  padding: 14px 14px 12px 18px;
+  border-bottom: 1px solid var(--line);
 }
 .hc-head div {
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: 3px;
   flex: 1;
 }
 .hc-head b {
-  font-size: 14px;
+  font-size: 16px;
+  font-weight: 700;
 }
 .hc-head span {
   color: var(--ink2);
-  font-size: 12.5px;
+  font-size: 13px;
 }
 .hc-x {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 26px;
-  height: 26px;
+  width: 28px;
+  height: 28px;
   border: 0;
   border-radius: 8px;
   background: transparent;
@@ -4023,58 +4022,59 @@ html[data-scn='wide'] #card { right: 936px; }
 }
 .hc-x:hover {
   background: var(--paper);
+  color: var(--ink);
+}
+.hc-cols {
+  display: flex;
+  justify-content: space-between;
+  padding: 8px 18px 6px;
+  color: var(--ink2);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
 }
 .hc-list {
-  display: grid;
-  gap: 8px;
   margin: 0;
   padding: 0;
   list-style: none;
 }
 .hc-list li {
   display: grid;
-  grid-template-columns: 26px 1fr;
-  gap: 10px;
-  align-items: start;
+  grid-template-columns: 6px 1fr auto;
+  gap: 14px;
+  align-items: center;
+  padding: 11px 18px 11px 14px;
+  border-top: 1px solid var(--line);
 }
 .hc-list i {
-  width: 26px;
-  height: 26px;
-  border-radius: 7px;
-  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.08);
+  align-self: stretch;
+  border-radius: 3px;
 }
-.hc-list b {
-  font-size: 13px;
+.hc-text b {
+  display: block;
+  font-size: 14px;
+  font-weight: 700;
 }
-.hc-list p {
-  margin: 1px 0 0;
-  color: var(--ink);
+.hc-text p {
+  margin: 2px 0 0;
+  color: var(--ink2);
   line-height: 1.4;
 }
-.hc-list small {
+.hc-num {
+  min-width: 64px;
+  text-align: right;
+  font-size: 14px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.hc-foot {
+  margin: 0;
+  padding: 10px 18px 12px;
+  border-top: 1px solid var(--line);
   color: var(--ink2);
-  font-size: 11.5px;
-}
-.hc-more {
-  margin-top: 10px;
-  padding: 0;
-  border: 0;
-  background: none;
-  color: var(--accent);
-  font: inherit;
-  font-weight: 600;
-  cursor: pointer;
-}
-.hc-detail {
-  margin-top: 6px;
-  color: var(--ink2);
-  line-height: 1.45;
-}
-.hc-detail p {
-  margin: 0 0 6px;
-}
-.hc-note {
-  font-size: 11.5px;
+  font-size: 12px;
 }
 @media (max-width: 900px) {
   .heat-wrap {
@@ -4082,7 +4082,7 @@ html[data-scn='wide'] #card { right: 936px; }
     bottom: 120px;
   }
   .heat-card {
-    width: min(320px, calc(100vw - 32px));
+    width: min(380px, calc(100vw - 32px));
   }
 }
 

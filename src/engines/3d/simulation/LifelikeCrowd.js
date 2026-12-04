@@ -1,11 +1,11 @@
 import * as THREE from 'three';
-import { dressFor } from './HumanModelPool.js';
+import { cycleScale, dressFor } from './HumanModelPool.js';
 
 /**
  * Lifelike figures for every passenger the rigged pool does not cover (SIMULATED crowd).
  *
  * Once the rigged Ready Player Me humans have loaded, a wardrobe of Indian passengers (men in shirt
- * and trousers, kurta-pyjama, saffron pilgrim wear, an elderly man in a Gandhi topi; women in sarees
+ * and trousers, kurta-pyjama, saffron pilgrim wear, an elderly man with a stoop; women in sarees
  * of different colours and in salwar kameez; with and without luggage) is posed through a walk
  * cycle, standing and seated, and each pose is baked into a static figure — the same faces, skin,
  * hair and clothes as the rigged ones. Figures are drawn instanced at three detail levels (vertex
@@ -14,7 +14,7 @@ import { dressFor } from './HumanModelPool.js';
  * the fully rigged figures (HumanModelPool).
  */
 
-const WALK_FRAMES = 8;
+const WALK_FRAMES = 12; // enough frames for heel strike, knee give and push-off to read
 const POSES = [...Array.from({ length: WALK_FRAMES }, (_, k) => ({ mode: 'walk', ph: (k / WALK_FRAMES) * Math.PI * 2 })), { mode: 'stand', ph: 0 }, { mode: 'sit', ph: 0 }];
 const STAND = WALK_FRAMES;
 const SIT = WALK_FRAMES + 1;
@@ -93,9 +93,9 @@ function wardrobe() {
   const want = [
     // [kind, rig, style filter, how many]
     ['man', 'man', (d) => d.style === 'shirt', 5],
-    ['man', 'man', (d) => d.style === 'kurta' && d.top[0] !== 0xe0782a && !d.cap, 3],
+    ['man', 'man', (d) => d.style === 'kurta' && d.top[0] !== 0xe0782a && !d.walk.stoop, 3],
     ['man', 'man', (d) => d.top[0] === 0xe0782a, 1],
-    ['man', 'man', (d) => d.cap, 1],
+    ['man', 'man', (d) => d.walk.stoop > 0, 1],
     ['saree', 'womanA', (d) => d.style === 'saree', 3],
     ['saree', 'womanB', (d) => d.style === 'saree', 3],
     ['kurta', 'womanA', (d) => d.style === 'salwar', 2],
@@ -157,7 +157,7 @@ export class LifelikeCrowd {
       const lods = LODS.map((l) => full.map((g) => cluster(g, l.cell)));
       full.forEach((g) => g.dispose());
       this.byKind[v.kind].push(this.variants.length);
-      this.variants.push({ kind: v.kind, lods });
+      this.variants.push({ kind: v.kind, lods, cycle: cycleScale(v.dress) });
       await wait(0);
     }
     this.ready = this.byKind.man.length > 0 && this.byKind.saree.length > 0 && this.byKind.kurta.length > 0;
@@ -213,7 +213,8 @@ export class LifelikeCrowd {
     let pose = STAND;
     if (mode === 'sit') pose = SIT;
     else if (mode === 'walk') {
-      const u = ((phase / (Math.PI * 2)) % 1 + 1) % 1;
+      // This outfit's own step cycle, so short strides (saree, elderly) do not slide
+      const u = (((phase * this.variants[v].cycle) / (Math.PI * 2)) % 1 + 1) % 1;
       pose = Math.floor(u * WALK_FRAMES) % WALK_FRAMES;
     }
     let lod = 0;

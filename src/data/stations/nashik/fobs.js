@@ -3,8 +3,9 @@ import { BAND } from './frame.js';
 /**
  * Passenger FOBs with connectors (lift, stair, escalator, folded ramp, slope, end stairs).
  * Ported from Nashik_Road_CCTV_Plan_Survey_01-12-2026.html. Survey team comment (04-12-2026):
- * passenger FOBs are 3 only — FOB-3, FOB-4 and FOB-5 stay; FOB-1 (stairs by the Godavari hall)
- * and FOB-2 (ramps + skywalk) are out of the plan, with their cameras (survey lines S04–S08).
+ * passenger FOBs are 3 only — the old FOB-1 (stairs by the Godavari hall) and FOB-2 (ramps + skywalk)
+ * are out of the plan with their cameras (survey lines S04–S08), and the three kept bridges are
+ * renumbered from the Manmad end: FOB-1 (was FOB-3), FOB-2 (was FOB-4) and FOB-3 (was FOB-5).
  */
 
 export const decks = Object.freeze([-116, 73, 185]);
@@ -39,7 +40,7 @@ function toConnector([kind, band, side, y0, y1, length]) {
 /** @type {readonly import('./types.js').Fob[]} */
 export const FOBS = Object.freeze([
   Object.freeze({
-    id: 'FOB3',
+    id: 'FOB1',
     x: -116,
     top: 24,
     bot: 282,
@@ -60,7 +61,7 @@ export const FOBS = Object.freeze([
     ofc: 'OF-04',
   }),
   Object.freeze({
-    id: 'FOB4',
+    id: 'FOB2',
     x: 73,
     top: 72,
     bot: 300,
@@ -74,7 +75,7 @@ export const FOBS = Object.freeze([
     ofc: 'OF-10',
   }),
   Object.freeze({
-    id: 'FOB5',
+    id: 'FOB3',
     x: 185,
     top: 18,
     bot: 302,

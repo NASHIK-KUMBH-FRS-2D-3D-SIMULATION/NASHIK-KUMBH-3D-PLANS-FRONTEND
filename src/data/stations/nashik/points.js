@@ -71,7 +71,7 @@ export function buildPoints() {
   P('STN', 'S22', -136, LANE.cam1, 'Near waiting hall no. 4', { b: [0, 180] });
   P('STN', 'S20', -10, LANE.cam1, 'From the main entry (PF-1 side)', { b: [0, 180] }, { note: 'Watches people coming from the main building onto PF-1, both ways.' });
   P('STN', 'S21', -72, LANE.cam1, 'In between, the second entry (PF-1 side)', { b: [0, 180] });
-  P('STN', 'S27', -224, LANE.cam1, 'PF-1, Godavari hall end (where FOB-1 stood)', { b: [0, 180] });
+  P('STN', 'S27', -224, LANE.cam1, 'PF-1, Godavari hall end (where the old FOB-1 stood)', { b: [0, 180] });
   for (let i = 0; i < 5; i++) P('STN', 'S24', -277.5 + i * 15, 306, 'Godavari waiting hall, room ' + (i + 1), { d: 1 }, { mount: 'Ceiling (indoor)' });
   P('STN', 'S25', -200.5, 306, 'Lobby', { d: 1 }, { mount: 'Ceiling (indoor)' });
   // Waiting halls 1–4 (16 m × 19.2 m): one ceiling dome in each corner, 0.6 m in from both walls
@@ -91,54 +91,54 @@ export function buildPoints() {
   P('STN', 'S33', -84, 276, 'Near ticket booking / medical hall (bullet)', { b: [180] });
 
   /* --- FOB cameras --- */
-  // FOB-1 and FOB-2 are out of the plan (survey comment 04-12-2026: 3 passenger FOBs only)
+  // The old FOB-1 and FOB-2 are out of the plan (survey comment 04-12-2026: 3 passenger FOBs only)
 
-  // FOB-3: lifts on the Manmad side of the deck; escalator + stair on the Devlali side; slope at the PF-4 end towards Manmad
+  // FOB-1: lifts on the Manmad side of the deck; escalator + stair on the Devlali side; slope at the PF-4 end towards Manmad
   [
     ['PF-4', 'PF4'],
     ['PF-2/3', 'ISL'],
     ['PF-1', 'PF1'],
   ].forEach(([n, b]) => {
-    P('FOB3', 'S09', -128.4, cy(b), 'FOB-3 lift (' + n + '): ground level', { d: 1 }, { mount: 'Lift wall, outer face (dome on short bracket, ≈2.9 m)' });
-    P('FOB3', 'S09', -119.6, cy(b), 'FOB-3 lift (' + n + '): first floor', { d: 1 }, { mount: 'Lift wall at the FOB landing (dome on short bracket)' });
+    P('FOB1', 'S09', -128.4, cy(b), 'FOB-1 lift (' + n + '): ground level', { d: 1 }, { mount: 'Lift wall, outer face (dome on short bracket, ≈2.9 m)' });
+    P('FOB1', 'S09', -119.6, cy(b), 'FOB-1 lift (' + n + '): first floor', { d: 1 }, { mount: 'Lift wall at the FOB landing (dome on short bracket)' });
   });
   [
     ['PF-4', 87],
     ['PF-2/3', 163],
     ['PF-1', 243],
-  ].forEach(([n, y]) => P('FOB3', 'S10', -80, y, 'FOB-3 escalator (' + n + ')', { b: [180] }, { mount: 'Column at escalator foot', note: 'Looks up the escalator.' }));
+  ].forEach(([n, y]) => P('FOB1', 'S10', -80, y, 'FOB-1 escalator (' + n + ')', { b: [180] }, { mount: 'Column at escalator foot', note: 'Looks up the escalator.' }));
   [
     ['PF-4', 96],
     ['PF-2/3', 179],
     ['PF-1', 251],
-  ].forEach(([n, y]) => P('FOB3', 'S11', -88, y, 'FOB-3 staircase (' + n + ')', { b: [180] }, { mount: 'Column at stair foot', note: 'Looks up the staircase.' }));
-  P('FOB3', 'S12', -124, 32, 'FOB-3 slope at PF-4 end: top', { b: [180] }, { mount: 'Slope canopy' });
-  P('FOB3', 'S12', -164, 32, 'FOB-3 slope at PF-4 end: foot (exit)', { b: [0] }, { mount: 'Slope-foot pole', pole: 1 });
+  ].forEach(([n, y]) => P('FOB1', 'S11', -88, y, 'FOB-1 staircase (' + n + ')', { b: [180] }, { mount: 'Column at stair foot', note: 'Looks up the staircase.' }));
+  P('FOB1', 'S12', -124, 32, 'FOB-1 slope at PF-4 end: top', { b: [180] }, { mount: 'Slope canopy' });
+  P('FOB1', 'S12', -164, 32, 'FOB-1 slope at PF-4 end: foot (exit)', { b: [0] }, { mount: 'Slope-foot pole', pole: 1 });
   [
     [46, 90],
     [112, 270],
     [130, 90],
     [210, 270],
     [278, 270],
-  ].forEach(([y, d], i) => P('FOB3', 'S13', -116, y, 'FOB-3 first-floor walkway ' + (i + 1), { b: [d] }, { mount: 'FOB roof truss' }));
+  ].forEach(([y, d], i) => P('FOB1', 'S13', -116, y, 'FOB-1 first-floor walkway ' + (i + 1), { b: [d] }, { mount: 'FOB roof truss' }));
 
-  // FOB-4 (stairs towards Manmad, lands in the new building)
+  // FOB-2 (stairs towards Manmad, lands in the new building)
   [
     [76, 90, 'PF-4 end'],
     [132, 270, 'over PF-4 / PF-3 lines'],
     [208, 90, 'over PF-2 / PF-1 lines'],
     [294, 270, 'new building landing'],
-  ].forEach(([y, d, n]) => P('FOB4', 'S03', 73, y, 'FOB-4 deck: ' + n, { b: [d] }, { mount: 'FOB roof truss' }));
+  ].forEach(([y, d, n]) => P('FOB2', 'S03', 73, y, 'FOB-2 deck: ' + n, { b: [d] }, { mount: 'FOB roof truss' }));
 
-  // FOB-5 (folded ramps towards Manmad, stairs down at both deck ends)
+  // FOB-3 (folded ramps towards Manmad, stairs down at both deck ends)
   [
     ['PF-4', 'PF4'],
     ['PF-2/3', 'PF3'],
     ['PF-1', 'PF1'],
   ].forEach(([n, b]) => {
-    const r = rampGeo(FB.FOB5, b, -1);
-    P('FOB5', 'S14', r.xs - 3, r.c1, 'FOB-5 ramp to ' + n + ': top run', { b: [180] }, { mount: 'Ramp roof column' });
-    P('FOB5', 'S14', r.xe + 3, r.c2, 'FOB-5 ramp to ' + n + ': landing, lower run', { b: [0] }, { mount: 'Ramp landing column' });
+    const r = rampGeo(FB.FOB3, b, -1);
+    P('FOB3', 'S14', r.xs - 3, r.c1, 'FOB-3 ramp to ' + n + ': top run', { b: [180] }, { mount: 'Ramp roof column' });
+    P('FOB3', 'S14', r.xe + 3, r.c2, 'FOB-3 ramp to ' + n + ': landing, lower run', { b: [0] }, { mount: 'Ramp landing column' });
   });
   [
     [28, 90, 'PF-4 side end'],
@@ -147,7 +147,7 @@ export function buildPoints() {
     [206, 270, 'over PF-2 / PF-1 lines'],
     [228, 90, 'over PF-1 line'],
     [290, 270, 'station side end (SSE office)'],
-  ].forEach(([y, d, n]) => P('FOB5', 'S15', 185, y, 'FOB-5 deck: ' + n, { b: [d] }, { mount: 'FOB roof truss' }));
+  ].forEach(([y, d, n]) => P('FOB3', 'S15', 185, y, 'FOB-3 deck: ' + n, { b: [d] }, { mount: 'FOB roof truss' }));
 
   /* --- New building, parcel, PF-1 end board (Manmad end) --- */
   P('NBLD', 'S31', 50, LANE.cam1, 'New building area, PF-1 pole 1', { b: [0, 180] }, { pole: 1 });
@@ -361,16 +361,16 @@ export function buildPoints() {
   FR('PF1', 6, 211, 258, 'Exit walkway onto PF-1, Devlali end (4K analytics)', [90], 'Walkway canopy column', 'Last point before the holding-area crowd reaches PF-1.');
 
   // Foot over bridges: the stairs / skywalk / slope at each end that lead outside, then mid-deck
-  FR('FOB3', 9, -150, 32, 'FOB-3 slope from the PF-4 back road (4K analytics)', [0, 180], 'Slope canopy', BOTH);
-  FR('FOB3', 9, -113.5, 272, 'FOB-3 landing at the booking / reservation hall (4K analytics)', [90, 270], 'FOB roof over the landing', BOTH);
-  FR('FOB4', 10, 75.5, 286, 'FOB-4 landing at the new station building (4K analytics)', [90, 270], 'FOB roof over the landing', BOTH);
-  FR('FOB5', 11, 187.5, 20, 'FOB-5 stairs, PF-4 side (4K analytics)', [90, 270], 'FOB roof over the stair head', BOTH);
-  FR('FOB5', 11, 187.5, 299, 'FOB-5 stairs, SSE office side (4K analytics)', [90, 270], 'FOB roof over the stair head', BOTH);
+  FR('FOB1', 9, -150, 32, 'FOB-1 slope from the PF-4 back road (4K analytics)', [0, 180], 'Slope canopy', BOTH);
+  FR('FOB1', 9, -113.5, 272, 'FOB-1 landing at the booking / reservation hall (4K analytics)', [90, 270], 'FOB roof over the landing', BOTH);
+  FR('FOB2', 10, 75.5, 286, 'FOB-2 landing at the new station building (4K analytics)', [90, 270], 'FOB roof over the landing', BOTH);
+  FR('FOB3', 11, 187.5, 20, 'FOB-3 stairs, PF-4 side (4K analytics)', [90, 270], 'FOB roof over the stair head', BOTH);
+  FR('FOB3', 11, 187.5, 299, 'FOB-3 stairs, SSE office side (4K analytics)', [90, 270], 'FOB roof over the stair head', BOTH);
   // Mid-deck, 2.5 m off the deck centre line so it never sits on a surveyed deck camera
   [
-    ['FOB3', -113.5, 121],
-    ['FOB4', 75.5, 118],
-    ['FOB5', 187.5, 112],
+    ['FOB1', -113.5, 121],
+    ['FOB2', 75.5, 118],
+    ['FOB3', 187.5, 112],
   ].forEach(([z, x, y]) =>
     FR(z, 12, x, y, z.replace('FOB', 'FOB-') + ' mid-deck, over the main lines (4K analytics)', [90, 270], 'FOB roof truss', 'Everyone crossing between the platforms passes here. ' + BOTH)
   );
@@ -387,23 +387,23 @@ export function buildPoints() {
     ['PF-2/3', 'ISL', 170],
     ['PF-1', 'PF1', 246.5],
   ].forEach(([n, b, y]) => {
-    FR('FOB3', 14, -76, y, 'FOB-3 escalator & staircase foot, ' + n + ' (4K analytics)', [180], 'Column between the escalator and stair feet', SV + 'looks up the escalator and the staircase at the faces of people coming down.');
-    FR('FOB3', 14, -136, cy(b), 'FOB-3 lift doors, ' + n + ' (4K analytics)', [0], 'Platform canopy column facing the lift', SV + 'looks at the faces of people leaving the lift.');
+    FR('FOB1', 14, -76, y, 'FOB-1 escalator & staircase foot, ' + n + ' (4K analytics)', [180], 'Column between the escalator and stair feet', SV + 'looks up the escalator and the staircase at the faces of people coming down.');
+    FR('FOB1', 14, -136, cy(b), 'FOB-1 lift doors, ' + n + ' (4K analytics)', [0], 'Platform canopy column facing the lift', SV + 'looks at the faces of people leaving the lift.');
   });
   [
     ['PF-4', 'PF4'],
     ['PF-2/3', 'ISL'],
     ['PF-1', 'PF1'],
   ].forEach(([n, b]) =>
-    FR('FOB4', 15, 40, cy(b), 'FOB-4 staircase foot, ' + n + ' (4K analytics)', [0], 'Platform canopy column at the stair foot', SV + 'looks up the staircase at the faces of people coming down.')
+    FR('FOB2', 15, 40, cy(b), 'FOB-2 staircase foot, ' + n + ' (4K analytics)', [0], 'Platform canopy column at the stair foot', SV + 'looks up the staircase at the faces of people coming down.')
   );
   [
     ['PF-4', 'PF4'],
     ['PF-2/3', 'PF3'],
     ['PF-1', 'PF1'],
   ].forEach(([n, b]) => {
-    const r = rampGeo(FB.FOB5, b, -1);
-    FR('FOB5', 16, r.xs - 1, r.c2, 'FOB-5 ramp foot, ' + n + ' (4K analytics)', [180], 'Ramp roof column at the ramp foot', SV + 'looks along the lower ramp run at the faces of people coming down.');
+    const r = rampGeo(FB.FOB3, b, -1);
+    FR('FOB3', 16, r.xs - 1, r.c2, 'FOB-3 ramp foot, ' + n + ' (4K analytics)', [180], 'Ramp roof column at the ramp foot', SV + 'looks along the lower ramp run at the faces of people coming down.');
   });
   [
     ['HA1', 'Holding area 1'],

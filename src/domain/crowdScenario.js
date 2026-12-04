@@ -143,7 +143,7 @@ export function stationAreas() {
 /** Areas a simulation can be focused on, and the plan region the view goes to for each. */
 export const FOCUS_AREAS = Object.freeze([
   { id: 'HALL', name: 'Entrance & halls', zone: 'STN' },
-  { id: 'FOB', name: FOB_NAME, zone: STATION_ID === 'nashik' ? 'FOB3' : (FOBS[0]?.id ?? PLATFORM_AREAS[PLATFORM_AREAS.length - 1][0]) },
+  { id: 'FOB', name: FOB_NAME, zone: STATION_ID === 'nashik' ? 'FOB1' : (FOBS[0]?.id ?? PLATFORM_AREAS[PLATFORM_AREAS.length - 1][0]) },
   ...PLATFORM_AREAS.map(([z, band]) => ({ id: z, name: areaName(z, band), zone: z })),
 ]);
 

@@ -14,14 +14,14 @@
 /** @type {readonly Gate[]} */
 export const GATES = Object.freeze([
   { id: 'G1', widthM: 12, name: 'First entry (main forecourt)', side: 'Station Road side', zone: 'ENT1', x: -13, y: 332, use: 'both', inShare: 0.32, outShare: 0.26 },
-  // FOB-1 and FOB-2 are out of the plan (survey comment 04-12-2026): their users now come in by
-  // the second entry (station side) and the FOB-3 slope (PF-4 side)
+  // The old FOB-1 and FOB-2 are out of the plan (survey comment 04-12-2026): their users now come in by
+  // the second entry (station side) and the FOB-1 slope (PF-4 side)
   { id: 'G2', widthM: 6, name: 'Second entry', side: 'Station Road side', zone: 'ENT2', x: -71, y: 332, use: 'both', inShare: 0.2, outShare: 0.18 },
   { id: 'G3', widthM: 6, name: 'PF-1 exit (back-side parking)', side: 'Station Road side', zone: 'EXPK', x: 127, y: 346, use: 'out', inShare: 0, outShare: 0.16 },
   { id: 'G4', widthM: 10, name: 'Holding area entry (Station Road)', side: 'Station Road side', zone: 'HA1', x: 280, y: 474, use: 'in', inShare: 0.14, outShare: 0 },
-  { id: 'G6', widthM: 3, name: 'FOB-5 stairs, SSE office side', side: 'Station Road side', zone: 'FOB5', x: 185, y: 302, use: 'both', inShare: 0.05, outShare: 0.06 },
-  { id: 'G8', widthM: 4, name: 'FOB-3 slope, PF-4 back road', side: 'PF-4 side', zone: 'FOB3', x: -164, y: 32, use: 'both', inShare: 0.23, outShare: 0.28 },
-  { id: 'G9', widthM: 3, name: 'FOB-5 stairs, PF-4 side', side: 'PF-4 side', zone: 'FOB5', x: 185, y: 18, use: 'both', inShare: 0.06, outShare: 0.06 },
+  { id: 'G6', widthM: 3, name: 'FOB-3 stairs, SSE office side', side: 'Station Road side', zone: 'FOB3', x: 185, y: 302, use: 'both', inShare: 0.05, outShare: 0.06 },
+  { id: 'G8', widthM: 4, name: 'FOB-1 slope, PF-4 back road', side: 'PF-4 side', zone: 'FOB1', x: -164, y: 32, use: 'both', inShare: 0.23, outShare: 0.28 },
+  { id: 'G9', widthM: 3, name: 'FOB-3 stairs, PF-4 side', side: 'PF-4 side', zone: 'FOB3', x: 185, y: 18, use: 'both', inShare: 0.06, outShare: 0.06 },
 ]);
 
 export const ENTRIES = Object.freeze(GATES.filter((g) => g.use !== 'out'));

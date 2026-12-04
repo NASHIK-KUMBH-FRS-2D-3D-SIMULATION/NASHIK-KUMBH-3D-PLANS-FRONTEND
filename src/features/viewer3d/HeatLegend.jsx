@@ -3,11 +3,11 @@ import { HEAT_BANDS } from '../../engines/3d/visualization/HeatMap.js';
 import { useAppStore } from '../../store/useAppStore.js';
 import { Icon } from '../../ui/icons.jsx';
 
-/** Band range in people per m². */
+/** Band range in people per m², for the right-hand column. */
 const range = (i) => {
   const lo = i ? HEAT_BANDS[i - 1].upTo : 0;
   const hi = HEAT_BANDS[i].upTo;
-  return hi === Infinity ? `${lo} or more people per m²` : `${lo} to ${hi} people per m²`;
+  return hi === Infinity ? `${lo}+` : `${lo} – ${hi}`;
 };
 
 /** Each colour in everyday words: what it is, and what it means. */
@@ -21,14 +21,12 @@ const PLAIN = [
 
 /**
  * Crowd heat map key (3D, while the "Heat map" layer is on): a small button with the colour ramp.
- * It opens a light, see-through card that explains the colours in plain words, for anyone; the
- * working is one click further for those who want it.
+ * It opens a card that explains each colour in plain words, one level per row, with the
+ * people-per-m² figure alongside.
  */
 export function HeatLegend() {
   const on = useAppStore((s) => !!s.layers.heat);
-  const running = useAppStore((s) => !!s.scenarioSnap);
   const [open, setOpen] = useState(false);
-  const [more, setMore] = useState(false);
   const ref = useRef(null);
 
   // Close on Escape or a click elsewhere
@@ -52,38 +50,29 @@ export function HeatLegend() {
           <div className="hc-head">
             <div>
               <b>How crowded is it?</b>
-              <span>The colour on the floor shows how many people are there.</span>
+              <span>The floor colour shows how many people are standing there.</span>
             </div>
             <button type="button" className="hc-x" aria-label="Close" title="Close" onClick={() => setOpen(false)}>
               <Icon name="x" size="sm" />
             </button>
           </div>
+          <div className="hc-cols" aria-hidden="true">
+            <span>Level</span>
+            <span>People per m²</span>
+          </div>
           <ol className="hc-list">
             {HEAT_BANDS.map((b, i) => (
               <li key={b.label}>
                 <i style={{ background: b.color }} aria-hidden="true" />
-                <div>
+                <div className="hc-text">
                   <b>{PLAIN[i][0]}</b>
                   <p>{PLAIN[i][1]}</p>
-                  <small>{range(i)}</small>
                 </div>
+                <span className="hc-num">{range(i)}</span>
               </li>
             ))}
           </ol>
-          <button type="button" className="hc-more" aria-expanded={more} onClick={() => setMore(!more)}>
-            {more ? 'Hide the details' : 'How is this worked out?'}
-          </button>
-          {more ? (
-            <div className="hc-detail">
-              <p>
-                {running
-                  ? 'A crowd simulation is running: each area shows the number of people the simulation has there now.'
-                  : 'No simulation is running: every walking passenger counts as one person. Start a simulation to see crowds build up.'}
-              </p>
-              <p>People are counted in small squares of 1.5 m on platforms, bridges, halls and forecourts. From above, roofs turn see-through.</p>
-              <p className="hc-note">Simulated, not live camera data. The levels are a planning guide (after Fruin’s levels of service), not yet checked against a Railways standard.</p>
-            </div>
-          ) : null}
+          <p className="hc-foot">Simulated data, not live camera data.</p>
         </div>
       ) : null}
       <button
