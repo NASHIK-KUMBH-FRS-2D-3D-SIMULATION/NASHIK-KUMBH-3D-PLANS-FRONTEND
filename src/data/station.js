@@ -69,12 +69,16 @@ export const lastView = () => (store.get(VIEW_KEY) === '3d' ? '3d' : '2d');
 /** Remember the view (2d / 3d) for refreshes and the next visit. */
 export const rememberView = (view) => store.set(VIEW_KEY, view === '3d' ? '3d' : '2d');
 
-/** Switch station: load the app on the new station's address, keeping the current 2D / 3D view. */
-export function switchStation(id) {
+/**
+ * Switch station: load the app on the new station's address in the given view (2d / 3d), or the
+ * current one.
+ */
+export function switchStation(id, view) {
   if (!stationBySlug(id) || id === STATION_ID) return;
   store.set(KEY, id);
-  const view = (globalThis.location?.pathname ?? '').split('/').filter(Boolean)[1] === '3d' ? '3d' : lastView();
-  globalThis.location.assign(stationPath(id, view));
+  const v = view ?? ((globalThis.location?.pathname ?? '').split('/').filter(Boolean)[1] === '3d' ? '3d' : lastView());
+  rememberView(v);
+  globalThis.location.assign(stationPath(id, v));
 }
 
 /** Lettering for the station's name boards: Marathi, Hindi, English (and its platform-board spelling). */

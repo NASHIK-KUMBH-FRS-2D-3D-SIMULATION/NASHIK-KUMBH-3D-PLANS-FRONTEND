@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 
 /** Google-style "pegman" figure. */
 function Pegman({ size = 26 }) {
@@ -22,9 +23,9 @@ function Pegman({ size = 26 }) {
  * - Click the pegman to show the blue areas and the "go inside" place icons without dragging.
  * - In Street View: drag to look around, click the floor or an arrow to walk, use the stair /
  *   escalator chips to change level, Esc or Exit to return to the 3D map.
- * @param {{ engineRef: import('react').RefObject<any>, street: { active: boolean, place: string, level: string } }} props
+ * @param {{ engineRef: import('react').RefObject<any>, street: { active: boolean, place: string, level: string }, dockSlot?: HTMLElement | null }} props
  */
-export function StreetView3D({ engineRef, street }) {
+export function StreetView3D({ engineRef, street, dockSlot }) {
   const [drag, setDrag] = useState(null);
   const [armed, setArmed] = useState(false);
   const dragRef = useRef(null);
@@ -85,21 +86,25 @@ export function StreetView3D({ engineRef, street }) {
 
   return (
     <>
-      {!street.active ? (
-        <button
-          type="button"
-          className={`sv-dock${armed || drag ? ' on' : ''}${drag ? ' lifted' : ''}`}
-          title="Street View: drag onto a blue area to walk inside (click to show the walkable areas)"
-          aria-label="Street View. Drag onto a highlighted area to walk inside; click to show walkable areas"
-          aria-pressed={armed}
-          onPointerDown={onPointerDown}
-          onPointerMove={onPointerMove}
-          onPointerUp={onPointerUp}
-          onPointerCancel={onPointerCancel}
-        >
-          <Pegman />
-        </button>
-      ) : null}
+      {/* The pegman sits in the bottom-right dock beside the compass and heat key */}
+      {!street.active && dockSlot
+        ? createPortal(
+            <button
+              type="button"
+              className={`sv-dock${armed || drag ? ' on' : ''}${drag ? ' lifted' : ''}`}
+              title="Street View: drag onto a blue area to walk inside (click to show the walkable areas)"
+              aria-label="Street View. Drag onto a highlighted area to walk inside; click to show walkable areas"
+              aria-pressed={armed}
+              onPointerDown={onPointerDown}
+              onPointerMove={onPointerMove}
+              onPointerUp={onPointerUp}
+              onPointerCancel={onPointerCancel}
+            >
+              <Pegman />
+            </button>,
+            dockSlot
+          )
+        : null}
 
       {armed && !drag && !street.active ? (
         <div className="sv-tip" role="status">

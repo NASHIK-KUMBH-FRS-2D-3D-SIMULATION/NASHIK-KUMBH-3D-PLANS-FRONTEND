@@ -738,3 +738,37 @@
   Cat-6E 13,990 m. Tests updated to the new counts.
 - Updated survey report: `npm run report` builds
   `reports/Nashik_Road_CCTV_Survey_Update_04-12-2026.pdf` (and .html) from the plan model.
+
+## 2026-12-04 — FOBs renumbered 1–3, camera brackets, natural walking, heat map card
+
+- The three passenger FOBs are renumbered from the Manmad end to match the map: FOB-1 (was
+  FOB-3), FOB-2 (was FOB-4), FOB-3 (was FOB-5) — in 2D, 3D, gates, OFC riser names, survey lines,
+  camera and JB IDs (e.g. NK-FOB1-…) and the survey report. The removed bridges are called the
+  "old FOB-1 / FOB-2" (zone OLD-FOB1 / OLD-FOB2 on survey lines S04–S08).
+- Camera brackets connect cleanly: on poles with a PTZ the pole now rises to the PTZ arm (it
+  stopped short and the bracket floated above it); dome arms rest on the dome base; PTZs hung
+  from a roof meet the drop rod instead of poking through the roof.
+- Passengers: nothing is carried on the head any more (no head bundle, no cap). New walking gait
+  after measured human joint curves — heel strike, knee give, push-off, knee lift in swing,
+  pelvis rise and shift over the stance leg, arms swinging opposite the legs — and each
+  passenger's step cycle matches their own stride so feet no longer slide (saree / elderly
+  walkers). The baked crowd uses 12 walk frames (was 8).
+- Heat map card redesigned: solid panel, one level per row with a colour bar, plain meaning and
+  the people-per-m² figure on the right, thin dividers; "How is this worked out?" removed,
+  replaced by one line: "Simulated data, not live camera data."
+
+## 2026-12-04 — Station line under the map, bottom-right 3D dock
+
+- Station line: a strip under the map, end to end, draws the railway as a track line (rail with
+  sleeper ticks) from the Manmad end on the left to the Mumbai end on the right, with the five
+  tender stations on it in line order (Kasbe Sukene, Kherwadi, Odha, Nasik Road, Devlali — the
+  same left-to-right direction as the plan). The station shown is marked; one click on another
+  opens it straight away in the same view (2D or 3D). On phones the other stations show their
+  codes.
+- Header: the station dropdown is gone; the header shows the station name (hidden when the 3D
+  header is crowded — the station line names the station).
+- 3D dock, bottom right: the compass with "Facing …" (was top left), the heat map key and Street
+  View now sit in one row of equal-height tiles of the same shape. When the region bar is open on
+  narrower screens the dock steps up above it.
+- All bottom controls (zoom, 3D pad, region bar, hints) sit above the station line via one
+  shared offset (`--ui-b`).

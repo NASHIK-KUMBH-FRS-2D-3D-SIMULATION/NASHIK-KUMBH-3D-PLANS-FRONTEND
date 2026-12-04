@@ -29,15 +29,64 @@ const KEY_ACTIONS = {
 };
 
 /**
- * 3D navigation ported from the survey HTML: Move / Turn drag mode, hold-to-repeat direction pad,
- * draggable compass, keyboard (arrows, Q/E, R/F, + / −, 0, H) and a controls help card.
- * @param {{ engineRef: import('react').RefObject<import('../../engines/3d/index.js').Engine | null>, needleDeg: number }} props
+ * Compass in the bottom-right dock: drag it to turn and tilt, click it for the standard view; the
+ * viewing direction (children) reads beside it in the same pill.
+ * @param {{ engineRef: import('react').RefObject<import('../../engines/3d/index.js').Engine | null>, needleDeg: number, children?: import('react').ReactNode }} props
  */
-export function NavControls3D({ engineRef, needleDeg }) {
+export function Compass({ engineRef, needleDeg, children }) {
+  const compassDrag = useRef(null);
+  return (
+    <div className="dock-item dock-compass">
+      <button
+        id="compass"
+        type="button"
+        title="Drag to turn and tilt · click: standard view (Manmad left, Devlali right)"
+        aria-label="Compass: turn and tilt"
+        onPointerDown={(e) => {
+          compassDrag.current = { x: e.clientX, y: e.clientY, moved: false };
+          e.currentTarget.setPointerCapture(e.pointerId);
+        }}
+        onPointerMove={(e) => {
+          const d = compassDrag.current;
+          if (!d) return;
+          const dx = e.clientX - d.x;
+          const dy = e.clientY - d.y;
+          if (Math.abs(dx) + Math.abs(dy) > 2) d.moved = true;
+          d.x = e.clientX;
+          d.y = e.clientY;
+          engineRef.current?.turn(dx * 0.012, dy * 0.008);
+        }}
+        onPointerUp={() => {
+          if (compassDrag.current && !compassDrag.current.moved) engineRef.current?.standard();
+          compassDrag.current = null;
+        }}
+      >
+        <svg viewBox="0 0 46 46" width="34" height="34" aria-hidden="true">
+          <circle cx="23" cy="23" r="19" fill="none" stroke="currentColor" strokeOpacity=".18" strokeWidth="2" />
+          <g transform={`rotate(${needleDeg} 23 23)`}>
+            <path d="M23 6 L28 23 L18 23 Z" fill="#ef4444" />
+            <path d="M23 40 L28 23 L18 23 Z" fill="#94a3b8" />
+            <text x="23" y="5.2" fontSize="6" fontWeight="700" textAnchor="middle" fill="currentColor">
+              N
+            </text>
+          </g>
+          <circle cx="23" cy="23" r="2.4" fill="#fff" stroke="#334155" />
+        </svg>
+      </button>
+      {children}
+    </div>
+  );
+}
+
+/**
+ * 3D navigation ported from the survey HTML: Move / Turn drag mode, hold-to-repeat direction pad,
+ * keyboard (arrows, Q/E, R/F, + / −, 0, H) and a controls help card.
+ * @param {{ engineRef: import('react').RefObject<import('../../engines/3d/index.js').Engine | null> }} props
+ */
+export function NavControls3D({ engineRef }) {
   const dragMode = useAppStore((s) => s.dragMode);
   const setDragMode = useAppStore((s) => s.setDragMode);
   const [helpOpen, setHelpOpen] = useState(false);
-  const compassDrag = useRef(null);
 
   useEffect(() => engineRef.current?.setDragMode(dragMode), [dragMode, engineRef]);
 
@@ -107,43 +156,6 @@ export function NavControls3D({ engineRef, needleDeg }) {
 
   return (
     <>
-      <button
-        id="compass"
-        type="button"
-        title="Drag to turn and tilt · click: standard view (Manmad left, Devlali right)"
-        aria-label="Compass: turn and tilt"
-        onPointerDown={(e) => {
-          compassDrag.current = { x: e.clientX, y: e.clientY, moved: false };
-          e.currentTarget.setPointerCapture(e.pointerId);
-        }}
-        onPointerMove={(e) => {
-          const d = compassDrag.current;
-          if (!d) return;
-          const dx = e.clientX - d.x;
-          const dy = e.clientY - d.y;
-          if (Math.abs(dx) + Math.abs(dy) > 2) d.moved = true;
-          d.x = e.clientX;
-          d.y = e.clientY;
-          engineRef.current?.turn(dx * 0.012, dy * 0.008);
-        }}
-        onPointerUp={() => {
-          if (compassDrag.current && !compassDrag.current.moved) engineRef.current?.standard();
-          compassDrag.current = null;
-        }}
-      >
-        <svg viewBox="0 0 46 46" width="44" height="44" aria-hidden="true">
-          <circle cx="23" cy="23" r="19" fill="none" stroke="currentColor" strokeOpacity=".18" strokeWidth="2" />
-          <g transform={`rotate(${needleDeg} 23 23)`}>
-            <path d="M23 6 L28 23 L18 23 Z" fill="#ef4444" />
-            <path d="M23 40 L28 23 L18 23 Z" fill="#94a3b8" />
-            <text x="23" y="5.2" fontSize="6" fontWeight="700" textAnchor="middle" fill="currentColor">
-              N
-            </text>
-          </g>
-          <circle cx="23" cy="23" r="2.4" fill="#fff" stroke="#334155" />
-        </svg>
-      </button>
-
       <div id="pad3" role="group" aria-label="Move, turn and zoom (hold a button)">
         <div className="pad-mode" role="radiogroup" aria-label="Left-drag action">
           <button

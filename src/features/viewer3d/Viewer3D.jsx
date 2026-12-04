@@ -7,7 +7,7 @@ import { SceneSkeleton } from '../../ui/SceneSkeleton.jsx';
 import { CameraCard } from '../plan2d/CameraCard.jsx';
 import { STATION_ID } from '../../data/station.js';
 import { HeatLegend } from './HeatLegend.jsx';
-import { NavControls3D } from './NavControls3D.jsx';
+import { Compass, NavControls3D } from './NavControls3D.jsx';
 import { StreetView3D } from './StreetView3D.jsx';
 
 /** Compass points in the survey plan convention: north = Manmad end, east = PF-4 side. */
@@ -31,7 +31,7 @@ function showCrowdView(engine, req) {
   engine.viewCrowd(req.zones, req.kind);
 }
 
-/** Current viewing direction beside the compass. */
+/** Current viewing direction, beside the compass in the dock. */
 function HeadingLabel({ bearing }) {
   const [dir, place] = POINTS[Math.round(bearing / 45) % 8];
   return (
@@ -57,6 +57,8 @@ export function Viewer3D() {
   /** 'loading' → skeleton, 'fading' → skeleton fades out over the first frames, 'ready' → gone */
   const [phase, setPhase] = useState('loading');
   const [street, setStreet] = useState({ active: false, place: '', level: '' });
+  /** Last slot of the bottom-right dock: the Street View button is placed there */
+  const [dockSlot, setDockSlot] = useState(null);
 
   const theme = useAppStore((s) => s.theme);
   const currentRegion = useAppStore((s) => s.currentRegion);
@@ -173,14 +175,20 @@ export function Viewer3D() {
     <>
       <div id="v3" ref={hostRef} tabIndex={0} aria-label="3D digital twin" />
 
-      <HeadingLabel bearing={bearing} />
-
       {phase !== 'ready' ? <SceneSkeleton fading={phase === 'fading'} /> : null}
-      <NavControls3D engineRef={engineRef} needleDeg={needleDeg} />
-      {phase === 'ready' ? <StreetView3D engineRef={engineRef} street={street} /> : null}
+      <NavControls3D engineRef={engineRef} />
+
+      {/* Bottom-right dock, one row of equal-height tiles: compass + direction · heat key · Street View */}
+      <div className="dock3" role="group" aria-label="View direction and tools">
+        <Compass engineRef={engineRef} needleDeg={needleDeg}>
+          <HeadingLabel bearing={bearing} />
+        </Compass>
+        <HeatLegend />
+        <span className="dock-slot" ref={setDockSlot} />
+      </div>
+      {phase === 'ready' ? <StreetView3D engineRef={engineRef} street={street} dockSlot={dockSlot} /> : null}
 
       <CameraCard />
-      <HeatLegend />
     </>
   );
 }

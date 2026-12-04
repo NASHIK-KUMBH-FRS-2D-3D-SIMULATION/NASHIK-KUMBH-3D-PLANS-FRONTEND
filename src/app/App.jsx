@@ -5,7 +5,8 @@ import { FocusSummary } from '../features/navigation/FocusSummary.jsx';
 import { MapFooter } from '../features/navigation/MapFooter.jsx';
 import { ProfileMenu } from '../features/navigation/ProfileMenu.jsx';
 import { SideMenu } from '../features/navigation/SideMenu.jsx';
-import { StationSwitch } from '../features/navigation/StationSwitch.jsx';
+import { StationLine } from '../features/navigation/StationLine.jsx';
+import { StationTitle } from '../features/navigation/StationTitle.jsx';
 import { Plan2D } from '../features/plan2d/Plan2D.jsx';
 import { SimDrawer } from '../features/scenario/SimDrawer.jsx';
 import { AlertsBell, SimStats } from '../features/scenario/SimHeader.jsx';
@@ -94,7 +95,7 @@ export function App() {
       </button>
       <Brand />
       <span className="brand-sep" aria-hidden="true" />
-      <StationSwitch />
+      <StationTitle />
       {/* Crowd simulation lives in the 3D view only */}
       <div className="hdr-center">{mode === '3d' ? <SimStats /> : null}</div>
       {/* View controls in one bordered group of cells: Follow (3D only) · 2D / 3D · light / dark */}
@@ -146,7 +147,7 @@ export function App() {
 
   return (
     <>
-      <Layout header={header} footer={<MapFooter />}>
+      <Layout header={header} line={<StationLine />} footer={<MapFooter />}>
         {mode === '2d' ? (
           <Plan2D jumpRequest={jumpRequest} />
         ) : (
