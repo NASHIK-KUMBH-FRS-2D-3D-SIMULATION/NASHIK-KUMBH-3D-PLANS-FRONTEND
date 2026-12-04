@@ -208,6 +208,7 @@ export function makePack(S) {
     GOODS_PLATFORMS: freeze((S.goods?.platforms ?? []).map((g) => freeze({ z: g.z, x0: g.x0, x1: g.x1, y0: yv(g.v0), y1: yv(g.v1) }))),
     GOODS_SHEDS: freeze((S.goods?.sheds ?? []).map((g) => freeze({ z: g.z, x0: g.x0, x1: g.x1, y0: yv(g.v0), y1: yv(g.v1), yc: yv(g.vc) }))),
     GOODS_START: freeze({}),
+    STABLING_LINES: freeze([]),
     PARCEL_SIDING: freeze([]),
     PARCEL_BUFFER_X: null,
     PARCEL_PASSAGE: null,
@@ -375,10 +376,10 @@ export function makePack(S) {
   // 4K UHD face-recognition cameras (LOA Sch-A 31): entries / exits, FOB exits and decks
   let fr = 0;
   const FR = (z, x, v, label, f, mount) => P(z, 'F' + String(++fr).padStart(2, '0'), x, typeof v === 'number' ? v : yv(v[0]), label, { f }, { mount, note: 'Faces the people walking towards it (planned).' });
-  for (const e of S.entries ?? []) FR(e.z, e.x, [e.v], `${e.name} (face capture)`, e.dirs ?? [90, 270], e.mount ?? 'Entry portal frame');
+  for (const e of S.entries ?? []) FR(e.z, e.x, [e.v], `${e.name} (4K analytics)`, e.dirs ?? [90, 270], e.mount ?? 'Entry portal frame');
   for (const f of fobs) {
     const fid = f.id.replace('FOB', 'FOB-');
-    FR(f.id, f.x + 2.5, (f.top + f.bot) / 2 + 6, `${fid} mid-deck (face capture)`, [90, 270], 'FOB roof truss');
+    FR(f.id, f.x + 2.5, (f.top + f.bot) / 2 + 6, `${fid} mid-deck (4K analytics)`, [90, 270], 'FOB roof truss');
   }
   const buildPoints = () => pts.map((p) => ({ ...p, bullets: [...p.bullets], frs: [...p.frs] }));
 

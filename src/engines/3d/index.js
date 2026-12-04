@@ -325,98 +325,135 @@ export class Engine {
    * @param {(() => ({ trains: Record<string, any>, load: Record<string, number> } | null)) | null} fn
    */
   /**
-   * Legend focus: dim the whole scene and highlight one kind — camera type (B bullet, D dome,
-   * P PTZ, F 4K face recognition, pole) with a coloured beacon at every such camera, or a network
-   * layer (jb, cat6, ofc, joint) kept solid. null restores everything.
-   * @param {string | null} key
+   * Legend focus: dim the whole scene and highlight the chosen kinds (several at once) — camera
+   * types (B bullet, D dome, P PTZ, F 4K face recognition, pole) and junction boxes / OFC joints
+   * with a coloured beacon each; network layers (jb, cat6, ofc, joint) drawn solid in front of the
+   * dimmed model. An empty list restores everything.
+   * @param {string[] | string | null} keys
    */
-  setFocus(key) {
-    const keep = { jb: ['jb'], cat6: ['cat6'], ofc: ['ofc', 'joints'], joint: ['joints', 'ofc'] }[key] ?? [];
-    const keepGroups = new Set(keep.map((k) => this.sceneMgr.groups[k]).filter(Boolean));
+  setFocus(keys) {
+    const list = Array.isArray(keys) ? keys : keys ? [keys] : [];
+    const sig = list.join(',');
     if (!this.dimmed) this.dimmed = new Map();
-    if (!key && !this.focusKey) return;
-    // Restore what was dimmed before (roofs back to their heat-map state)
+    if (sig === (this.focusSig ?? '')) return;
+    // Restore what was dimmed or brought forward before (roofs back to their heat-map state)
     for (const [m, o] of this.dimmed) Object.assign(m, o, { needsUpdate: true });
     this.dimmed.clear();
+    for (const [o, r] of this.raised ?? []) o.renderOrder = r;
+    this.raised = new Map();
     this.focusBeacons?.removeFromParent();
     this.focusBeacons = null;
-    this.focusKey = key;
-    if (!key) {
+    this.focusSig = sig;
+    this.focusKey = list.length ? sig : null;
+    if (!list.length) {
       this.setRoofsSeeThrough(!!this.layers.heat);
+      this.net.setJointsVisible(!!this.layers.joints);
       return;
     }
+    const G = this.sceneMgr.groups;
+    const keepNames = { jb: ['jb'], cat6: ['cat6'], ofc: ['ofc'], joint: ['joints', 'ofc'] };
+    const keepGroups = new Set(list.flatMap((k) => keepNames[k] ?? []).map((n) => G[n]).filter(Boolean));
     const inKept = (o) => {
       for (let p = o; p; p = p.parent) if (keepGroups.has(p)) return true;
       return false;
     };
     this.scene.traverse((o) => {
       if (!o.isMesh && !o.isLine && !o.isPoints) return;
-      if (inKept(o)) return;
+      const kept = inKept(o);
       for (const m of Array.isArray(o.material) ? o.material : [o.material]) {
         if (!m || this.dimmed.has(m) || m === this.site.groundMat) continue;
-        this.dimmed.set(m, { transparent: m.transparent, opacity: m.opacity, depthWrite: m.depthWrite });
-        m.transparent = true;
-        m.opacity = Math.min(m.opacity, 0.12);
-        m.depthWrite = false;
+        this.dimmed.set(m, { transparent: m.transparent, opacity: m.opacity, depthWrite: m.depthWrite, depthTest: m.depthTest });
+        if (kept) {
+          // Highlighted network: solid, drawn over the dimmed model so it reads end to end
+          m.depthTest = false;
+          m.transparent = true;
+          m.opacity = 1;
+        } else {
+          m.transparent = true;
+          m.opacity = Math.min(m.opacity, 0.1);
+          m.depthWrite = false;
+        }
         m.needsUpdate = true;
+      }
+      if (kept) {
+        this.raised.set(o, o.renderOrder);
+        o.renderOrder = 900;
       }
     });
     for (const g of keepGroups) g.visible = true;
-    // Camera kinds: a beacon (stem, glowing head, ground ring) at every such camera, drawn on top
-    const COL = { B: 0xdc2626, D: 0x2563eb, P: 0x7c3aed, F: 0xdb2777, pole: 0x15803d };
-    if (!COL[key]) return;
+    if (list.includes('joint')) this.net.setJointsVisible(true);
+
+    // Beacons: stem, ground ring and a glowing dot of constant size, in the legend colour
+    const COL = { B: 0xdc2626, D: 0x2563eb, P: 0x7c3aed, F: 0xdb2777, pole: 0x15803d, jb: 0xd97706, joint: 0xea580c };
     const has = {
       B: (p) => p.bullets.length > 0,
       D: (p) => p.domes > 0,
       P: (p) => p.ptz > 0,
       F: (p) => (p.frs?.length ?? 0) > 0,
       pole: (p) => !!p.pole,
-    }[key];
+    };
+    /** Glowing marker in the legend's shape: round (cameras), square (junction box), diamond (joint). */
+    this.focusTex ??= {};
+    const markTex = (shape) =>
+      (this.focusTex[shape] ??= (() => {
+        const c = document.createElement('canvas');
+        c.width = c.height = 64;
+        const g = c.getContext('2d');
+        g.shadowColor = 'rgba(255,255,255,0.9)';
+        g.shadowBlur = 10;
+        g.fillStyle = '#ffffff';
+        g.strokeStyle = 'rgba(0,0,0,0.55)';
+        g.lineWidth = 3;
+        g.beginPath();
+        if (shape === 'square') g.rect(14, 14, 36, 36);
+        else if (shape === 'diamond') {
+          g.moveTo(32, 8);
+          g.lineTo(56, 32);
+          g.lineTo(32, 56);
+          g.lineTo(8, 32);
+          g.closePath();
+        } else g.arc(32, 32, 19, 0, Math.PI * 2);
+        g.fill();
+        g.shadowBlur = 0;
+        g.stroke();
+        return new THREE.CanvasTexture(c);
+      })());
     const grp = new THREE.Group();
     grp.name = 'focusBeacons';
-    const mat = new THREE.MeshBasicMaterial({ color: COL[key], depthTest: false, transparent: true, opacity: 0.95, toneMapped: false });
-    const halo = new THREE.MeshBasicMaterial({ color: COL[key], depthTest: false, transparent: true, opacity: 0.28, toneMapped: false });
-    const stemMat = new THREE.MeshBasicMaterial({ color: COL[key], depthTest: false, transparent: true, opacity: 0.7, toneMapped: false });
-    const head = new THREE.SphereGeometry(0.55, 16, 12);
     const ring = new THREE.RingGeometry(1.1, 1.6, 28).rotateX(-Math.PI / 2);
-    // Constant on-screen dot (readable from the whole-station view as well as close up)
-    const dotTex = this.focusDotTex ?? (this.focusDotTex = (() => {
-      const c = document.createElement('canvas');
-      c.width = c.height = 64;
-      const g = c.getContext('2d');
-      const gr = g.createRadialGradient(32, 32, 4, 32, 32, 30);
-      gr.addColorStop(0, 'rgba(255,255,255,1)');
-      gr.addColorStop(0.35, 'rgba(255,255,255,0.95)');
-      gr.addColorStop(0.42, 'rgba(255,255,255,0.55)');
-      gr.addColorStop(1, 'rgba(255,255,255,0)');
-      g.fillStyle = gr;
-      g.fillRect(0, 0, 64, 64);
-      return new THREE.CanvasTexture(c);
-    })());
-    const dotMat = new THREE.SpriteMaterial({ map: dotTex, color: COL[key], depthTest: false, transparent: true, sizeAttenuation: false, toneMapped: false });
-    for (const p of PLAN.points) {
-      if (!has(p)) continue;
-      const at = this.cams.ptPos.get(p.id);
-      if (!at) continue;
-      const [X, h, Z, base] = at;
+    const beacon = (color, X, h, Z, base, size, shape = 'round') => {
+      const dot = new THREE.Sprite(new THREE.SpriteMaterial({ map: markTex(shape), color, depthTest: false, transparent: true, sizeAttenuation: false, toneMapped: false }));
+      dot.position.set(X, h, Z);
+      dot.scale.setScalar(size);
+      dot.userData.pulse = size;
+      const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, Math.max(0.2, h - base), 6), new THREE.MeshBasicMaterial({ color, depthTest: false, transparent: true, opacity: 0.7, toneMapped: false }));
+      stem.position.set(X, (h + base) / 2, Z);
+      const r = new THREE.Mesh(ring, new THREE.MeshBasicMaterial({ color, depthTest: false, transparent: true, opacity: 0.3, toneMapped: false }));
+      r.position.set(X, base + 0.05, Z);
       const b = new THREE.Group();
-      b.position.set(X, 0, Z);
-      const s = new THREE.Mesh(head, mat);
-      s.position.y = h;
-      const gl = new THREE.Sprite(dotMat);
-      gl.position.y = h;
-      gl.scale.setScalar(0.03);
-      gl.userData.pulse = 0.03;
-      const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, Math.max(0.2, h - base), 6), stemMat);
-      stem.position.y = (h + base) / 2;
-      const r = new THREE.Mesh(ring, halo);
-      r.position.y = base + 0.05;
-      for (const m of [s, gl, stem, r]) m.renderOrder = 1000;
-      b.add(stem, r, gl, s);
+      for (const m of [stem, r, dot]) {
+        m.renderOrder = 1000;
+        b.add(m);
+      }
       grp.add(b);
+    };
+    for (const key of list) {
+      if (has[key]) {
+        for (const p of PLAN.points) {
+          if (!has[key](p)) continue;
+          const at = this.cams.ptPos.get(p.id);
+          if (at) beacon(COL[key], at[0], at[1], at[2], at[3], 0.03);
+        }
+      } else if (key === 'jb') {
+        for (const [X, top, Z, base] of this.net.jbPos ?? []) beacon(COL.jb, X, top + 0.6, Z, base, 0.026, 'square');
+      } else if (key === 'joint') {
+        for (const [X, top, Z, base] of this.net.jointPos ?? []) beacon(COL.joint, X, top, Z, base, 0.026, 'diamond');
+      }
     }
-    this.scene.add(grp);
-    this.focusBeacons = grp;
+    if (grp.children.length) {
+      this.scene.add(grp);
+      this.focusBeacons = grp;
+    }
   }
 
   /**
@@ -580,6 +617,15 @@ export class Engine {
   /** Standard orientation: Manmad left, Devlali right. */
   standard() {
     this.cameraMgr.standard();
+  }
+
+  /** Default whole-station view (footer "Reset"): leaves Street View and any region. */
+  resetHome() {
+    if (this.street.active) this.street.exit();
+    this.region = null;
+    this.select(null);
+    this.cameraMgr.flyToRegion(null);
+    this.refreshNetwork();
   }
 
   /** Reset to the current region (or whole station); also leaves Street View. */

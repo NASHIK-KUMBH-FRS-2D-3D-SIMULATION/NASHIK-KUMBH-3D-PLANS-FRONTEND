@@ -39,7 +39,7 @@ export function camSummary(point) {
     point.bullets.length ? `${point.bullets.length} bullet` : '',
     point.domes ? `${point.domes} dome` : '',
     point.ptz ? `${point.ptz} PTZ` : '',
-    point.frs?.length ? `${point.frs.length} 4K face-recognition` : '',
+    point.frs?.length ? `${point.frs.length} 4K analytics` : '',
   ]
     .filter(Boolean)
     .join(' + ');

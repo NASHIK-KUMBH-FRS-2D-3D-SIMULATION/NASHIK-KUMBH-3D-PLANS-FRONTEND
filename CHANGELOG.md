@@ -692,3 +692,29 @@
 - Legend focus: click a legend item (bullet, dome, PTZ, 4K, pole, junction box, Cat-6E, OFC, OFC
   joint) to dim the whole 2D plan / 3D model and highlight only that kind (glowing beacons on the
   cameras in 3D); click again to show everything.
+
+## 2026-12-04 — Heat map explainer, multi-select legend highlight
+
+- Heat map key: the always-open scale card is now a small button (colour ramp + info icon) that
+  opens a window explaining what the heat map shows, how it is worked out, and each level one by
+  one (persons/m², what it means for passengers, what staff should do).
+- Login: tender number and plans line removed; project, stations and Bhusawal Division remain.
+- Legend highlight is multi-select: any legend items can be highlighted together and each toggles
+  on its own; a summary bar names what is highlighted with this station's count (e.g. Junction
+  boxes 119, OFC joints 33, Cat-6E 13.9 km), each removable, and "Show all" clears it.
+- Clearer network highlight in 3D: junction boxes (square markers), OFC joints (diamond markers),
+  cameras (round markers) in the legend colours, with Cat-6E and OFC drawn solid in front of the
+  dimmed model. A layer the highlight switched on (e.g. OFC joints) is switched off again after.
+
+## 2026-12-04 — Reset, plain-language heat map card, pinned sidebar
+
+- Footer "Reset" after the legend: one click clears every highlight, the region and the selected
+  camera, and returns the 2D plan / 3D model to the whole-station view straight away (the layers
+  a highlight switched on go back off). Legend spacing tightened so every item and Reset fit.
+- Heat map card: the info button now opens a light, see-through card in everyday words —
+  Comfortable, Getting busy, Crowded, Very crowded, Danger — each with what it means and the
+  people-per-m² figure; "How is this worked out?" opens the working for those who want it. Closes
+  with ✕, Escape or a click elsewhere.
+- Simulation / notifications sidebar can be pinned: while pinned it stays open (the bell and the
+  header counters switch its tab instead of closing it, the ✕ is hidden), also after a refresh,
+  until it is unpinned.

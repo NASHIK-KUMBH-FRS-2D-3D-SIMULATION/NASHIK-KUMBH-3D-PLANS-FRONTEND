@@ -1,11 +1,13 @@
 import { BAND } from './frame.js';
 
 /**
- * 5 FOBs with connectors (lift, stair, escalator, folded ramp, slope, end stairs).
- * Ported verbatim from Nashik_Road_CCTV_Plan_Survey_01-12-2026.html.
+ * Passenger FOBs with connectors (lift, stair, escalator, folded ramp, slope, end stairs).
+ * Ported from Nashik_Road_CCTV_Plan_Survey_01-12-2026.html. Survey team comment (04-12-2026):
+ * passenger FOBs are 3 only — FOB-3, FOB-4 and FOB-5 stay; FOB-1 (stairs by the Godavari hall)
+ * and FOB-2 (ramps + skywalk) are out of the plan, with their cameras (survey lines S04–S08).
  */
 
-export const decks = Object.freeze([-240, -186, -116, 73, 185]);
+export const decks = Object.freeze([-116, 73, 185]);
 
 /**
  * Keep platform columns clear of FOB deck centerlines by >= 12 m.
@@ -36,37 +38,6 @@ function toConnector([kind, band, side, y0, y1, length]) {
 
 /** @type {readonly import('./types.js').Fob[]} */
 export const FOBS = Object.freeze([
-  Object.freeze({
-    id: 'FOB1',
-    x: -240,
-    top: 72,
-    bot: 282,
-    ends: ['PF-4 side (beyond the PF-4 north end, ground)', 'Station building (Godavari waiting hall side), stairs down to the frontage'],
-    connectors: Object.freeze([
-      ['stair', 'PF4', -1, null, null, 14],
-      ['stair', 'ISL', -1, null, null, 14],
-      ['stair', 'PF1', -1, null, null, 14],
-      ['stair', 'END', -1, 273, 281],
-    ].map(toConnector)),
-    kind: 'Walk-over bridge with staircases (no lifts)',
-    ofc: 'OF-09',
-  }),
-  Object.freeze({
-    id: 'FOB2',
-    x: -186,
-    top: 6,
-    bot: 256,
-    ends: ['Skywalk to PF-4 outside, stairs down', 'PF-1'],
-    connectors: Object.freeze([
-      ['framp', 'PF4', 1],
-      ['framp', 'PF3', 1],
-      ['framp', 'PF2', 1],
-      ['framp', 'PF1', 1],
-      ['stair', 'END', -1, 6, 13],
-    ].map(toConnector)),
-    kind: 'Ramps (one per platform face, 90 m folded in two 45 m runs, towards Devlali) + skywalk',
-    ofc: 'OF-08',
-  }),
   Object.freeze({
     id: 'FOB3',
     x: -116,

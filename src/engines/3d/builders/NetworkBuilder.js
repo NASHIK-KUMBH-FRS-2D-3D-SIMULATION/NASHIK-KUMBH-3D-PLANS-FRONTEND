@@ -155,6 +155,8 @@ export function buildNetwork({ groups, materials, labels, ptPos }) {
       return new THREE.Vector3(x, underAt(x, z), z);
     });
 
+  /** Junction-box positions (legend highlight): [X, top, Z, base]. */
+  const jbPos = [];
   for (const j of PLAN.jbs) {
     const d = isDeckAt(j.x, j.y);
     const b = d ? DT : baseAt(j.x, j.y);
@@ -212,6 +214,7 @@ export function buildNetwork({ groups, materials, labels, ptPos }) {
     addMesh(jbHoodGeo, trayMat, X, top + 0.28, Z, groups.jb, false);
 
     labels.add(j.id, j.x, j.y, top + 1.1, 'ljb', j.zone);
+    jbPos.push([X, top, Z, b]);
 
     const grp = new THREE.Group();
     grp.userData.z = j.zone;
@@ -301,6 +304,8 @@ export function buildNetwork({ groups, materials, labels, ptPos }) {
   const ringBig = new THREE.RingGeometry(0.95, 1.3, 32).rotateX(-Math.PI / 2);
   const ringSmall = new THREE.RingGeometry(0.45, 0.65, 24).rotateX(-Math.PI / 2);
   const jointChips = [];
+  /** Joint positions (legend highlight): [X, top, Z, floor]. */
+  const jointPos = [];
   groups.joints.visible = false;
   for (const j of OFC_JOINTS) {
     const [X, Z] = toXZ(j.x, j.y);
@@ -313,6 +318,7 @@ export function buildNetwork({ groups, materials, labels, ptPos }) {
       addMesh(new THREE.BoxGeometry(0.07, 1.1, 0.07), bandMat, X + 0.75, floor + 0.55, Z, groups.ofc);
       addMesh(new THREE.BoxGeometry(0.16, 0.12, 0.04), capMat, X + 0.75, floor + 1.1, Z, groups.ofc, false);
     }
+    jointPos.push([X, floor + (j.kind === 'splice' ? 0.5 : 1.2), Z, floor]);
     const ring = new THREE.Mesh(j.kind === 'splice' ? ringSmall : ringBig, ringMat);
     ring.position.set(X, floor + 0.12, Z);
     ring.renderOrder = 9;
@@ -335,5 +341,5 @@ export function buildNetwork({ groups, materials, labels, ptPos }) {
     for (const c of jointChips) c.visible = on;
   };
 
-  return { updateVisibilityAndTrace, setJointsVisible };
+  return { updateVisibilityAndTrace, setJointsVisible, jbPos, jointPos };
 }

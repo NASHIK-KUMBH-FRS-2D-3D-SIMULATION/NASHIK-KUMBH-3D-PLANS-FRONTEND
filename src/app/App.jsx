@@ -1,6 +1,7 @@
 import { lazy, Suspense, useEffect, useState } from 'react';
 import { DetailsModal } from '../features/details/DetailsModal.jsx';
 import { RegionBar } from '../features/navigation/RegionBar.jsx';
+import { FocusSummary } from '../features/navigation/FocusSummary.jsx';
 import { MapFooter } from '../features/navigation/MapFooter.jsx';
 import { ProfileMenu } from '../features/navigation/ProfileMenu.jsx';
 import { SideMenu } from '../features/navigation/SideMenu.jsx';
@@ -154,6 +155,7 @@ export function App() {
           </Suspense>
         )}
         <RegionBar />
+        <FocusSummary />
       </Layout>
 
       <SimDrawer />

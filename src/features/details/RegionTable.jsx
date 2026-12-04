@@ -20,7 +20,7 @@ export function RegionTable() {
             <th className="n">Bullet</th>
             <th className="n">Dome</th>
             <th className="n">PTZ</th>
-            <th className="n" title="4K UHD face-recognition cameras (LOA Sch-A 31)">4K face rec.</th>
+            <th className="n" title="4K UHD cameras with video analytics: face recognition, left object, crowd (LOA Sch-A 31)">4K analytics</th>
             <th className="n">Cameras</th>
             <th className="n">Poles</th>
             <th className="n">JB / PoE switch</th>

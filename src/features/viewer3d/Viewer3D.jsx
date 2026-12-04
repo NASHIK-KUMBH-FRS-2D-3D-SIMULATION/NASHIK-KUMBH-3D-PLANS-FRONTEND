@@ -135,6 +135,11 @@ export function Viewer3D() {
 
   useEffect(() => engineRef.current?.setTheme(theme === 'dark'), [theme]);
   useEffect(() => engineRef.current?.setLayers(layers), [layers]);
+  // "Reset" in the footer: back to the default whole-station view
+  const viewResetSeq = useAppStore((s) => s.viewResetSeq);
+  useEffect(() => {
+    if (viewResetSeq) engineRef.current?.resetHome();
+  }, [viewResetSeq]);
   // Legend focus: dim the model, highlight one kind (after layers, which may switch a layer on)
   useEffect(() => engineRef.current?.setFocus(legendFocus), [legendFocus, layers]);
   useEffect(() => engineRef.current?.setDirOverrides(cameraDirOverrides), [cameraDirOverrides]);

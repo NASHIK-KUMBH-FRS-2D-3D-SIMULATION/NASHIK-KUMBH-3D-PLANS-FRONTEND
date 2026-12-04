@@ -1722,9 +1722,9 @@ table.t tr.grp td {
 .lg-btn {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: 4px;
   height: 26px;
-  padding: 0 8px 0 4px;
+  padding: 0 6px 0 2px;
   border: 1px solid transparent;
   border-radius: 8px;
   background: none;
@@ -1745,6 +1745,31 @@ table.t tr.grp td {
 .lg-btn:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 1px;
+}
+.ft-reset {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 28px;
+  margin-left: 4px;
+  padding: 0 9px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--panel);
+  color: var(--ink);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.ft-reset:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+.ft-reset svg {
+  width: 14px;
+  height: 14px;
 }
 .lg-clear {
   display: inline-flex;
@@ -1769,7 +1794,10 @@ table.t tr.grp td {
   opacity: 0.55;
 }
 .ft-legend {
-  gap: 6px !important;
+  gap: 2px !important;
+}
+.ft-legend .ft-mark {
+  width: 16px;
 }
 
 /* 2D plan: legend focus dims everything but the chosen kind */
@@ -3909,12 +3937,18 @@ html[data-scn='wide'] #card { right: 936px; }
   .drawer.wide { width: 100%; }
 }
 
-/* Crowd heat map key (3D): small button with the colour ramp, opens the explainer */
-.heat-key {
+/* Crowd heat map key (3D): small button with the colour ramp; opens a see-through card */
+.heat-wrap {
   position: fixed;
   right: 80px;
   bottom: 64px;
   z-index: 16;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 8px;
+}
+.heat-key {
   display: inline-flex;
   align-items: center;
   gap: 8px;
@@ -3927,7 +3961,8 @@ html[data-scn='wide'] #card { right: 936px; }
   box-shadow: 0 8px 20px rgba(15, 23, 42, 0.12);
   cursor: pointer;
 }
-.heat-key:hover {
+.heat-key:hover,
+.heat-key.on {
   border-color: var(--accent);
   color: var(--accent);
 }
@@ -3940,75 +3975,191 @@ html[data-scn='wide'] #card { right: 936px; }
   width: 12px;
   height: 10px;
 }
-.heat-help {
-  max-width: 640px;
-  font-size: 13.5px;
-  line-height: 1.55;
+.heat-card {
+  width: 320px;
+  max-height: calc(100vh - 200px);
+  overflow: auto;
+  padding: 12px 14px;
+  border: 1px solid rgba(148, 163, 184, 0.35);
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--panel) 78%, transparent);
+  -webkit-backdrop-filter: blur(12px) saturate(140%);
+  backdrop-filter: blur(12px) saturate(140%);
+  box-shadow: 0 14px 34px rgba(15, 23, 42, 0.18);
   color: var(--ink);
-}
-.heat-help h3 {
-  margin: 0 0 6px;
   font-size: 13px;
-  font-weight: 700;
-  letter-spacing: 0.02em;
-  text-transform: uppercase;
+  animation: profile-in 0.16s ease-out;
+}
+.hc-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+.hc-head div {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  flex: 1;
+}
+.hc-head b {
+  font-size: 14px;
+}
+.hc-head span {
   color: var(--ink2);
+  font-size: 12.5px;
 }
-.heat-help section {
-  margin-bottom: 18px;
+.hc-x {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--ink2);
+  cursor: pointer;
 }
-.heat-help p {
-  margin: 0 0 6px;
+.hc-x:hover {
+  background: var(--paper);
 }
-.heat-help ul {
-  margin: 0;
-  padding-left: 18px;
-}
-.hh-levels {
+.hc-list {
   display: grid;
-  gap: 10px;
+  gap: 8px;
   margin: 0;
   padding: 0;
   list-style: none;
 }
-.hh-levels li {
+.hc-list li {
   display: grid;
-  grid-template-columns: 34px 1fr;
-  gap: 12px;
+  grid-template-columns: 26px 1fr;
+  gap: 10px;
   align-items: start;
-  padding: 10px 12px;
-  border: 1px solid var(--line);
-  border-radius: 10px;
 }
-.hh-levels i {
-  width: 34px;
-  height: 34px;
-  border-radius: 8px;
+.hc-list i {
+  width: 26px;
+  height: 26px;
+  border-radius: 7px;
+  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.08);
 }
-.hh-levels b {
-  display: block;
-  margin-bottom: 2px;
+.hc-list b {
+  font-size: 13px;
 }
-.hh-levels b span {
-  margin-left: 6px;
-  font-weight: 500;
-  color: var(--ink2);
-  font-variant-numeric: tabular-nums;
-}
-.hh-levels p {
-  margin: 0;
-  color: var(--ink2);
-}
-.hh-levels .hh-do {
+.hc-list p {
+  margin: 1px 0 0;
   color: var(--ink);
+  line-height: 1.4;
 }
-.hh-note {
-  font-size: 12px;
+.hc-list small {
   color: var(--ink2);
+  font-size: 11.5px;
+}
+.hc-more {
+  margin-top: 10px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--accent);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+.hc-detail {
+  margin-top: 6px;
+  color: var(--ink2);
+  line-height: 1.45;
+}
+.hc-detail p {
+  margin: 0 0 6px;
+}
+.hc-note {
+  font-size: 11.5px;
 }
 @media (max-width: 900px) {
-  .heat-key {
+  .heat-wrap {
     right: 16px;
     bottom: 120px;
   }
+  .heat-card {
+    width: min(320px, calc(100vw - 32px));
+  }
+}
+
+/* Legend highlight summary: what is highlighted, with counts */
+.focus-sum {
+  position: fixed;
+  left: 50%;
+  top: 62px;
+  z-index: 17;
+  transform: translateX(-50%);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  max-width: calc(100% - 32px);
+  padding: 6px 8px 6px 12px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  box-shadow: 0 10px 26px rgba(15, 23, 42, 0.14);
+  font-size: 12.5px;
+}
+.fs-cap {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--ink2);
+}
+.fs-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 28px;
+  padding: 0 6px 0 9px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--paper);
+  color: var(--ink);
+  font: inherit;
+  cursor: pointer;
+}
+.fs-chip i {
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+}
+.fs-chip b {
+  font-variant-numeric: tabular-nums;
+}
+.fs-chip svg {
+  width: 12px;
+  height: 12px;
+  color: var(--ink2);
+}
+.fs-chip:hover {
+  border-color: var(--accent);
+}
+.fs-all {
+  height: 28px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 8px;
+  background: var(--accent);
+  color: #fff;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+/* Sidebar pin: highlighted while pinned */
+.drawer .pin-btn.on {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+.drawer .pin-btn.on svg {
+  transform: rotate(-30deg);
 }

@@ -6,13 +6,12 @@
 /** @type {readonly import('./types.js').Zone[]} */
 export const ZONES = Object.freeze([
   { id: 'PCL', name: 'Parcel office, parcel track & PF-1 end board', sub: 'PF-1 Manmad end · LC 0.52 km beyond it', col: '#b45309', box: [-575, 88, -286, 446] },
+  { id: 'STB', name: 'Stabling lines (Bhusawal side)', sub: '4 lines, PF-4 side, Manmad end · survey comment 04-12-2026', col: '#4d7c0f', box: [-545, 46, -140, 112] },
   { id: 'STN', name: 'Station building & waiting halls', sub: 'Godavari hall, lobby, waiting halls 1–4, booking, medical', col: '#0d9488', box: [-292, 270, 36, 334] },
   { id: 'PF1', name: 'Platform 1', sub: '535 m (OSM) · PTZ at both ends · junctions towards SSE office', col: '#2563eb', box: [-444, 232, 214, 272] },
   { id: 'PF23', name: 'Platform 2 & 3 (island)', sub: '650 m each, one shared OFC', col: '#ea580c', box: [-268, 136, 390, 204] },
   { id: 'PF4', name: 'Platform 4', sub: '610 m · PTZ at the Devlali / LTT end', col: '#e11d48', box: [-142, 66, 490, 108] },
   { id: 'PF4B', name: 'PF-4 back side', sub: 'Reservation counter, FOB parking, Kumbh office → health centre', col: '#0369a1', box: [-252, 2, 40, 70] },
-  { id: 'FOB1', name: 'FOB-1', sub: 'Walk-over bridge with staircases, up to the station building', col: '#7c3aed', box: [-274, 64, -224, 292] },
-  { id: 'FOB2', name: 'FOB-2', sub: 'Ramps + skywalk to PF-4 outside (new)', col: '#7c3aed', box: [-218, 0, -126, 262] },
   { id: 'FOB3', name: 'FOB-3', sub: 'Lifts + escalators + stairs, slope off PF-4', col: '#7c3aed', box: [-168, 16, -78, 292] },
   { id: 'ENT2', name: 'Second entry', sub: 'OFC 300 m', col: '#65a30d', box: [-130, 280, -58, 446] },
   { id: 'ENT1', name: 'First entry (main forecourt)', sub: 'OFC 300 m', col: '#65a30d', box: [-56, 334, 44, 446] },
@@ -64,6 +63,7 @@ export const PIN = Object.freeze({
   PF23: [100, 170],
   PF4: [300, 87],
   PF4B: [-60, 27],
+  STB: [-345, 88],
   ENT2: [-92, 395],
   ENT1: [-6, 395],
   NBLD: [95, 306],

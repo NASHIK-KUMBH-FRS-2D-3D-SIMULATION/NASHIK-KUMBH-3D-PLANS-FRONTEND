@@ -136,6 +136,16 @@ export function turnoutCurve(from, to) {
   return out;
 }
 
+/** Bhusawal-side stabling lines (plan y), with where each starts after the ladder. */
+export const STABLING_LINES = Object.freeze(
+  [
+    [104.75, -490],
+    [93.5, -440],
+    [82.25, -390],
+    [71, -340],
+  ].map(([y, x0]) => Object.freeze({ z: 'STB', y, x0, x1: -150, stop1: true }))
+);
+
 /** Straight yard tracks: zone, y, x from → to, and which ends have a buffer stop. */
 export const YARD_TRACKS = Object.freeze([
   { z: 'YD1', y: 248, x0: 251, x1: 880 },
@@ -148,6 +158,11 @@ export const YARD_TRACKS = Object.freeze([
   { z: 'YD2', y: 380, x0: 576, x1: 670 },
   { z: 'YD3', y: 380, x0: 670, x1: 827, stop1: true },
   { z: 'YD4', y: 86, x0: 720, x1: 931, stop0: true },
+  // Bhusawal-side stabling lines (survey team comment 04-12-2026): 4 lines on the PF-4 side at the
+  // Manmad end, between the PF-4 line and the PF-4 back road, 4.5 m apart, fed by a ladder off the
+  // PF-4 line just past the Manmad-side LC; buffer stops 18 m short of the PF-4 platform.
+  // POSITION TO BE CONFIRMED AT SITE (not in OSM; placed in the free strip seen on the imagery).
+  ...STABLING_LINES,
 ]);
 
 /** Turnouts (smooth, tangent at both ends) joining the yard tracks and the running lines. */
@@ -160,6 +175,11 @@ export const YARD_LINKS = Object.freeze([
   { z: 'YD4', pts: turnoutCurve([931, 86], [973, 116]) },
   { z: 'GDS', pts: turnoutCurve([1027, 262], [1090, 248]) },
   { z: 'YD1', pts: turnoutCurve([518, 128], [605, 212]) }, // crossover between the main lines
+  // Stabling-line ladder: off the PF-4 line, then each line off the one before
+  { z: 'STB', pts: turnoutCurve([-538, 116], [-490, 104.75]) },
+  { z: 'STB', pts: turnoutCurve([-482, 104.75], [-440, 93.5]) },
+  { z: 'STB', pts: turnoutCurve([-432, 93.5], [-390, 82.25]) },
+  { z: 'STB', pts: turnoutCurve([-382, 82.25], [-340, 71]) },
 ]);
 
 /**

@@ -87,7 +87,7 @@ const LEGEND = [
   },
   {
     key: 'F',
-    label: '4K face recognition',
+    label: '4K analytics',
     mark: (
       <svg width="14" height="10" viewBox="0 0 14 10">
         <rect x="1" y="1" width="9" height="8" rx="1.5" fill="var(--frs)" />
@@ -172,7 +172,7 @@ export function MapFooter() {
   const mode = useAppStore((s) => s.mode);
   const focus = useAppStore((s) => s.legendFocus);
   const setFocus = useAppStore((s) => s.setLegendFocus);
-  const clearFocus = useAppStore((s) => s.clearLegendFocus);
+  const resetView = useAppStore((s) => s.resetView);
 
   return (
     <>
@@ -187,12 +187,7 @@ export function MapFooter() {
               className={`lg-btn ${on ? 'on' : ''}`}
               aria-pressed={on}
               title={on ? `Stop highlighting ${l.label}` : `Highlight ${l.label} (add to the highlight); everything else dims`}
-              onClick={() => {
-                // Cables, junction boxes and joints are layers: switch the layer on to see them
-                const layer = { jb: 'jb', cat6: 'cat6', ofc: 'ofc', joint: 'joints' }[l.key];
-                if (layer && !on && !layers[layer]) toggleLayer(layer);
-                setFocus(l.key);
-              }}
+              onClick={() => setFocus(l.key)}
             >
               <span className="ft-mark" aria-hidden="true">
                 {l.mark}
@@ -202,15 +197,13 @@ export function MapFooter() {
           </li>
           );
         })}
-        {focus.length ? (
-          <li>
-            <button type="button" className="lg-clear" title="Stop highlighting, show everything" onClick={clearFocus}>
-              <Icon name="x" size="sm" />
-              Show all
-            </button>
-          </li>
-        ) : null}
       </ul>
+      {following ? null : (
+        <button type="button" className="ft-reset" title="Reset: show everything and go back to the whole-station view" onClick={resetView}>
+          <Icon name="rotL" size="sm" />
+          Reset
+        </button>
+      )}
       <span className="hsp" />
       <div className="ft-layers" role="group" aria-label="Layers">
         <span className="ft-cap">Layers</span>

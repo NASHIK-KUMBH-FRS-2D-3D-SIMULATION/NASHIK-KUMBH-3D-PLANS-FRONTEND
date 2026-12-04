@@ -62,6 +62,12 @@ export function Plan2D({ jumpRequest }) {
     }
   }, [currentRegion, focusBox]);
 
+  // "Reset" in the footer: back to the whole plan
+  const viewResetSeq = useAppStore((s) => s.viewResetSeq);
+  useEffect(() => {
+    if (viewResetSeq) focusBox(WORLD, 0.01);
+  }, [viewResetSeq, focusBox]);
+
   // Zoom directly onto a searched camera point
   useEffect(() => {
     if (!jumpRequest?.pointId) return;

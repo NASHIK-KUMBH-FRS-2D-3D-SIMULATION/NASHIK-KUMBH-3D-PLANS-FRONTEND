@@ -13,6 +13,7 @@ export const GATES = P.GATES;
 export const WALKS = P.WALKS;
 export const YTRK = P.YTRK;
 export const turnoutCurve = P.turnoutCurve;
+export const STABLING_LINES = P.STABLING_LINES;
 export const YARD_TRACKS = P.YARD_TRACKS;
 export const YARD_LINKS = P.YARD_LINKS;
 export const GOODS_PLATFORMS = P.GOODS_PLATFORMS;

@@ -98,8 +98,35 @@ describe('App shell', () => {
     expect(ptz).toHaveAttribute('aria-pressed', 'true');
     fireEvent.click(ptz);
     expect(useAppStore.getState().legendFocus).toEqual(['jb']);
-    fireEvent.click(legend.getByRole('button', { name: /Show all/ }));
+    // The summary bar names what is highlighted, with counts, and clears it
+    const sum = screen.getByRole('status', { name: 'Highlighted in the plan' });
+    expect(sum).toHaveTextContent(/Junction boxes/);
+    fireEvent.click(within(sum).getByRole('button', { name: 'Show all' }));
     expect(useAppStore.getState().legendFocus).toEqual([]);
+    // Highlighting OFC joints switches their layer on, and off again afterwards
+    expect(useAppStore.getState().layers.joints).toBe(false);
+    fireEvent.click(legend.getByRole('button', { name: 'OFC joint' }));
+    expect(useAppStore.getState().layers.joints).toBe(true);
+    fireEvent.click(legend.getByRole('button', { name: 'OFC joint' }));
+    expect(useAppStore.getState().layers.joints).toBe(false);
+
+    // Reset clears every highlight and the region, and asks both views for the whole station
+    fireEvent.click(legend.getByRole('button', { name: 'PTZ' }));
+    act(() => useAppStore.getState().setCurrentRegion('PF1'));
+    const seq = useAppStore.getState().viewResetSeq;
+    fireEvent.click(footer.getByRole('button', { name: /Reset/ }));
+    expect(useAppStore.getState().legendFocus).toEqual([]);
+    expect(useAppStore.getState().currentRegion).toBe(null);
+    expect(useAppStore.getState().viewResetSeq).toBe(seq + 1);
+  });
+
+  it('keeps a pinned sidebar open until it is unpinned', () => {
+    act(() => useAppStore.getState().setDrawerPinned(true));
+    expect(useAppStore.getState().scenario.drawer).toBe('alerts');
+    expect(window.localStorage.getItem('nk-drawer-pinned')).toBe('1');
+    act(() => useAppStore.getState().setDrawerPinned(false));
+    expect(window.localStorage.getItem('nk-drawer-pinned')).toBe('0');
+    act(() => useAppStore.getState().setScenario({ drawer: null }));
   });
 
   it('opens the side menu with overview, details and a region tree; Escape closes it', () => {

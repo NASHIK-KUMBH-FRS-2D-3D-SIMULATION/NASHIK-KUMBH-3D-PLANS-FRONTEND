@@ -17,6 +17,7 @@ export function SimStats() {
   const running = useAppStore((s) => s.scenario.running);
   const paused = useAppStore((s) => s.scenario.paused);
   const drawer = useAppStore((s) => s.scenario.drawer);
+  const pinned = useAppStore((s) => s.scenario.pinned);
   const snap = useAppStore((s) => s.scenarioSnap);
   const setScenario = useAppStore((s) => s.setScenario);
   const v = running && snap ? snap : null;
@@ -25,7 +26,7 @@ export function SimStats() {
       type="button"
       className={drawer === view ? 'on' : ''}
       aria-pressed={drawer === view}
-      onClick={() => setScenario({ drawer: drawer === view ? null : view })}
+      onClick={() => setScenario({ drawer: drawer === view && !pinned ? null : view })}
     >
       <small>{label}</small>
       <b>{value}</b>
@@ -64,7 +65,8 @@ export function AlertsBell() {
       aria-pressed={open}
       onClick={() =>
         setScenario({
-          drawer: open ? null : 'alerts',
+          // A pinned sidebar stays open: the bell just shows the alerts
+          drawer: open && !sc.pinned ? null : 'alerts',
           seenAlerts: alerts[0]?.id ?? sc.seenAlerts,
         })
       }

@@ -15,8 +15,6 @@ const RAW_OFC = [
   { id: 'OF-05', name: 'PF-4 back side (Kumbh office → health centre)', z: ['PF4B'], len: 300, src: 'S', segs: [[[-55, 308], [-113, 308], [-113, 60], [24, 60]]] },
   { id: 'OF-06', name: 'PF-4 reservation counter / FOB parking', z: ['PF4B'], len: null, src: 'E', segs: [[[-121, 62], [-246, 62]]] },
   { id: 'OF-07', name: 'FOB-5 riser', z: ['FOB5'], len: 250, src: 'X', segs: [[[187, 267], [187, 20]]] },
-  { id: 'OF-08', name: 'FOB-2 riser + skywalk to PF-4 outside', z: ['FOB2'], len: 250, src: 'S', segs: [[[-184, 267], [-184, 6]]] },
-  { id: 'OF-09', name: 'FOB-1 riser', z: ['FOB1'], len: 150, src: 'S', segs: [[[-238, 267], [-238, 72]]] },
   { id: 'OF-10', name: 'FOB-4 riser', z: ['FOB4'], len: 150, src: 'S', segs: [[[75, 298], [75, 72]]] },
   { id: 'OF-11', name: 'First entry', z: ['ENT1'], len: 300, src: 'S', segs: [[[-36, 316], [-36, 432]]] },
   { id: 'OF-12', name: 'Second entry', z: ['ENT2'], len: 300, src: 'S', segs: [[[-48, 316], [-48, 343], [-90, 343], [-90, 432]]] },
@@ -26,6 +24,7 @@ const RAW_OFC = [
   { id: 'OF-16', name: 'Yard 1', z: ['YD1'], len: 600, src: 'S', segs: [[[216, 331], [880, 331]]] },
   { id: 'OF-17', name: 'Yards 2 & 3', z: ['YD2', 'YD3'], len: null, src: 'E', segs: [[[452, 333], [452, 346], [872, 346]]] },
   { id: 'OF-18', name: 'Goods office → LC → end shunt', z: ['GDS'], len: null, src: 'E', segs: [[[880, 331], [880, 334], [1272, 334], [1272, 252]]] },
+  { id: 'OF-20', name: 'Stabling lines, Bhusawal side (from the FOB-3 riser along the PF-4 back road)', z: ['STB'], len: null, src: 'E', segs: [[[-115, 50], [-525, 50]]] },
   { id: 'OF-19', name: 'LC → outside PF-4 → PF-4 end, Yard 4', z: ['LCR', 'YD4'], len: null, src: 'E', segs: [[[1209, 334], [1209, 60], [479, 60]]] },
 ];
 

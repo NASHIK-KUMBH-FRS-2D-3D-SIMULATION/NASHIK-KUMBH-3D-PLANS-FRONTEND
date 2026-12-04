@@ -1,17 +1,21 @@
 /**
- * 57 survey lines (survey count, plan count, reason) and the 347–350 camera budget.
- * Ported verbatim from Nashik_Road_CCTV_Plan_Survey_01-12-2026.html.
+ * Survey lines (survey count, plan count, reason) and the camera budget. Lines S01–S57 ported
+ * verbatim from Nashik_Road_CCTV_Plan_Survey_01-12-2026.html; S58 and the S04–S08 removals follow
+ * the survey team's comments of 04-12-2026.
  */
+
+/** Survey team comment (04-12-2026): passenger FOBs are 3 only. */
+const FOB_REMOVED = 'Removed: survey team comment 04-12-2026 — passenger FOBs are 3 only (FOB-3, FOB-4, FOB-5); FOB-1 and FOB-2 are out of the plan.';
 
 const RAW_SV = [
   ['S01', 'PF23', 'Platform 2 (650 m): 16 bullet, one pair every ≈100 m + 2 PTZ (one at each end)', { B: 16, P: 2 }],
   ['S02', 'PF23', 'Platform 3 (650 m): 16 bullet, one pair every ≈100 m + 2 PTZ (one at each end)', { B: 16, P: 2 }],
   ['S03', 'FOB4', 'FOB-4 (just outside the new station building): 4 bullet', { B: 4 }],
-  ['S04', 'FOB1', 'FOB-1 walk-over bridge: stair feet (ground / platform level), 3 dome', { D: 3 }],
-  ['S05', 'FOB1', 'FOB-1 walk-over bridge: stair heads on the deck, 3 dome', { D: 3 }],
-  ['S06', 'FOB1', 'FOB-1 first floor: 2 bullet', { B: 2 }],
-  ['S07', 'FOB2', 'FOB-2 ramps to PF-1, PF-2, PF-3, PF-4 (≈90 m each, sloped): 2 bullet per ramp', { B: 8 }],
-  ['S08', 'FOB2', 'FOB-2 floor / skywalk: 8 bullet', { B: 8 }],
+  ['S04', 'FOB1', 'FOB-1 walk-over bridge: stair feet (ground / platform level), 3 dome', { D: 3 }, {}, FOB_REMOVED],
+  ['S05', 'FOB1', 'FOB-1 walk-over bridge: stair heads on the deck, 3 dome', { D: 3 }, {}, FOB_REMOVED],
+  ['S06', 'FOB1', 'FOB-1 first floor: 2 bullet', { B: 2 }, {}, FOB_REMOVED],
+  ['S07', 'FOB2', 'FOB-2 ramps to PF-1, PF-2, PF-3, PF-4 (≈90 m each, sloped): 2 bullet per ramp', { B: 8 }, {}, FOB_REMOVED],
+  ['S08', 'FOB2', 'FOB-2 floor / skywalk: 8 bullet', { B: 8 }, {}, FOB_REMOVED],
   ['S09', 'FOB3', 'FOB-3 lifts (3), ground + first floor: 3 + 3 dome', { D: 6 }],
   ['S10', 'FOB3', 'FOB-3 escalators (3, beside the lifts): 1 bullet each', { B: 3 }],
   ['S11', 'FOB3', 'FOB-3 staircases (3, beside the escalators): 1 bullet each', { B: 3 }],
@@ -61,6 +65,8 @@ const RAW_SV = [
   ['S55', 'GDS', 'After the level crossing: 1 pole, 2 bullet + 1 PTZ', { B: 2, P: 1 }],
   ['S56', 'GDS', 'Near the end shunt: 1 pole, 1 PTZ + 1 bullet', { B: 1, P: 1 }],
   ['S57', 'LCR', 'Level crossing → outside PF-4 up to the PF-4 signal shutter (PF-4 end): 7 poles, 14 bullet + 2 PTZ', { B: 14, P: 2 }],
+  // Survey team comment (04-12-2026): consider the Bhusawal-side 4 stabling lines
+  ['S58', 'STB', 'Bhusawal-side stabling lines (4 lines, PF-4 side, Manmad end): 5 poles × 2 bullet + 2 PTZ (one at each end) — survey comment 04-12-2026', { B: 10, P: 2 }],
 ];
 
 /** @type {readonly import('./types.js').SurveyLine[]} */
@@ -81,4 +87,9 @@ export const SV = Object.freeze(
 /** @type {Record<string, import('./types.js').SurveyLine>} */
 export const SVM = Object.freeze(Object.fromEntries(SV.map((s) => [s.id, s])));
 
-export const BUDGET = Object.freeze([347, 350]);
+/**
+ * Full HD camera budget: 347–350 in the survey of 01-12-2026, revised by the survey team's comments
+ * of 04-12-2026 — FOB-1 and FOB-2 out (−24: 18 bullet, 6 dome; lines S04–S08) and the
+ * Bhusawal-side stabling lines in (+12: 10 bullet, 2 PTZ; line S58).
+ */
+export const BUDGET = Object.freeze([335, 338]);

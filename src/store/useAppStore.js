@@ -31,6 +31,19 @@ const saveFollow = (v) => {
 /**
  * Shared UI, 2D/3D synchronization, BIM cutaway, and CCTV engineering state store.
  */
+const DRAWER_PIN_KEY = 'nk-drawer-pinned';
+/** Whether the sidebar was left pinned in this browser. */
+function readDrawerPin() {
+  try {
+    return window.localStorage.getItem(DRAWER_PIN_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
+
+/** Legend items that are layers: the layer each one needs to be seen. */
+const LEGEND_LAYER = { jb: 'jb', cat6: 'cat6', ofc: 'ofc', joint: 'joints' };
+
 export const useAppStore = create((set) => ({
   /** @type {'2d' | '3d'} */
   mode: '2d',
@@ -100,13 +113,53 @@ export const useAppStore = create((set) => ({
    * @type {string[]}
    */
   legendFocus: [],
-  /** Toggle one legend item in or out of the highlight. @param {string} key */
+  /** Layers the highlight switched on itself (switched off again when it ends). @type {string[]} */
+  legendLayers: [],
+  /**
+   * Toggle one legend item in or out of the highlight. Cables, junction boxes and joints are
+   * layers: highlighting one switches its layer on if it was off, and off again afterwards.
+   * @param {string} key
+   */
   setLegendFocus: (key) =>
+    set((state) => {
+      const layer = LEGEND_LAYER[key];
+      if (state.legendFocus.includes(key)) {
+        const auto = layer && state.legendLayers.includes(layer);
+        return {
+          legendFocus: state.legendFocus.filter((k) => k !== key),
+          legendLayers: auto ? state.legendLayers.filter((l) => l !== layer) : state.legendLayers,
+          layers: auto ? { ...state.layers, [layer]: false } : state.layers,
+        };
+      }
+      const auto = layer && !state.layers[layer];
+      return {
+        legendFocus: [...state.legendFocus, key],
+        legendLayers: auto ? [...state.legendLayers, layer] : state.legendLayers,
+        layers: auto ? { ...state.layers, [layer]: true } : state.layers,
+      };
+    }),
+  /** Bumped by "Reset": the 2D plan and the 3D model go back to the whole-station view. */
+  viewResetSeq: 0,
+  /**
+   * Reset (footer): clear every highlight, the region and the selected camera, and return to the
+   * default whole-station view in 2D and 3D.
+   */
+  resetView: () =>
     set((state) => ({
-      legendFocus: state.legendFocus.includes(key) ? state.legendFocus.filter((k) => k !== key) : [...state.legendFocus, key],
+      legendFocus: [],
+      legendLayers: [],
+      layers: { ...state.layers, ...Object.fromEntries(state.legendLayers.map((l) => [l, false])) },
+      currentRegion: null,
+      selectedPointId: null,
+      viewResetSeq: state.viewResetSeq + 1,
     })),
-  /** Show everything again. */
-  clearLegendFocus: () => set({ legendFocus: [] }),
+  /** Show everything again (and switch off the layers the highlight switched on). */
+  clearLegendFocus: () =>
+    set((state) => ({
+      legendFocus: [],
+      legendLayers: [],
+      layers: { ...state.layers, ...Object.fromEntries(state.legendLayers.map((l) => [l, false])) },
+    })),
   /** @param {keyof LayerVisibility} layerKey */
   toggleLayer: (layerKey) =>
     set((state) => ({
@@ -160,10 +213,23 @@ export const useAppStore = create((set) => ({
   /** Crowd scenario (SIMULATED): panel open, running state, user's numbers, latest snapshot. */
   // view: where the 3D view goes on start ('auto' | 'inside' | 'outside'); viewReq: that request for the 3D viewer
   // walk: how fast people walk in the 3D view ('slow' | 'normal' | 'fast')
-  scenario: { running: false, paused: false, preset: 'moderate', focus: [], trains: {}, custom: {}, drawer: null, seenAlerts: 0, view: 'auto', viewReq: null, walk: 'normal' },
+  scenario: { running: false, paused: false, preset: 'moderate', focus: [], trains: {}, custom: {}, drawer: null, seenAlerts: 0, view: 'auto', viewReq: null, walk: 'normal', pinned: readDrawerPin() },
   /** @type {any} */
   scenarioSnap: null,
   setScenario: (patch) => set((s) => ({ scenario: { ...s.scenario, ...patch } })),
+  /**
+   * Pin the notifications / simulation sidebar: it stays open (header buttons switch its tab
+   * instead of closing it) until unpinned; remembered in this browser.
+   * @param {boolean} pinned
+   */
+  setDrawerPinned: (pinned) => {
+    try {
+      window.localStorage.setItem(DRAWER_PIN_KEY, pinned ? '1' : '0');
+    } catch {
+      // storage blocked: pinned for this visit only
+    }
+    set((s) => ({ scenario: { ...s.scenario, pinned, drawer: pinned ? (s.scenario.drawer ?? 'alerts') : s.scenario.drawer } }));
+  },
   setScenarioSnap: (scenarioSnap) => set({ scenarioSnap }),
   /** @param {string} headingText @param {number} compassAngleDeg */
   setCompassHud: (headingText, compassAngleDeg) => set({ headingText, compassAngleDeg }),

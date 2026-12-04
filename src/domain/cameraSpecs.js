@@ -204,7 +204,7 @@ export const CAMERA_SPECS = Object.freeze({
     loaDescription:
       'Supply, Installation, Testing & Commissioning of 4K UHD IP colour camera (with Face Recognition licence Sch-A 32)',
     compliance: RDSO_4K,
-    use: 'Entry / face-recognition points (FR server Sch-A 33, min. 8 cameras per server)',
+    use: 'Multi-analytics points — face recognition (FRS), left / abandoned object, crowd density — at entries, exits, stairs, FOBs, holding areas (FR server Sch-A 33, min. 8 cameras per server)',
     manufacturer: f(null, BASIS.MISSING),
     modelNumber: f(null, BASIS.MISSING),
     resolution: f('3840 × 2160 (4K UHD)', BASIS.LOA),
@@ -234,11 +234,11 @@ export const CAMERA_SPECS = Object.freeze({
     onvif: f(null, BASIS.MISSING),
     storage: f('External storage min. 240 TB per unit (Sch-A 34, 26 units combined)', BASIS.LOA),
     housing: f(null, BASIS.MISSING),
-    mounting: f('Face-capture mount at entries, exits, FOB gates & decks, parcel office (Nashik Road plan)', BASIS.BASELINE),
+    mounting: f('Face-height mount at entries, exits, stair / escalator / lift feet, FOB ends & decks, holding areas, parcel office (Nashik Road plan)', BASIS.BASELINE),
   }),
 });
 
-export const CAMERA_TYPE_LABEL = Object.freeze({ B: 'Bullet', D: 'Dome', P: 'PTZ', F: '4K face recognition', UHD4K: '4K UHD' });
+export const CAMERA_TYPE_LABEL = Object.freeze({ B: 'Bullet', D: 'Dome', P: 'PTZ', F: '4K analytics', UHD4K: '4K UHD' });
 
 /** Spec key for a camera type in the plan ('F' = the 4K UHD face-recognition camera, Sch-A 31). */
 const SPEC_KEY = Object.freeze({ B: 'B', D: 'D', P: 'P', F: 'UHD4K', UHD4K: 'UHD4K' });

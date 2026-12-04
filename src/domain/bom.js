@@ -60,7 +60,7 @@ export function buildBomItems(plan) {
     { sl: 1, item: 'Full HD bullet type IP colour camera with housing & 128 GB SD card', schA: '1', unit: 'Nos', qty: B },
     { sl: 2, item: 'Full HD dome type IP colour camera with housing & 128 GB SD card', schA: '2', unit: 'Nos', qty: D },
     { sl: 3, item: 'Full HD PTZ type IP colour camera with housing & 128 GB SD card', schA: '3', unit: 'Nos', qty: P },
-    { sl: 4, item: '4K UHD IP colour camera for face recognition at entries, exits, FOBs & passages', schA: '31', unit: 'Nos', qty: F },
+    { sl: 4, item: '4K UHD IP colour camera with video analytics (face recognition, left object, crowd) at entries, exits, stairs, FOBs, holding areas & passages', schA: '31', unit: 'Nos', qty: F },
     { sl: 5, item: 'Face Recognition software licence (one per 4K camera, viewing at station, RPF post & server room)', schA: '32', unit: 'Nos', qty: F },
     { sl: 6, item: 'Face Recognition server hardware (min. 8 cameras per server)', schA: '33', unit: 'Nos', qty: frServers(F) },
     { sl: 7, item: 'Decorative octagonal GI pole 5 m, double bracket & foundation', schA: '13', unit: 'Nos', qty: poles },
@@ -97,8 +97,8 @@ export function sumRegionRows(regionRows) {
   return totals;
 }
 
-const CAM_TYPE_LABEL = { B: 'Bullet', D: 'Dome', P: 'PTZ', F: '4K face recognition' };
-const SOURCE_LABEL = { S: 'Survey', A: 'Added', P: 'Planned design', F: 'Face recognition (LOA Sch-A 31)' };
+const CAM_TYPE_LABEL = { B: 'Bullet', D: 'Dome', P: 'PTZ', F: '4K analytics' };
+const SOURCE_LABEL = { S: 'Survey', A: 'Added', P: 'Planned design', F: '4K analytics: FRS, left object, crowd (LOA Sch-A 31)' };
 
 /**
  * Build CSV rows (one row per camera + 1 header row).

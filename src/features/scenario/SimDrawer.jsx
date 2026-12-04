@@ -84,6 +84,13 @@ export function SimDrawer() {
   const go = useAppStore((s) => s.setCurrentRegion);
   const [wide, setWide] = useState(false);
   const mode = useAppStore((s) => s.mode);
+  const pinned = useAppStore((s) => s.scenario.pinned);
+  const setPinned = useAppStore((s) => s.setDrawerPinned);
+
+  // Pinned: the sidebar is always there in 3D (alerts first) until unpinned
+  useEffect(() => {
+    if (pinned && !view && mode === '3d') setScenario({ drawer: 'alerts' });
+  }, [pinned, view, mode, setScenario]);
 
   // The camera card steps aside while the drawer is open
   useEffect(() => {
@@ -107,9 +114,21 @@ export function SimDrawer() {
         <button type="button" className="ibtn" title={wide ? 'Narrow' : 'Widen'} aria-label={wide ? 'Narrow the panel' : 'Widen the panel'} onClick={() => setWide(!wide)}>
           <Icon name={wide ? 'collapse' : 'expand'} />
         </button>
-        <button type="button" className="ibtn" aria-label="Close" title="Close" onClick={() => setScenario({ drawer: null })}>
-          <Icon name="x" />
+        <button
+          type="button"
+          className={`ibtn pin-btn ${pinned ? 'on' : ''}`}
+          aria-pressed={pinned}
+          aria-label={pinned ? 'Unpin the panel' : 'Pin the panel open'}
+          title={pinned ? 'Pinned: stays open. Click to unpin' : 'Pin: keep this panel open'}
+          onClick={() => setPinned(!pinned)}
+        >
+          <Icon name="pin" />
         </button>
+        {pinned ? null : (
+          <button type="button" className="ibtn" aria-label="Close" title="Close" onClick={() => setScenario({ drawer: null })}>
+            <Icon name="x" />
+          </button>
+        )}
       </header>
       <nav className="dr-tabs" role="tablist">
         {TABS.map((t) => (
