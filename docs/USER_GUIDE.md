@@ -515,7 +515,7 @@ There are no percentages on the strip — everything is said in words:
 - **A card for each station**: how it is (*Comfortable*, *Busy*, *Crowded*, *Too crowded*) and **where** (*at Foot crossing*; *Room everywhere* when all is well), how many people are inside, and what needs action — for example *1 urgent alert*, *94 too close to the platform edge*, *2 breakdowns* — or *Nothing to do*. The station on the map is marked **Here**.
 - **The open icon (↗) on each card**: click the card to open that station's own window (below).
 - **What to do now** (right): only the things to do at this station, each with its button — **End** an evacuation, **Divert** / **Show** / **Put right** a breakdown, **View camera** / **Done** for a camera alert — and the first piece of advice.
-- The top line gives how many people are at the five stations, the simulated time, and **Print report**.
+- **The first card (Command centre)**: how many people are at the five stations, the simulated time, **Print report**, and **×** to close the strip.
 
 Close it with **×** or <kbd>Esc</kbd>. Stopping the simulation closes it too.
 

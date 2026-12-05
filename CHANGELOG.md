@@ -968,3 +968,7 @@ Assumptions are marked ENGINEERING REFERENCE REQUIRED – NOT VERIFIED in the co
   view beside it (was a box in the middle).
 - **Side menu**: *Linked camera systems* (Ghat area, existing station CCTV — "locations awaited")
   taken out until the owners confirm their camera locations; the data file stays for later.
+- **Dashboard**: the top line (people at the five stations, time, Simulated, Print report, close)
+  is now the first card in the row, so the strip is one row of cards; the compass and camera card
+  follow the strip's real height at any window width. *Here* is hidden on narrower windows (the
+  highlighted card already marks the station on the map).

@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useCallback, useEffect, useRef } from 'react';
 import { STATION_ID } from '../../data/station.js';
 import { useAppStore } from '../../store/useAppStore.js';
 import { Icon } from '../../ui/icons.jsx';
@@ -43,12 +43,34 @@ export function CommandDashboard() {
     if (open && !running) setDashboard(false);
   }, [open, running, setDashboard]);
 
+  // The strip's height, for the overlays that sit under it (compass, camera card): it changes with
+  // the window width and with what the cards say
+  const ro = useRef(null);
+  const measure = useCallback((el) => {
+    const root = document.documentElement.style;
+    ro.current?.();
+    ro.current = null;
+    if (!el) {
+      root.removeProperty('--cd-h');
+      return;
+    }
+    const set = () => root.setProperty('--cd-h', `${Math.ceil(el.getBoundingClientRect().height)}px`);
+    set();
+    const obs = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(set);
+    obs?.observe(el);
+    window.addEventListener('resize', set);
+    ro.current = () => {
+      obs?.disconnect();
+      window.removeEventListener('resize', set);
+    };
+  }, []);
+
   if (!open || !running) return null;
   const close = () => setDashboard(false);
 
   if (!v) {
     return (
-      <section className="cd" aria-label="Command centre">
+      <section ref={measure} className="cd" aria-label="Command centre">
         <div className="cd-bar">
           <b>Command centre</b>
           <span className="cd-muted">Getting the five stations ready…</span>
@@ -65,24 +87,30 @@ export function CommandDashboard() {
   const tip = v.advice.find((a) => !/^(Evacuating|Breakdown|Blockage|Diversion|.*is clear)/.test(a));
 
   return (
-    <section className="cd" aria-label="Command centre">
-      <div className="cd-bar">
-        <b>Command centre</b>
-        <span className="cd-muted">
-          {fmt(inside)} people at the five stations · {v.clock}
-        </span>
-        <span className="cd-sim">Simulated</span>
-        <button type="button" className="cd-btn" onClick={() => printReport(v)} title="Print this station's crowd report (or save it as PDF)">
-          <Icon name="print" size="sm" />
-          Print report
-        </button>
-        <button type="button" className="cd-x" aria-label="Close" title="Close (Esc)" onClick={close}>
-          <Icon name="x" size="sm" />
-        </button>
-      </div>
-
+    <section ref={measure} className="cd" aria-label="Command centre">
       <div className="cd-grid">
         <div className="cd-stns">
+          {/* First card: the five stations together, the time, Print report and close */}
+          <div className="cd-stn cd-all">
+            <span className="cd-name">
+              <Icon name="layers" size="sm" />
+              <span>Command centre</span>
+              <button type="button" className="cd-x" aria-label="Close the dashboard" title="Close (Esc)" onClick={close}>
+                <Icon name="x" size="sm" />
+              </button>
+            </span>
+            <span className="cd-total">{fmt(inside)}</span>
+            <span className="cd-spot">people at the five stations</span>
+            <span className="cd-people">
+              Time {v.clock} <span className="cd-sim">Simulated</span>
+            </span>
+            <span className="cd-flags">
+              <button type="button" className="cd-btn" onClick={() => printReport(v)} title="Print this station's crowd report (or save it as PDF)">
+                <Icon name="print" size="sm" />
+                Print report
+              </button>
+            </span>
+          </div>
           {stations.map(({ station, current, s }) => {
             const f = s ? needs(s) : [];
             return (

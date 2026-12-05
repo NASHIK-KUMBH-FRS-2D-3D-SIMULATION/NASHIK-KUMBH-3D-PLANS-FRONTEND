@@ -4918,15 +4918,15 @@ button.cd-stn:hover { background: var(--paper); }
 .cd-act li.ai { border-left-color: #7c3aed; }
 .cd-act li.ok { border-left-color: var(--lv-normal); }
 /* Overlays under the header step down below the strip while it is open */
-:root:has(.cd) .compass3 { top: calc(var(--ui-t) + 236px); }
-:root:has(.cd) .cctv { top: calc(var(--ui-t) + 236px); }
-:root:has(.cd) #card { top: calc(var(--ui-t) + 236px); }
+:root:has(.cd) .compass3 { top: calc(var(--ui-t) + var(--cd-h, 200px) + 14px); }
+:root:has(.cd) .cctv { top: calc(var(--ui-t) + var(--cd-h, 200px) + 14px); }
+:root:has(.cd) #card { top: calc(var(--ui-t) + var(--cd-h, 200px) + 14px); }
 @media (max-width: 1100px) {
   .cd-grid { grid-template-columns: 1fr; }
   .cd-act { border-top: 1px solid var(--line); }
   :root:has(.cd) .compass3,
   :root:has(.cd) .cctv,
-  :root:has(.cd) #card { top: calc(var(--ui-t) + 290px); }
+  :root:has(.cd) #card { top: calc(var(--ui-t) + var(--cd-h, 290px) + 14px); }
 }
 @media (max-width: 700px) {
   .cd-stns { grid-template-columns: repeat(5, minmax(120px, 1fr)); overflow-x: auto; }
@@ -5092,7 +5092,7 @@ button.cd-stn:hover { background: var(--paper); }
 .cd-flags { margin-top: 4px; padding-top: 6px; border-top: 1px solid color-mix(in srgb, var(--line) 70%, transparent); }
 .cd-act { padding: 12px 16px; }
 @media (max-width: 1100px) {
-  .cd-stn:nth-child(5) { border-right: 0; }
+  .cd-stn:nth-child(6) { border-right: 0; }
 }
 
 /* Stations tab: how each station is, in words */
@@ -5102,3 +5102,21 @@ button.cd-stn:hover { background: var(--paper); }
 /* Station window: the word for how full stays on one line */
 .sw-bar { min-width: 200px; }
 .sw-bar b { width: auto; min-width: 86px; white-space: nowrap; }
+
+/* Dashboard: the first card holds what the top line had (all five stations, time, Print report, close) */
+.cd-stns { grid-template-columns: minmax(170px, 0.85fr) repeat(5, minmax(0, 1fr)); }
+.cd-all { cursor: default; background: color-mix(in srgb, var(--paper) 55%, transparent); }
+.cd-all:hover { background: color-mix(in srgb, var(--paper) 55%, transparent); }
+.cd-all .cd-x { margin-left: auto; padding: 2px; }
+.cd-total { font-size: 18px; font-weight: 700; font-variant-numeric: tabular-nums; line-height: 1.2; }
+.cd-people .cd-sim { margin-left: 4px; font-size: 9.5px; padding: 0 4px; }
+.cd-all .cd-flags .cd-btn { padding: 3px 8px; }
+.cd-grid { grid-template-columns: minmax(0, 1fr) minmax(260px, 0.36fr); }
+.cd-all .cd-name > span, .cd-all .cd-spot { white-space: normal; overflow: visible; }
+.cd-stns { grid-template-columns: minmax(150px, 0.8fr) repeat(5, minmax(0, 1fr)); }
+.cd-stn { padding-left: 12px; padding-right: 12px; }
+.cd-stn:not(.cd-all) .cd-name small { flex: none; }
+@media (max-width: 1440px) {
+  /* Narrow: the highlighted card already marks the station on the map */
+  .cd-stn .cd-name small { display: none; }
+}
