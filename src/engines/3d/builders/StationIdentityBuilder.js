@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { BOARD } from '../../../data/station.js';
 import { GATES } from '../../../data/gates.js';
 import { PLATS } from '../../../data/site.js';
@@ -115,26 +116,12 @@ export function buildStationIdentity({ groups, materials, labels }) {
         g.lineTo(w, y);
         g.stroke();
       }
-      // Grilled window row (photo: nine square windows above the canopy)
-      const wy = h * 0.2;
-      for (let i = 0; i < 9; i++) {
-        const x = 120 + i * 92;
-        g.fillStyle = '#e8e8e3';
-        g.fillRect(x - 6, wy - 6, 62, 74);
-        g.fillStyle = '#3a3f45';
-        g.fillRect(x, wy, 50, 62);
-        g.strokeStyle = '#9aa0a6';
-        g.lineWidth = 1.5;
-        for (let k = 0; k <= 50; k += 8) {
+      // Vertical joints between the cladding slabs (staggered course by course)
+      for (let y = 40, row = 0; y < h; y += 46, row++) {
+        for (let x = row % 2 ? 60 : 0; x < w; x += 120) {
           g.beginPath();
-          g.moveTo(x + k, wy);
-          g.lineTo(x + k, wy + 62);
-          g.stroke();
-        }
-        for (let k = 0; k <= 62; k += 8) {
-          g.beginPath();
-          g.moveTo(x, wy + k);
-          g.lineTo(x + 50, wy + k);
+          g.moveTo(x, y);
+          g.lineTo(x, Math.min(h, y + 46));
           g.stroke();
         }
       }
@@ -150,7 +137,8 @@ export function buildStationIdentity({ groups, materials, labels }) {
       g.textBaseline = 'middle';
       g.fillText('CR', w / 2, h * 0.08 + 7);
     });
-    const stoneMat = mat(stoneTex, { roughness: 0.85 });
+    // Joints read as real grooves in the stone (relief from the cladding drawing itself)
+    const stoneMat = mat(stoneTex, { roughness: 0.85, bumpMap: stoneTex, bumpScale: 1.6 });
     const frontH = 13.5;
     // Frontispiece proud of the facade, with the window row and emblem; two fins carry the rooftop board
     // Open doorway (MAIN_HALL.door0…door1) into the concourse: piers either side, the block above it
@@ -167,6 +155,63 @@ export function buildStationIdentity({ groups, materials, labels }) {
     const faceTex = new THREE.Mesh(new THREE.PlaneGeometry(W, frontH - 5.4), stoneMat);
     faceTex.position.set((fx0 + fx1) / 2, 5.4 + (frontH - 5.4) / 2, zFace + 0.62);
     root.add(faceTex);
+
+    // Grilled window row (photo: nine square windows above the canopy), built in 3D where the
+    // drawing had them: raised frame, sill, dark reflective glass and a square steel grille
+    const cladTop = frontH;
+    const cladH = frontH - 5.4;
+    const winW = (50 / 1024) * W;
+    const winH = (62 / 400) * cladH;
+    const winTopY = cladTop - (80 / 400) * cladH;
+    const zWin = zFace + 0.62;
+    const frameMat = materials.standard(0xe9e9e4, { roughness: 0.7 });
+    const glassMat = materials.physical(0x2b333c, { roughness: 0.12, metalness: 0.25, clearcoat: 0.6, clearcoatRoughness: 0.15 });
+    const grilleMat = materials.standard(0x8f969d, { metalness: 0.7, roughness: 0.38 });
+    const bars = [];
+    for (let i = 0; i < 9; i++) {
+      const cxw = fx0 + ((120 + i * 92 + 25) / 1024) * W;
+      const cyw = winTopY - winH / 2;
+      const glass = new THREE.Mesh(new THREE.PlaneGeometry(winW, winH), glassMat);
+      glass.position.set(cxw, cyw, zWin + 0.012);
+      root.add(glass);
+      const fw = 0.12;
+      for (const [w, h, dx, dy] of [
+        [winW + 2 * fw, fw, 0, winH / 2 + fw / 2],
+        [winW + 2 * fw, fw, 0, -winH / 2 - fw / 2],
+        [fw, winH, -winW / 2 - fw / 2, 0],
+        [fw, winH, winW / 2 + fw / 2, 0],
+      ]) {
+        const f = new THREE.Mesh(new THREE.BoxGeometry(w, h, 0.14), frameMat);
+        f.position.set(cxw + dx, cyw + dy, zWin + 0.07);
+        f.castShadow = true;
+        root.add(f);
+      }
+      const sill = new THREE.Mesh(new THREE.BoxGeometry(winW + 0.5, 0.07, 0.3), frameMat);
+      sill.position.set(cxw, cyw - winH / 2 - fw - 0.035, zWin + 0.15);
+      sill.castShadow = true;
+      root.add(sill);
+      // Square grille, as photographed: bars every ≈ 0.27 m both ways
+      const nx = Math.max(2, Math.round(winW / 0.27));
+      const ny = Math.max(2, Math.round(winH / 0.27));
+      for (let k = 1; k < nx; k++) bars.push([cxw - winW / 2 + (winW * k) / nx, cyw, 0.025, winH]);
+      for (let k = 1; k < ny; k++) bars.push([cxw, cyw - winH / 2 + (winH * k) / ny, winW, 0.025]);
+    }
+    const barIM = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 0.03), grilleMat, bars.length);
+    const bm = new THREE.Matrix4();
+    bars.forEach(([x, y, w, h], i) => barIM.setMatrixAt(i, bm.compose(new THREE.Vector3(x, y, zWin + 0.06), new THREE.Quaternion(), new THREE.Vector3(w, h, 1))));
+    root.add(barIM);
+    // Coping along the top of the frontispiece
+    addBox(fx0 - 0.15, fy0 - 0.15 / ZS, fx1 + 0.15, fy1 + 0.15 / ZS, frontH, frontH + 0.18, frameMat, root).castShadow = true;
+    // Stone surround framing the doorway into the concourse
+    const surround = materials.standard(0xcfcfc8, { roughness: 0.8 });
+    for (const [a, c, h0, h1] of [
+      [MAIN_HALL.door0 - 0.45, MAIN_HALL.door0, 0, MAIN_HALL.doorH + 0.45],
+      [MAIN_HALL.door1, MAIN_HALL.door1 + 0.45, 0, MAIN_HALL.doorH + 0.45],
+      [MAIN_HALL.door0 - 0.45, MAIN_HALL.door1 + 0.45, MAIN_HALL.doorH, MAIN_HALL.doorH + 0.45],
+    ]) {
+      addBox(a, fy1, c, fy1 + 0.18 / ZS, h0, h1, surround, root).castShadow = true;
+    }
+
     for (const x of [fx0 + 9, fx1 - 9]) addBox(x - 0.7, ENTRY.face - 1.2 / ZS, x + 0.7, ENTRY.face + 1.4 / ZS, 0, frontH + 2.4, materials.standard(0xe2e2dc, { roughness: 0.9 }), root);
     // Doorway soffit and reveals, and steps up from the frontage to Platform 1 at the platform doorway
     addBox(MAIN_HALL.door0, fy0, MAIN_HALL.door1, fy1, MAIN_HALL.doorH, MAIN_HALL.doorH + 0.2, materials.standard(0x5b4a3f, { roughness: 0.7 }), root, false);
@@ -283,6 +328,60 @@ export function buildStationIdentity({ groups, materials, labels }) {
     );
     fascia.castShadow = true;
     root.add(fascia);
+    // The fascia is a deep curved beam: back face, underside and top closed, gold edge trims
+    const fasciaD = 0.42;
+    const navy = materials.standard(0x16233a, { roughness: 0.55, metalness: 0.15, side: THREE.DoubleSide });
+    const gold = materials.standard(0xc9a65a, { roughness: 0.35, metalness: 0.75, side: THREE.DoubleSide });
+    const along = (yOf, z0, z1, m) => {
+      const g = new THREE.Mesh(
+        ribbon(40, (u) => {
+          const x = cx0 + (cx1 - cx0) * u;
+          return [
+            [x, yOf(x), z0],
+            [x, yOf(x), z1],
+          ];
+        }),
+        m
+      );
+      g.castShadow = true;
+      root.add(g);
+    };
+    const facing = (y0f, y1f, z, m) => {
+      const g = new THREE.Mesh(
+        ribbon(40, (u) => {
+          const x = cx0 + (cx1 - cx0) * u;
+          return [
+            [x, y0f(x), z],
+            [x, y1f(x), z],
+          ];
+        }),
+        m
+      );
+      root.add(g);
+    };
+    facing((x) => top(x), (x) => top(x) - band, zOut - fasciaD, navy);
+    along((x) => top(x) - band, zOut - fasciaD, zOut, navy);
+    along((x) => top(x), zOut - fasciaD, zOut, navy);
+    facing((x) => top(x) - band + 0.12, (x) => top(x) - band, zOut + 0.006, gold);
+    facing((x) => top(x), (x) => top(x) - 0.08, zOut + 0.006, gold);
+    // Arched steel rafters and recessed downlights under the vault
+    const rafterMat = materials.standard(0x2a3140, { metalness: 0.55, roughness: 0.45 });
+    const lampMat = materials.standard(0xffffff, { emissive: 0xfff4dd, emissiveIntensity: 1.6, roughness: 0.3 });
+    for (let x = cx0 + 1.4; x < cx1 - 1; x += 2.8) {
+      const y = top(x) - 0.2;
+      const r = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.32, zOut - fasciaD - zFace - 0.7), rafterMat);
+      r.position.set(x, y, (zFace + 0.65 + zOut - fasciaD) / 2);
+      r.castShadow = true;
+      root.add(r);
+      const lx = x + 1.4;
+      if (lx < cx1 - 1) {
+        for (const zz of [zFace + 2.6, zFace + 5.2]) {
+          const lamp = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.16, 0.04, 16), lampMat);
+          lamp.position.set(lx, top(lx) - 0.04, zz);
+          root.add(lamp);
+        }
+      }
+    }
     const vault = new THREE.Mesh(
       ribbon(40, (u) => {
         const x = cx0 + (cx1 - cx0) * u;
@@ -312,13 +411,27 @@ export function buildStationIdentity({ groups, materials, labels }) {
     });
     const colMat = mat(colTex, { roughness: 0.6 });
     const nCol = 6;
+    const granite = materials.standard(0x2b2b2e, { roughness: 0.32, metalness: 0.05 });
+    const capMat = materials.standard(0x1b1f27, { roughness: 0.45, metalness: 0.4 });
     for (let i = 0; i < nCol; i++) {
       const x = cx0 + 1.2 + ((cx1 - cx0 - 2.4) * i) / (nCol - 1);
       const h = top(x) - band;
-      const c = new THREE.Mesh(new THREE.BoxGeometry(0.75, h, 0.75), colMat);
-      c.position.set(x, h / 2, zOut - 0.5);
+      const zc = zOut - 0.5;
+      // Patterned shaft with softened arrises, on a polished granite plinth, under a steel cap
+      const plinthH = 0.9;
+      const shaftH = h - plinthH - 0.3;
+      const c = new THREE.Mesh(new RoundedBoxGeometry(0.75, shaftH, 0.75, 2, 0.05), colMat);
+      c.position.set(x, plinthH + shaftH / 2, zc);
       c.castShadow = true;
       root.add(c);
+      const plinth = new THREE.Mesh(new RoundedBoxGeometry(0.95, plinthH, 0.95, 2, 0.03), granite);
+      plinth.position.set(x, plinthH / 2, zc);
+      plinth.castShadow = true;
+      root.add(plinth);
+      const cap = new THREE.Mesh(new RoundedBoxGeometry(0.95, 0.3, 0.95, 2, 0.03), capMat);
+      cap.position.set(x, h - 0.15, zc);
+      cap.castShadow = true;
+      root.add(cap);
     }
     labels.add('Main Entrance', (fx0 + fx1) / 2, ENTRY.face + 22, 9, 'lb', ['STN', 'ENT1']);
   } else {

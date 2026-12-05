@@ -7,6 +7,7 @@ import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { getAssetEntry } from '../assets/AssetRegistry.js';
+import { applyCycle, findCycle, mocapSource, retargetCycle } from './MocapWalk.js';
 
 /**
  * Lifelike passengers near the camera: rigged Ready Player Me GLB humans from the local
@@ -28,7 +29,34 @@ import { getAssetEntry } from '../assets/AssetRegistry.js';
  * passengers (walking, waiting, seated) claim a figure; the rest stay instanced figures.
  */
 
+/**
+ * Motion-capture walks (Microsoft Rocketbox, MIT) by walking style, put on the passengers by
+ * MocapWalk.js. A clip that is missing or fails to load leaves the drawn gait below in its place.
+ */
+const MOCAP_DIR = '/models/rocketbox/anims/';
+const MOCAP = {
+  m: ['m_walk_neutral_01', 'm_walk_neutral_02'],
+  mSlow: ['m_walk_slow_01'],
+  f: ['f_walk_neutral_01', 'f_walk_neutral_02'],
+  fSlow: ['f_walk_slow_01'],
+};
+/** Poses kept per captured gait cycle (blended in between). */
+const MOCAP_POSES = 32;
+/** Standing idles (Rocketbox people only): poses over the whole clip. */
+const MOCAP_IDLE = { m: 'm_idle_neutral_01' };
+const IDLE_POSES = 48;
+
+/**
+ * Rocketbox men (MIT): everyday shirt and trousers, own faces and Biped skeleton, mixed in among
+ * the male passengers when walking or standing. Scaled from their 1.8 m to Indian adult height.
+ */
+const RB_MEN = ['Male_Adult_02', 'Male_Adult_06', 'Male_Adult_07', 'Male_Adult_08', 'Male_Adult_11', 'Male_Adult_14'];
+const RB_DIR = '/models/rocketbox/';
+const RB_SCALE = 0.94;
+const RB_PER_AVATAR = 2;
+
 const POOL_COUNTS = {
+  rbMan: RB_MEN.length * RB_PER_AVATAR,
   man: 16,
   womanA: 10,
   womanB: 10,
@@ -113,7 +141,8 @@ const bump = (v, m, s) => {
  * stride of the 0.44 reference); a shorter stride takes more cycles over the same distance, so the
  * feet stay planted instead of sliding.
  */
-export const cycleScale = (dress) => 0.44 / Math.max(0.2, dress?.walk?.stride ?? 0.44);
+export const cycleScale = (dress) =>
+  dress?.walk?.cycleDist ? 1.45 / dress.walk.cycleDist : 0.44 / Math.max(0.2, dress?.walk?.stride ?? 0.44);
 
 /** The outfit, luggage and walk for a passenger. */
 export function dressFor(kind, seed) {
@@ -125,6 +154,9 @@ export function dressFor(kind, seed) {
     stride: 0.36 + frac(seed, 37) * 0.12,
     sway: 0.01 + frac(seed, 41) * 0.012,
     stoop: 0,
+    // Captured walk: style group and which take within it
+    clip: 'm',
+    take: (seed >>> 5) % 7,
   };
   const d = { skin: pickOf(seed, SKIN, 3), carry, bag: pickOf(seed, BAGS, 5), walk, braid: false };
   if (kind === 'man') {
@@ -134,14 +166,15 @@ export function dressFor(kind, seed) {
     else {
       // Elderly passenger: white kurta-pyjama, a slight stoop and a slower walk
       Object.assign(d, { style: 'kurta', top: [0xf4f2ea, 'plain'], bottom: 0xf4f2ea });
-      Object.assign(walk, { stoop: 0.13, stride: 0.3, arm: 0.16 });
+      Object.assign(walk, { stoop: 0.13, stride: 0.3, arm: 0.16, clip: 'mSlow' });
     }
   } else if (kind === 'saree') {
     const [body, border] = pickOf(seed, SAREE, 29);
     Object.assign(d, { style: 'saree', top: [border, 'plain'], bottom: body, saree: [body, border], braid: frac(seed, 43) < 0.7 });
     // A saree shortens the step; hips sway a little more
-    Object.assign(walk, { stride: 0.26 + frac(seed, 37) * 0.06, sway: walk.sway + 0.006 });
-    if (frac(seed, 47) < 0.12) Object.assign(walk, { stoop: 0.11, arm: 0.15 });
+    // A saree shortens the step: half walk a little slower
+    Object.assign(walk, { stride: 0.26 + frac(seed, 37) * 0.06, sway: walk.sway + 0.006, clip: frac(seed, 79) < 0.5 ? 'fSlow' : 'f' });
+    if (frac(seed, 47) < 0.12) Object.assign(walk, { stoop: 0.11, arm: 0.15, clip: 'fSlow' });
   } else {
     Object.assign(d, {
       style: 'salwar',
@@ -151,6 +184,7 @@ export function dressFor(kind, seed) {
       braid: frac(seed, 67) < 0.4,
     });
     walk.stride = 0.32 + frac(seed, 37) * 0.08;
+    walk.clip = 'f';
   }
   // A suitcase is carried in the right hand: that arm hangs still
   if (d.carry === 'suitcase') walk.arm *= 0.8;
@@ -336,10 +370,10 @@ export class HumanModelPool {
 
     this.ready = false;
     this.disposed = false;
-    this.maxActive = POOL_COUNTS.man + POOL_COUNTS.womanA + POOL_COUNTS.womanB;
+    this.maxActive = POOL_COUNTS.man + POOL_COUNTS.womanA + POOL_COUNTS.womanB + POOL_COUNTS.rbMan;
 
-    /** @type {{ man: any[], womanA: any[], womanB: any[] }} */
-    this.slots = { man: [], womanA: [], womanB: [] };
+    /** @type {{ man: any[], womanA: any[], womanB: any[], rbMan: any[] }} */
+    this.slots = { man: [], womanA: [], womanB: [], rbMan: [] };
     /** Sticky slot lookup so a person keeps the same figure between frames. @type {Map<string, any>} */
     this.sticky = new Map();
     this.usedThisFrame = new Set();
@@ -415,6 +449,8 @@ export class HumanModelPool {
           this.slots[key].push(this._makeSlot(key, clone, restMeta, body, armTuck));
         }
       }
+      const rb = await this._loadRocketbox();
+      await this._loadMocap(rb.length ? [...results, ['rbMan', rb[0].template]] : results);
       this.ready = this.slots.man.length > 0;
     } catch {
       // Headless / offline test environments without model files keep procedural fallbacks active
@@ -422,14 +458,129 @@ export class HumanModelPool {
     }
   }
 
+  /**
+   * Load the Rocketbox men (a missing file is skipped) and make their pool slots.
+   * @returns {Promise<Array<{ template: THREE.Object3D, avatar: number }>>}
+   */
+  async _loadRocketbox() {
+    const out = [];
+    await Promise.all(
+      RB_MEN.map(async (name, avatar) => {
+        try {
+          const gltf = await this.loader.loadAsync(`${RB_DIR}${name}.glb`);
+          if (this.disposed) return;
+          const template = gltf.scene;
+          // Their own scene root carries the height scale, so the pool can reset the outer root
+          for (const c of template.children) c.scale.multiplyScalar(RB_SCALE);
+          template.updateMatrixWorld(true);
+          template.traverse((node) => {
+            if (node.isMesh) {
+              node.castShadow = true;
+              node.receiveShadow = true;
+              node.frustumCulled = false;
+            }
+          });
+          out.push({ template, avatar });
+        } catch {
+          // Avatar not available: the other passengers cover for it
+        }
+      })
+    );
+    out.sort((a, b) => a.avatar - b.avatar);
+    for (const { template, avatar } of out) {
+      for (let i = 0; i < RB_PER_AVATAR; i++) {
+        const clone = SkeletonUtils.clone(template);
+        clone.visible = false;
+        this.container.add(clone);
+        this.slots.rbMan.push(this._makeRbSlot(clone, avatar));
+      }
+    }
+    return out;
+  }
+
+  /** A pooled Rocketbox figure: own clothes and face; walks and stands by captured motion. */
+  _makeRbSlot(clone, avatar) {
+    const allBones = {};
+    clone.traverse((n) => {
+      if (n.isBone || /bip0?\d/i.test(n.name)) allBones[n.name] = n;
+    });
+    const find = (suffix) => Object.values(allBones).find((b) => b.name.replace(/[^a-z0-9]/gi, '').toLowerCase().endsWith(suffix));
+    const pelvis = find('bip01pelvis');
+    const rHand = find('rhand');
+    const bones = { Hips: pelvis, RightHand: rHand };
+    const restMeta = pelvis ? { Hips: { restPos: pelvis.position.clone(), restQ: pelvis.quaternion.clone() } } : {};
+    // Shared code paths expect an (empty) suitcase holder
+    const suitcase = new THREE.Group();
+    suitcase.visible = false;
+    clone.add(suitcase);
+    return { key: 'rbMan', rb: true, avatar, root: clone, bones, allBones, cycle: null, idle: null, restMeta, armTuck: 0, mats: {}, orig: {}, acc: { suitcase }, accMat: {}, blinks: [], female: false, ownerId: null, dress: null, seed: 0 };
+  }
+
+  /** The pool slot a key names: 'rbMan#3' is a given Rocketbox avatar, otherwise the last of a rig. */
+  _slotOf(key) {
+    const [k, a] = key.split('#');
+    const list = this.slots[k] ?? [];
+    return a != null ? list.find((sl) => sl.avatar === Number(a)) : list[list.length - 1];
+  }
+
+  /**
+   * Load the captured walks and resample one gait cycle of each onto each rig (men's takes on the
+   * man, women's on both women). Missing clips are skipped.
+   * @param {Array<[string, THREE.Object3D]>} rigs
+   */
+  async _loadMocap(rigs) {
+    this.mocap = { man: {}, womanA: {}, womanB: {}, rbMan: {} };
+    const names = [...new Set([...Object.values(MOCAP).flat(), ...Object.values(MOCAP_IDLE)])];
+    const idles = new Set(Object.values(MOCAP_IDLE));
+    await Promise.all(
+      names.map(async (name) => {
+        try {
+          const gltf = await this.loader.loadAsync(`${MOCAP_DIR}${name}.glb`);
+          const clip = gltf.animations?.[0];
+          if (!clip || this.disposed) return;
+          const src = mocapSource(gltf.scene, clip);
+          const cyc = findCycle(src);
+          // Each clip is one seamless gait cycle; its captured root motion (stored in the file when
+          // the walk was put in place) is the true distance per cycle
+          const rm = gltf.parser?.json?.animations?.[0]?.extras?.rootMotion;
+          if (rm?.cycleDistance > 0.3) Object.assign(cyc, { t0: 0, period: clip.duration, cycleDist: rm.cycleDistance });
+          for (const [key, template] of rigs) {
+            const male = key === 'man' || key === 'rbMan';
+            if (male !== name.startsWith('m_')) continue;
+            if (idles.has(name)) {
+              // Standing idle for the Rocketbox people: the whole clip as one slow loop
+              if (key !== 'rbMan') continue;
+              this.mocap[key][name] = retargetCycle(src, { ...cyc, t0: 0, period: clip.duration, cycleDist: 1 }, template, 0, IDLE_POSES);
+              this.mocap[key][name].duration = clip.duration;
+              continue;
+            }
+            this.mocap[key][name] = retargetCycle(src, cyc, template, key === 'rbMan' ? 0 : 1, MOCAP_POSES);
+          }
+          src.mixer.stopAllAction();
+        } catch {
+          // Clip not available: that style keeps the drawn gait
+        }
+      })
+    );
+  }
+
+  /** The captured walk cycle for a dressed figure, or null (drawn gait). */
+  _cycleFor(slot, d) {
+    const takes = (MOCAP[d.walk?.clip] ?? []).filter((n) => this.mocap?.[slot.key]?.[n]);
+    return takes.length ? this.mocap[slot.key][takes[(d.walk.take ?? 0) % takes.length]] : null;
+  }
+
   /** One pooled figure: own material copies, Indian dress pieces and luggage (shown as worn). */
   _makeSlot(key, clone, restMeta, body, armTuck) {
     clone.updateMatrixWorld(true);
     const bones = {};
+    /** Every bone by name (captured walks also turn toes and the like). */
+    const allBones = {};
     const mats = {};
     const blinks = [];
     clone.traverse((node) => {
       if (node.isBone && restMeta[node.name]) bones[node.name] = node;
+      if (node.isBone) allBones[node.name] = node;
       if (!node.isMesh || !node.material) return;
       const name = node.name;
       if (['Wolf3D_Outfit_Top', 'Wolf3D_Outfit_Bottom', 'Wolf3D_Body', 'Wolf3D_Head', 'Wolf3D_Hair', 'Wolf3D_Outfit_Footwear'].includes(name)) {
@@ -568,12 +719,20 @@ export class HumanModelPool {
     clone.add(suitcase);
     acc.suitcase = suitcase;
 
-    return { key, root: clone, bones, restMeta, armTuck, mats, orig, acc, accMat, blinks, female, ownerId: null, dress: null, seed: 0 };
+    return { key, root: clone, bones, allBones, cycle: null, restMeta, armTuck, mats, orig, acc, accMat, blinks, female, ownerId: null, dress: null, seed: 0 };
   }
 
   /** Re-dress a figure for its new passenger. */
   _dress(slot, d) {
     const { mats, orig, acc, accMat } = slot;
+    // Captured walk for this passenger; its cycle length keeps the feet planted
+    slot.cycle = this._cycleFor(slot, d);
+    if (slot.cycle) d.walk.cycleDist = slot.cycle.cycleDist;
+    if (slot.rb) {
+      // Rocketbox people keep their own clothes; they stand with a captured idle
+      slot.idle = this.mocap?.rbMan?.[MOCAP_IDLE.m] ?? null;
+      return;
+    }
     const top = mats.Wolf3D_Outfit_Top;
     const bottom = mats.Wolf3D_Outfit_Bottom;
     const setFabric = (m, color, pattern) => {
@@ -665,8 +824,7 @@ export class HumanModelPool {
    * re-dressed when a passenger claims it again. Hand it back with `_giveBack`.
    */
   _borrow(key, dress) {
-    const list = this.slots[key];
-    const slot = list[list.length - 1];
+    const slot = this._slotOf(key);
     if (!slot) return null;
     if (slot.ownerId && this.sticky.get(slot.ownerId) === slot) this.sticky.delete(slot.ownerId);
     slot.ownerId = null;
@@ -705,7 +863,7 @@ export class HumanModelPool {
    */
   bakeSkinned(key, dress, poses) {
     let skinned = null;
-    const slot0 = this.slots[key][this.slots[key].length - 1];
+    const slot0 = this._slotOf(key);
     slot0?.root.traverse((o) => {
       if (!skinned && o.isSkinnedMesh && o.skeleton) skinned = o;
     });
@@ -911,7 +1069,7 @@ export class HumanModelPool {
 
   /** Cap total active lifelike slots on reduced-quality GPUs. */
   setQualityBudget(reduced) {
-    this.maxActive = reduced ? 16 : POOL_COUNTS.man + POOL_COUNTS.womanA + POOL_COUNTS.womanB;
+    this.maxActive = reduced ? 16 : POOL_COUNTS.man + POOL_COUNTS.womanA + POOL_COUNTS.womanB + POOL_COUNTS.rbMan;
   }
 
   /** Call once at the start of each frame before claiming people. */
@@ -929,13 +1087,18 @@ export class HumanModelPool {
     if (this.usedThisFrame.size >= this.maxActive) return false;
 
     const seed = seedOf(p.id, p.hash);
-    const primaryKey = p.kind === 'man' ? 'man' : seed % 2 === 0 ? 'womanA' : 'womanB';
-    const altKey = primaryKey === 'womanA' ? 'womanB' : primaryKey === 'womanB' ? 'womanA' : null;
+    // About one man in three walking or standing is a Rocketbox person (seated men stay dressed)
+    const rb = p.kind === 'man' && p.mode !== 'sit' && this.slots.rbMan.length > 0 && seed % 3 === 0;
+    const primaryKey = rb ? 'rbMan' : p.kind === 'man' ? 'man' : seed % 2 === 0 ? 'womanA' : 'womanB';
+    const altKey = primaryKey === 'womanA' ? 'womanB' : primaryKey === 'womanB' ? 'womanA' : primaryKey === 'rbMan' ? 'man' : null;
 
     let slot = this.sticky.get(p.id);
     if (slot && this.usedThisFrame.has(slot)) slot = null;
     if (!slot || (slot.key !== primaryKey && slot.key !== altKey)) {
-      slot = this.slots[primaryKey].find((s) => !this.usedThisFrame.has(s) && !s.ownerId)
+      // A Rocketbox man is the avatar his own seed picks (so all of them appear), if it is free
+      const want = rb ? seed % RB_MEN.length : -1;
+      slot = (rb && this.slots.rbMan.find((s) => s.avatar === want && !this.usedThisFrame.has(s) && !s.ownerId))
+        || this.slots[primaryKey].find((s) => !this.usedThisFrame.has(s) && !s.ownerId)
         || this.slots[primaryKey].find((s) => !this.usedThisFrame.has(s))
         || (altKey && (this.slots[altKey].find((s) => !this.usedThisFrame.has(s) && !s.ownerId) || this.slots[altKey].find((s) => !this.usedThisFrame.has(s))));
     }
@@ -999,6 +1162,13 @@ export class HumanModelPool {
     slot.acc.suitcase.position.x -= 0.1; // clear of the hip and the drape
   }
 
+  /** Add a forward bend (about body +X) to bone `name` on top of its current pose. */
+  _turn(slot, name, aX) {
+    const bone = slot.bones[name];
+    const m = slot.restMeta[name];
+    if (bone && m) bone.quaternion.multiply(this._q1.setFromAxisAngle(m.axX, aX));
+  }
+
   /** Rotate bone `name` relative to rest pose by `aX` around body +X, `aY` around +Y, `aZ` around +Z. */
   _rot(slot, name, aX, aY, aZ) {
     const bone = slot.bones[name];
@@ -1013,6 +1183,14 @@ export class HumanModelPool {
   _poseSlot(slot, ph, mode, t, hash) {
     const { Hips } = slot.bones;
     const hMeta = slot.restMeta.Hips;
+    if (slot.rb) {
+      // Rocketbox people: captured walk, captured standing idle (each at their own point of it)
+      if (!Hips || !hMeta) return;
+      if (mode === 'walk' && slot.cycle) applyCycle(slot.allBones, Hips, hMeta.restPos, slot.cycle, (((ph / TAU) % 1) + 1) % 1);
+      else if (slot.idle) applyCycle(slot.allBones, Hips, hMeta.restPos, slot.idle, (t + (hash % 97) * 0.37) / slot.idle.duration);
+      else if (slot.cycle) applyCycle(slot.allBones, Hips, hMeta.restPos, slot.cycle, 0.25);
+      return;
+    }
     const tuck = slot.armTuck;
     const W = slot.dress?.walk ?? { arm: 0.36, stride: 0.44, sway: 0.012, stoop: 0 };
     const suitcase = slot.dress?.carry === 'suitcase';
@@ -1076,6 +1254,19 @@ export class HumanModelPool {
      * Scaled to the passenger's own stride, arm swing, sway and stoop.
      */
     const u = (((ph / TAU) % 1) + 1) % 1;
+    if (slot.cycle && Hips && hMeta) {
+      // Captured walk (heel strike at u = 0), then this passenger's own stoop and luggage arm
+      applyCycle(slot.allBones, Hips, hMeta.restPos, slot.cycle, u);
+      if (W.stoop) {
+        this._turn(slot, 'Spine', W.stoop);
+        this._turn(slot, 'Head', -W.stoop * 0.7);
+      }
+      if (suitcase) {
+        this._rot(slot, 'RightArm', 0.015 * Math.cos(TAU * u), 0, -tuck * 1.08);
+        this._rot(slot, 'RightForeArm', -0.04, 0, 0);
+      }
+      return;
+    }
     const kS = W.stride / 0.44;
     const kK = 0.7 + 0.3 * kS;
     const leg = (v) => ({

@@ -24,15 +24,23 @@ export const CONTACT_H = RL + CONTACT_WIRE_HEIGHT_M;
 const MESSENGER_H = CONTACT_H + 0.85;
 const MAST_H = 7.6;
 
-/** Ballast bed cross-section: wide base, sloped shoulders, full crib embedding sleepers neatly (metres). */
+/**
+ * Ballast bed cross-section (metres), as laid on Indian Railways broad gauge: crib ballast filled up
+ * to the sleeper tops, the shoulder heaped to sleeper level and carried ≈ 0.5 m beyond the sleeper
+ * ends, then a long sloping toe out to a wide base.
+ */
 function ballastShape() {
   const s = new THREE.Shape();
-  s.moveTo(-2.2, -0.02);
-  s.lineTo(2.2, -0.02);
-  s.lineTo(1.62, BALLAST_TOP);
-  s.lineTo(1.38, BALLAST_TOP + 0.008);
-  s.lineTo(-1.38, BALLAST_TOP + 0.008);
-  s.lineTo(-1.62, BALLAST_TOP);
+  const half = [
+    [2.55, -0.02],
+    [1.95, BALLAST_TOP - 0.01],
+    [1.62, SLEEPER_TOP + 0.012],
+    [1.42, SLEEPER_TOP + 0.004],
+    [1.36, BALLAST_TOP + 0.012],
+  ];
+  s.moveTo(-half[0][0], half[0][1]);
+  for (const [x, y] of half) s.lineTo(x, y);
+  for (const [x, y] of [...half].reverse()) s.lineTo(-x, y);
   s.closePath();
   return s;
 }
@@ -67,8 +75,9 @@ function railShape() {
 export function buildTracks({ groups, materials }) {
   const ballastTex = materials.trackTexture(materials.tex.ballast().clone());
   ballastTex.needsUpdate = true;
-  ballastTex.repeat.set(1.5, 1.5);
-  const ballastMat = materials.standard(0xffffff, { map: ballastTex, bumpMap: ballastTex, bumpScale: 0.14, roughness: 0.96 });
+  // One repeat ≈ 2 m, so the drawn stones are real 40–65 mm track ballast, not grit
+  ballastTex.repeat.set(0.5, 0.5);
+  const ballastMat = materials.standard(0xffffff, { map: ballastTex, bumpMap: ballastTex, bumpScale: 0.32, roughness: 0.96 });
   const railMat = materials.standard(0x8a8f96, { metalness: 0.85, roughness: 0.36 });
   const sleeperMat = materials.standard(0xc2beb6, { roughness: 0.88 });
   const clipMat = materials.standard(0x2d333b, { metalness: 0.7, roughness: 0.5 });
@@ -116,6 +125,21 @@ export function buildTracks({ groups, materials }) {
   };
 
   for (const y of MAIN_LINES_Y) track([[X_LIMITS[0], y], [X_LIMITS[1], y]]);
+  // Railway formation: compacted light-brown earth and fines along the whole main-line corridor
+  // (under the platforms too), so no bare ground shows between platform walls and ballast toes
+  {
+    const zs = MAIN_LINES_Y.map((y) => toXZ(0, y)[1]);
+    const z0 = Math.min(...zs) - 3.4;
+    const z1 = Math.max(...zs) + 3.4;
+    const len = X_LIMITS[1] - X_LIMITS[0] + 1.2;
+    const formTex = materials.trackTexture(materials.tex.gravel().clone());
+    formTex.needsUpdate = true;
+    formTex.repeat.set(len / 2, (z1 - z0) / 2);
+    const formation = new THREE.Mesh(new THREE.BoxGeometry(len, 0.016, z1 - z0), materials.standard(0xd9ccb6, { map: formTex, roughness: 0.97 }));
+    formation.position.set((X_LIMITS[0] + X_LIMITS[1]) / 2, 0.008, (z0 + z1) / 2);
+    formation.receiveShadow = true;
+    groups.ground.add(formation);
+  }
   // Continuous inter-track aggregate bed between closely paired parallel main lines
   const sortedMain = [...MAIN_LINES_Y].sort((a, b) => a - b);
   for (let i = 1; i < sortedMain.length; i++) {

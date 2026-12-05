@@ -300,10 +300,13 @@ export function buildCrowd({ groups, materials, fobJourneys, humans = null, life
     }
     // From high above (overview) draw the light stand-ins instead of posed bodies
     const nearNow = all || life || camPos.y < 140;
-    if (nearNow !== near && !lifeShown) {
+    if (nearNow !== near) {
       near = nearNow;
-      for (const m of meshes) m.visible = near;
-      far.visible = !near;
+      // Once the lifelike figures draw everyone, the simple figures stay hidden whatever the height
+      if (!lifeShown) {
+        for (const m of meshes) m.visible = near;
+        far.visible = !near;
+      }
     }
     if (!near) {
       for (let i = 0; i < people.length; i++) {

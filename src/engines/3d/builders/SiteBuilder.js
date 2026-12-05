@@ -43,8 +43,9 @@ export function buildSite({ groups, materials, labels }) {
     park: (w, d) => surface(materials.tex.asphalt(), w, d, 6),
     // Holding areas: light paved ground (no bare earth around the station)
     sand: (w, d) => surface(materials.tex.pavers(), w, d, 1.8, 0xfbf7f0),
-    // Railway yards: plain compacted gravel between the tracks (each track has its own ballast bed)
-    yard: (w, d) => surface(materials.tex.gravel(), w, d, 2, 0xe4e0d8),
+    // Railway yards: compacted light-brown earth and fines between the tracks, so each track's own
+    // grey ballast bed stands out clearly
+    yard: (w, d) => surface(materials.tex.gravel(), w, d, 2, 0xd9ccb6),
   };
 
   for (const [x0, y0, x1, y1] of ROADS) {
@@ -79,7 +80,7 @@ export function buildSite({ groups, materials, labels }) {
   }
 
   for (const [, x0, y0, x1, y1, k] of AREAS) {
-    addBox(x0, y0, x1, y1, 0, k === 'sand' ? 0.09 : 0.08, SURFACE[k](x1 - x0, (y1 - y0) * ZS), groups.ground, false);
+    addBox(x0, y0, x1, y1, 0, k === 'sand' ? 0.09 : k === 'yard' ? 0.025 : 0.08, SURFACE[k](x1 - x0, (y1 - y0) * ZS), groups.ground, false);
     if (k === 'park') {
       for (let x = x0 + 3; x < x1 - 3; x += 3.2) {
         for (const [a, b] of [

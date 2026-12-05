@@ -149,6 +149,8 @@ function wardrobe() {
     ['kurta', 'womanA', (d) => d.style === 'salwar', 3],
     ['kurta', 'womanB', (d) => d.style === 'salwar', 3],
   ];
+  // Rocketbox men in their own everyday clothes, one variant per avatar (they never sit)
+  for (let a = 0; a < 6; a++) want.push(['man', `rbMan#${a}`, (d) => d.style === 'shirt' && !d.walk.stoop, 1]);
   const out = [];
   const used = new Set();
   for (const [kind, rig, ok, n] of want) {
@@ -156,7 +158,7 @@ function wardrobe() {
     for (let seed = 1; seed < 4000 && got < n; seed++) {
       const d = dressFor(kind, Math.imul(seed, 2654435761) >>> 0);
       if (!ok(d)) continue;
-      const sig = `${kind}:${d.style}:${JSON.stringify(d.top)}:${d.bottom}:${d.carry}`;
+      const sig = `${rig}:${kind}:${d.style}:${JSON.stringify(d.top)}:${d.bottom}:${d.carry}`;
       if (used.has(sig)) continue;
       used.add(sig);
       out.push({ kind, rig, dress: d });
@@ -183,6 +185,8 @@ export class LifelikeCrowd {
     /** variants[i] = { kind, lods: [[geometry per pose], …] } */
     this.variants = [];
     this.byKind = { man: [], saree: [], kurta: [] };
+    /** Variants that can be seated (the Rocketbox people only walk and stand). */
+    this.sitters = { man: [], saree: [], kurta: [] };
     /** Instanced buckets by `${variant}:${pose}:${lod}`. */
     this.buckets = new Map();
     this.skinRange = SKIN_RANGE;
@@ -214,6 +218,7 @@ export class LifelikeCrowd {
         skin = null; // far figures stand in near the camera as well
       }
       this.byKind[v.kind].push(this.variants.length);
+      if (!v.rig.startsWith('rbMan')) this.sitters[v.kind].push(this.variants.length);
       this.variants.push({ kind: v.kind, lods, skin, cycle: cycleScale(v.dress) });
       await wait(0);
     }
@@ -320,7 +325,7 @@ export class LifelikeCrowd {
    * @param {number} d2 squared distance to the camera
    */
   add(kind, seed, x, y, z, yaw, scale, mode, phase, d2) {
-    const list = this.byKind[kind] ?? this.byKind.man;
+    const list = mode === 'sit' ? (this.sitters[kind] ?? this.sitters.man) : (this.byKind[kind] ?? this.byKind.man);
     if (!list.length) return;
     const v = list[(seed >>> 0) % list.length];
     const variant = this.variants[v];
