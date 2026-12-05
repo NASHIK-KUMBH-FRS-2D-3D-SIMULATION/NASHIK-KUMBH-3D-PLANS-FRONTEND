@@ -475,7 +475,8 @@ The first alert gives a range (for example *12–18 min*), because trains at oth
 
 ### Camera view
 
-See what any camera sees: click a camera, then **View** next to its ID in the camera card (from the 2D plan this switches to 3D). A panel opens from the right, half the screen wide and the full height (the model stays in view on the left, with the camera card beside the panel). It shows, large, the view from that camera's own place and lens with the moving crowd in it and a CCTV-style overlay (camera ID, clock, recording dot); under it **where** the camera is, its **area**, **type** and **junction box**.
+See what any camera sees: click a camera, then **View** next to its ID in the camera card (from the 2D plan this switches to 3D). A panel opens from the right, half the screen wide and the full height (the model stays in view on the left). It shows, large, the view from that camera's own place and lens with the moving crowd in it and a CCTV-style overlay (camera ID, clock, recording dot); under it **where** the camera is, its **area**, **junction box** and **Cat-6E cable**, and the **cameras on the same pole** — the one showing is marked *Showing now*, the others have **View**.
+- One thing at a time: while the camera view is open, the camera card closes (its details are in the panel); close the view and the card comes back.
 
 - At the bottom: **Previous** / **Next** step through the other cameras in the same area (*Camera 2 of 25 in this area*); **Show on the model** takes the view to the camera; **×** or <kbd>Esc</kbd> closes it.
 - The camera card is wider, with each camera on its own line and its **View** button.

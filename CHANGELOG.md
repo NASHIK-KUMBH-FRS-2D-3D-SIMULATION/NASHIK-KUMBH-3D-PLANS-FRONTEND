@@ -978,3 +978,6 @@ Assumptions are marked ENGINEERING REFERENCE REQUIRED – NOT VERIFIED in the co
   bottom Previous / Next ("Camera 2 of 25 in this area") and Show on the model.
 - **Camera card**: wider (360 px), each camera on one line (no broken IDs), the card steps to the
   left of the camera view while it is open.
+- **Camera view and camera card, one at a time**: opening a camera view hides the camera card
+  (the view now shows the pole's details itself — junction box, Cat-6E cable, and the cameras on
+  the same pole with *Showing now* / **View**); closing the view brings the card back.
