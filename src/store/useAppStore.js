@@ -12,6 +12,16 @@ import { create } from 'zustand';
 
 /** Follow choice remembered for this browser session ('off' | 'inside' | 'outside'). */
 const FOLLOW_KEY = 'nk-follow';
+/** The 3D "Realistic" look: 'auto' (on unless the GPU is slow), 'on' or 'off'; kept in this browser. */
+const REALISM_KEY = 'nk-realism';
+const readRealism = () => {
+  try {
+    const v = window.localStorage.getItem(REALISM_KEY);
+    return v === 'on' || v === 'off' ? v : 'auto';
+  } catch {
+    return 'auto';
+  }
+};
 const readFollow = () => {
   try {
     const v = window.sessionStorage.getItem(FOLLOW_KEY);
@@ -85,7 +95,9 @@ export const useAppStore = create((set) => ({
   followKind: 'outside',
   /** Live fly-through status reported by the 3D engine. */
   followState: { partName: '', partIndex: 0, totalParts: 6, speed: 1, paused: false, regionId: null },
-  postProcessing: false,
+  realism: readRealism(),
+  /** Whether the 3D view is drawing the realistic look right now (reported by the engine). */
+  realismOn: false,
   rapierEnabled: false,
   headingText: 'Looking north (Manmad)',
   compassAngleDeg: 0,
@@ -209,7 +221,16 @@ export const useAppStore = create((set) => ({
   followCommand: { action: '', seq: 0 },
   /** @param {'pause' | 'slower' | 'faster'} action */
   sendFollowCommand: (action) => set((s) => ({ followCommand: { action, seq: s.followCommand.seq + 1 } })),
-  togglePostProcessing: () => set((s) => ({ postProcessing: !s.postProcessing })),
+  /** @param {'auto' | 'on' | 'off'} realism */
+  setRealism: (realism) => {
+    try {
+      window.localStorage.setItem(REALISM_KEY, realism);
+    } catch {
+      // storage blocked: the choice still holds for this page
+    }
+    set({ realism });
+  },
+  setRealismOn: (realismOn) => set({ realismOn }),
   toggleRapierEnabled: () => set((s) => ({ rapierEnabled: !s.rapierEnabled })),
   /** Crowd scenario (SIMULATED): panel open, running state, user's numbers, latest snapshot. */
   // view: where the 3D view goes on start ('auto' | 'inside' | 'outside'); viewReq: that request for the 3D viewer

@@ -34,6 +34,8 @@ export function App() {
   const setMode = useAppStore((s) => s.setMode);
   const theme = useAppStore((s) => s.theme);
   const setTheme = useAppStore((s) => s.setTheme);
+  const realismOn = useAppStore((s) => s.realismOn);
+  const setRealism = useAppStore((s) => s.setRealism);
   const menuOpen = useAppStore((s) => s.menuOpen);
   const followActive = useAppStore((s) => s.followActive);
   const followKind = useAppStore((s) => s.followKind);
@@ -128,6 +130,21 @@ export function App() {
             onChange={(on) => setMode(on ? '3d' : '2d')}
           />
         </span>
+        {mode === '3d' ? (
+          <span className="hdr-cell">
+            <TextSwitch
+              className="tsw-real"
+              ariaLabel="Realistic 3D look"
+              title="Realistic look: soft contact shadows, lifelike lighting and smooth edges (turns itself off on slow graphics cards; switch on to force it)"
+              offLabel="Basic"
+              onLabel="Real"
+              offIcon="sparkle"
+              onIcon="sparkle"
+              checked={realismOn}
+              onChange={(on) => setRealism(on ? 'on' : 'off')}
+            />
+          </span>
+        ) : null}
         <span className="hdr-cell">
           <TextSwitch
             className="tsw-theme"

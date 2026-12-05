@@ -63,6 +63,7 @@ export function Viewer3D() {
   const [dockSlot, setDockSlot] = useState(null);
 
   const theme = useAppStore((s) => s.theme);
+  const realism = useAppStore((s) => s.realism);
   const currentRegion = useAppStore((s) => s.currentRegion);
   const crowdViewReq = useAppStore((s) => s.scenario.viewReq);
   const walkPace = useAppStore((s) => s.scenario.walk);
@@ -96,6 +97,7 @@ export function Viewer3D() {
           setNeedleDeg(n);
         },
         onStreet: (st) => setStreet(st),
+        onRealism: (on) => useAppStore.getState().setRealismOn(on),
       });
       engineRef.current = engine;
       if (import.meta.env.DEV) window.__nkEngine = engine;
@@ -114,6 +116,7 @@ export function Viewer3D() {
       if (st.followActive) engine.startFollow(st.followKind);
       showCrowdView(engine, st.scenario.viewReq);
       engine.setPeopleSpeed(st.scenario.walk);
+      engine.setRealism(st.realism);
     };
 
     // Canvas-drawn 3D text (name boards) needs the brand font loaded before it is painted
@@ -138,6 +141,9 @@ export function Viewer3D() {
   }, []);
 
   useEffect(() => engineRef.current?.setTheme(theme === 'dark'), [theme]);
+  useEffect(() => {
+    engineRef.current?.setRealism(realism);
+  }, [realism]);
   useEffect(() => engineRef.current?.setLayers(layers), [layers]);
   // "Reset" in the footer: back to the default whole-station view
   const viewResetSeq = useAppStore((s) => s.viewResetSeq);

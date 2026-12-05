@@ -181,9 +181,19 @@ export class Engine {
     this.resizeObserver.observe(container);
     this.resize();
 
+    // Surface relief (photographed normal + roughness maps) on concrete, roads, roof sheets and
+    // yard gravel; again shortly after, for anything built late
+    this.materials.applyPbr(this.scene);
+    this.pbrTimer = setTimeout(() => this.materials.applyPbr(this.scene), 3000);
+    /** "Realistic" look: 'auto' (on unless the GPU proves slow), 'on' or 'off'. */
+    this.realismPref = 'auto';
+    this.bgHex = 0xffffff;
+    this.setRealism('auto');
+
     this.cameraMgr.flyToRegion(null, true);
 
     this.tmpTarget = new THREE.Vector3();
+    this.tmpLook = new THREE.Vector3();
     this.tmpDir = new THREE.Vector3();
     this.lastHeading = '';
     this.anim.add((dt, elapsed) => this.tick(dt, elapsed));
@@ -202,13 +212,19 @@ export class Engine {
     if (this.qualityChecked || document.visibilityState !== 'visible') return;
     this.qualitySamples = this.qualitySamples ?? [];
     this.qualitySamples.push(dt);
-    if (this.qualitySamples.length < 90) return;
+    this.qualityStart ??= performance.now();
+    // 90 frames, or 8 s on a GPU too slow to reach them (frame times are capped at 0.05 s, so
+    // wall-clock time tells the slow ones apart)
+    const spent = (performance.now() - this.qualityStart) / 1000;
+    const n = this.qualitySamples.length;
+    if (n < 90 && !(spent > 8 && n >= 10)) return;
     this.qualityChecked = true;
-    const avg = this.qualitySamples.slice(20).reduce((a, b) => a + b, 0) / (this.qualitySamples.length - 20);
+    const avg = n < 90 ? spent / n : this.qualitySamples.slice(20).reduce((a, b) => a + b, 0) / (n - 20);
     if (avg < 0.045) return;
     this.quality = 'reduced';
     this.humans.setQualityBudget(true);
     this.lifelike.setQuality(true);
+    if (this.realismPref === 'auto') this.setRealism('auto');
     this.renderer.setPixelRatio(Math.max(0.6, this.renderer.getPixelRatio() * 0.75));
     this.resize();
     const sh = this.lighting.sun.shadow;
@@ -294,7 +310,39 @@ export class Engine {
       this.events.onHeading?.(bearing, needle);
     }
 
-    this.rendererMgr.render(this.scene, this.camera);
+    // What is being looked at: the orbit target, or a point just ahead at eye level
+    const eye = this.street.active || (this.follow.active && this.follow.kind === 'inside');
+    const look = eye ? this.camera.getWorldDirection(this.tmpLook).multiplyScalar(10).add(camPos) : target;
+    const viewDist = eye ? 10 : Math.min(dist, camPos.y * 1.5 + 10);
+    if (this.renderer.shadowMap.needsUpdate) this.lighting.follow(look, viewDist);
+    if (this.rendererMgr.realismOn) this.rendererMgr.realism.update(viewDist);
+    this.rendererMgr.render(this.scene, this.camera, dt);
+  }
+
+  /**
+   * The "Realistic" look: ambient occlusion, highlight bloom, tone mapping / grade and edge
+   * smoothing. 'auto' keeps it on unless the start-up check finds the GPU slow.
+   * @param {'auto' | 'on' | 'off'} pref
+   * @returns {boolean} whether it is on
+   */
+  setRealism(pref) {
+    this.realismPref = pref;
+    const want = pref === 'on' || (pref === 'auto' && this.quality !== 'reduced');
+    const on = this.rendererMgr.setRealism(want, this.scene, this.camera);
+    this.rendererMgr.realism?.setBackdrop(this.bgHex);
+    this.applyLight();
+    this.events.onRealism?.(on);
+    return on;
+  }
+
+  /** Light balance for the theme and look (see LightingManager.setBalance). */
+  applyLight() {
+    const dark = !!this.dark;
+    const real = this.rendererMgr.realismOn;
+    this.lighting.setBalance(dark, real);
+    this.scene.environmentIntensity = dark ? 0.35 : real ? 0.5 : 0.75;
+    this.renderer.toneMappingExposure = !dark && real ? 1.05 : 1.12;
+    this.renderer.shadowMap.needsUpdate = true;
   }
 
   /** @param {string | null} zoneId */
@@ -592,12 +640,14 @@ export class Engine {
   /** @param {boolean} dark */
   setTheme(dark) {
     this.sceneMgr.setTheme(dark);
-    this.lighting.setTheme(dark);
+    this.dark = dark;
+    this.applyLight();
     this.sky.setTheme(dark);
     this.cams.setNight(dark);
     // Ground blends into the background in both themes (white by day, navy at night)
     this.site.groundMat.color.setHex(dark ? 0x0f172a : 0xffffff);
-    this.scene.environmentIntensity = dark ? 0.35 : 0.75;
+    this.bgHex = dark ? 0x0f172a : 0xffffff;
+    this.rendererMgr.realism?.setBackdrop(this.bgHex);
     this.container.classList.toggle('dk', dark);
   }
 
@@ -756,6 +806,7 @@ export class Engine {
   dispose() {
     if (this.disposed) return;
     this.disposed = true;
+    clearTimeout(this.pbrTimer);
     this.cctv?.dispose();
     this.anim.dispose();
     this.resizeObserver.disconnect();

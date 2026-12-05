@@ -1,8 +1,10 @@
 import * as THREE from 'three';
 
 /**
- * Procedural, offline textures for the photoreal pass (no downloads, no external assets).
- * Each texture is drawn once on a canvas, tracked by MaterialManager for disposal, and shared.
+ * Procedural textures for the photoreal pass, drawn once on a canvas, tracked by MaterialManager
+ * for disposal, and shared. Concrete, asphalt and corrugated steel keep their clean drawn colours
+ * but take surface relief (normal + roughness) from photographed CC0 texture sets in
+ * /public/textures/pbr (Poly Haven); railway-yard gravel is photographed outright.
  *
  * Indian Railways references used for colours: LHB coach red with grey roof and window band,
  * WAP-7 locomotive red / cream, blue-grey corrugated platform shelters, concrete PSC sleepers,
@@ -31,6 +33,9 @@ export function createTextures(materials) {
     cache.set(key, t);
     return t;
   };
+
+  /** Surface relief from a photographed texture set (see MaterialManager.registerPbr). */
+  const relief = (t, dir, k, scale) => materials.registerPbr(t, dir, k, scale);
 
   /** Speckle noise helper. */
   const speckle = (g, w, h, n, colors, rMin, rMax, seed) => {
@@ -89,7 +94,7 @@ export function createTextures(materials) {
 
     /** Platform / pavement concrete with subtle wear and expansion joints. */
     concrete: () =>
-      make('concrete', 256, 256, (g, w, h) => {
+      relief(make('concrete', 256, 256, (g, w, h) => {
         g.fillStyle = '#c9c6c0';
         g.fillRect(0, 0, w, h);
         speckle(g, w, h, 1800, ['#bdb9b2', '#d3d0ca', '#b4b0a9', '#cfccc6'], 0.6, 2.2, 11);
@@ -107,19 +112,25 @@ export function createTextures(materials) {
           g.lineTo(w, y);
           g.stroke();
         }
-      }),
+      }), 'concrete_floor_02', 2, 0.55),
 
     /** Road asphalt. */
     asphalt: () =>
-      make('asphalt', 256, 256, (g, w, h) => {
+      relief(make('asphalt', 256, 256, (g, w, h) => {
         g.fillStyle = '#5b5e63';
         g.fillRect(0, 0, w, h);
         speckle(g, w, h, 3000, ['#4c4f53', '#6a6d72', '#55585c', '#787b80'], 0.5, 1.6, 23);
-      }),
+      }), 'asphalt_02', 2, 0.7),
+
+    /** Compacted grey railway-yard gravel (photographed; one repeat ≈ 2 m). */
+    gravel: () => {
+      if (!cache.has('gravel')) cache.set('gravel', relief(materials.imageTexture('/textures/pbr/gravel_floor_02/diff.jpg'), 'gravel_floor_02', 1, 0.9));
+      return cache.get('gravel');
+    },
 
     /** Corrugated steel roof sheet (neutral galvanized ribs running across the width). */
     corrugated: () =>
-      make('corrugated', 64, 64, (g, w, h) => {
+      relief(make('corrugated', 64, 64, (g, w, h) => {
         const grad = g.createLinearGradient(0, 0, w / 4, 0);
         grad.addColorStop(0, '#a6aeb6');
         grad.addColorStop(0.5, '#eef1f4');
@@ -131,7 +142,8 @@ export function createTextures(materials) {
           g.fillRect(0, 0, w / 4, h);
           g.restore();
         }
-      }),
+        // Photographed sheet: 31 ribs per repeat, scaled to these 4
+      }), 'corrugated_iron_02', 4 / 31, 0.8),
 
     /**
      * Indian Railways blue profiled roof sheet, in its own colour (the material stays white so the

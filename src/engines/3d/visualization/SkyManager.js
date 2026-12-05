@@ -1,4 +1,8 @@
 import * as THREE from 'three';
+import { HDRLoader } from 'three/addons/loaders/HDRLoader.js';
+
+/** Real daylight sky for image-based light (Poly Haven, CC0), loaded after the scene opens. */
+const HDRI_URL = '/hdri/kloofendal_48d_partly_cloudy_puresky_2k.hdr';
 
 /** Daylight palette for a hazy central-India sky (sRGB). */
 const SKY = {
@@ -64,8 +68,10 @@ const makeDome = (radius, sunDir) =>
 const BACKGROUND = { light: 0xffffff, dark: 0x0f172a };
 
 /**
- * Image-based light rendered from a daylight sky, so materials pick up blue skylight from above
- * and warm ground bounce from below. The sky itself is not drawn: the background is plain white.
+ * Image-based light from a daylight sky, so materials pick up blue skylight from above and warm
+ * ground bounce from below: a drawn sky at once, replaced by a photographed one (HDRI) when it
+ * has loaded — real sky gradients and soft cloud light for reflections on rails, glass and roof
+ * sheets. The sky itself is not drawn: the background is plain white.
  */
 export class SkyManager {
   /**
@@ -85,6 +91,26 @@ export class SkyManager {
       o.material?.dispose();
     });
     this.setTheme(false);
+    this.disposed = false;
+    if (typeof document !== 'undefined') this._loadHdri(renderer);
+  }
+
+  async _loadHdri(renderer) {
+    try {
+      const hdr = await new HDRLoader().loadAsync(HDRI_URL);
+      if (this.disposed) return hdr.dispose();
+      hdr.mapping = THREE.EquirectangularReflectionMapping;
+      const pmrem = new THREE.PMREMGenerator(renderer);
+      const rt = pmrem.fromEquirectangular(hdr);
+      pmrem.dispose();
+      hdr.dispose();
+      const old = this.envRT;
+      this.envRT = rt;
+      if (this.scene.environment === old.texture) this.scene.environment = rt.texture;
+      old.dispose();
+    } catch {
+      // Offline / missing file: the drawn sky keeps lighting the scene
+    }
   }
 
   get environment() {
@@ -99,6 +125,7 @@ export class SkyManager {
   }
 
   dispose() {
+    this.disposed = true;
     this.envRT.dispose();
   }
 }
