@@ -4,8 +4,32 @@ import { PIN, ZM } from '../../../data/zones.js';
 import { PLAN } from '../../../domain/plan.js';
 import { baseAt, DT, toXZ } from './helpers3d.js';
 
+const FONT = 'Plus Jakarta Sans,Segoe UI,Arial,sans-serif';
+const FOB_COL = '#7c3aed';
+
 /**
- * Builds the 19 Google-Maps-style region pins and 5 purple FOB tags in 3D space.
+ * Google-Maps-style droplet: a round head flowing in smooth curves to the point that marks the
+ * spot, in the region's dashboard colour with a white edge, and a white disc carrying the camera
+ * count in the region colour. A soft shadow sits under the point; an accent outline shows when
+ * the region is selected. Vector, so it stays crisp at any screen density.
+ */
+const DROP =
+  'M16 42.2c-1.15-5.05-3.95-9.05-6.85-12.7C6.25 25.85 3.6 22.45 3.6 16.6a12.4 12.4 0 0 1 24.8 0' +
+  'c0 5.85-2.65 9.25-5.55 12.9-2.9 3.65-5.7 7.65-6.85 12.7z';
+const regionMarker = (col, n) =>
+  `<svg class="pin3-mk" viewBox="0 0 32 46" width="32" height="46" aria-hidden="true">` +
+  `<ellipse cx="16" cy="43" rx="4.6" ry="1.5" fill="rgba(15,23,42,0.25)"/>` +
+  `<path class="pin3-halo" d="${DROP}" fill="none" stroke-linejoin="round"/>` +
+  `<path d="${DROP}" fill="${col}" stroke="#fff" stroke-width="1.6" stroke-linejoin="round"/>` +
+  `<circle cx="16" cy="16.4" r="7.8" fill="#fff"/>` +
+  `<text x="16" y="16.4" dy="0.36em" text-anchor="middle" font-size="${n > 99 ? 8 : 9.6}" font-weight="800" fill="${col}" font-family="${FONT}">${n}</text></svg>`;
+
+/** Dashboard-style name card beside a marker: colour dot, name, camera count. */
+const card = (col, name, n) => `<span class="pin3-lb"><i style="background:${col}"></i>${name}<em>${n} cams</em></span>`;
+
+/**
+ * Builds the region markers (one per region, in the dashboard's region colours) and the purple FOB
+ * tags in 3D space.
  */
 export class PinBuilder {
   /**
@@ -25,7 +49,7 @@ export class PinBuilder {
       const div = document.createElement('div');
       div.className = 'pin3';
       div.title = `${ZM[z].name} · ${n} cameras · click to go there`;
-      div.innerHTML = `<svg viewBox="-11 -27 22 28" width="30" height="38"><path d="M0 0 C-3 -6 -9 -9 -9 -15 A9 9 0 1 1 9 -15 C9 -9 3 -6 0 0 Z" fill="${ZM[z].col}" stroke="#fff" stroke-width="1.4"/><circle cx="0" cy="-15" r="6" fill="#fff"/><text x="0" y="-12.6" font-size="${n > 99 ? 6 : 7}" text-anchor="middle" font-weight="800" fill="${ZM[z].col}" font-family="Plus Jakarta Sans,Segoe UI,Arial">${n}</text></svg><span>${ZM[z].name}</span>`;
+      div.innerHTML = `<div class="pin3-in">${regionMarker(ZM[z].col, n)}${card(ZM[z].col, ZM[z].name, n)}</div>`;
       div.addEventListener('pointerdown', (e) => e.stopPropagation());
       div.addEventListener('click', (e) => {
         e.stopPropagation();
@@ -44,7 +68,12 @@ export class PinBuilder {
       const div = document.createElement('div');
       div.className = 'pin3 fob';
       div.title = `${f.id.replace('FOB', 'FOB-')} · ${n} cameras · click to go there`;
-      div.innerHTML = `<b>${f.id.replace('FOB', 'FOB-')}</b><span>${f.id.replace('FOB', 'FOB-')} · ${ZM[f.id].sub}</span>`;
+      const name = f.id.replace('FOB', 'FOB-');
+      div.innerHTML =
+        `<div class="pin3-in fob-in"><b>${name}</b>` +
+        `<svg viewBox="0 0 12 18" width="12" height="18" aria-hidden="true"><line x1="6" y1="0" x2="6" y2="13.6" stroke="${FOB_COL}" stroke-width="2.2" stroke-linecap="round"/>` +
+        `<circle cx="6" cy="14.6" r="2.5" fill="#fff" stroke="${FOB_COL}" stroke-width="1.6"/></svg>` +
+        `${card(FOB_COL, `${name} · ${ZM[f.id].sub}`, n)}</div>`;
       div.addEventListener('pointerdown', (e) => e.stopPropagation());
       div.addEventListener('click', (e) => {
         e.stopPropagation();
