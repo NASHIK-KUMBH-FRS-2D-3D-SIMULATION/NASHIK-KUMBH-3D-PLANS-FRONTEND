@@ -7,15 +7,18 @@ const TYPE = { B: 'Bullet', D: 'Dome', P: 'PTZ', F: '4K analytics' };
 
 /**
  * Compact camera point card: the cameras at this point (each with "View": what it sees, in the 3D
- * view), their junction box and Cat-6E cable.
+ * view), their junction box and Cat-6E cable. Hidden while a camera view is open in 3D.
  */
 export function CameraCard() {
   const selectedPointId = useAppStore((s) => s.selectedPointId);
   const setSelectedPointId = useAppStore((s) => s.setSelectedPointId);
   const openCctv = useAppStore((s) => s.openCctv);
   const watching = useAppStore((s) => s.cctv?.camId);
+  const mode = useAppStore((s) => s.mode);
 
-  if (!selectedPointId) return null;
+  // One thing at a time: while a camera view is open (3D) it shows these details itself, so the
+  // card steps away, and comes back when the view is closed
+  if (!selectedPointId || (watching && mode === '3d')) return null;
   const pt = PLAN.pointById[selectedPointId];
   if (!pt) return null;
   const jb = PLAN.jbById[pt.jbId];
@@ -34,8 +37,8 @@ export function CameraCard() {
       <h3>{pt.label}</h3>
 
       <dl className="card-rows">
-        <dt>{pt.cameras.length > 1 ? 'Cameras' : 'Camera'}</dt>
-        <dd>
+        <dt className="wide">{pt.cameras.length > 1 ? `Cameras (${pt.cameras.length})` : 'Camera'}</dt>
+        <dd className="wide">
           {pt.cameras.map((c) => (
             <div key={c.id} className="cam-row">
               <b>{c.id}</b> <span>{TYPE[c.type]}</span>

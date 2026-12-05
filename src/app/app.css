@@ -4919,13 +4919,11 @@ button.cd-stn:hover { background: var(--paper); }
 .cd-act li.ok { border-left-color: var(--lv-normal); }
 /* Overlays under the header step down below the strip while it is open */
 :root:has(.cd) .compass3 { top: calc(var(--ui-t) + var(--cd-h, 200px) + 14px); }
-:root:has(.cd) .cctv { top: calc(var(--ui-t) + var(--cd-h, 200px) + 14px); }
 :root:has(.cd) #card { top: calc(var(--ui-t) + var(--cd-h, 200px) + 14px); }
 @media (max-width: 1100px) {
   .cd-grid { grid-template-columns: 1fr; }
   .cd-act { border-top: 1px solid var(--line); }
   :root:has(.cd) .compass3,
-  :root:has(.cd) .cctv,
   :root:has(.cd) #card { top: calc(var(--ui-t) + var(--cd-h, 290px) + 14px); }
 }
 @media (max-width: 700px) {
@@ -5120,3 +5118,61 @@ button.cd-stn:hover { background: var(--paper); }
   /* Narrow: the highlighted card already marks the station on the map */
   .cd-stn .cd-name small { display: none; }
 }
+
+/* Camera point card: wider, each camera on one clear line under its heading */
+#card { width: min(360px, calc(100vw - 32px)); }
+.card-rows .wide { grid-column: 1 / -1; }
+.card-rows dt.wide { padding-bottom: 4px; }
+.card-rows dd.wide { padding-top: 0; border-top: 0; }
+#card .cam-row { padding: 5px 0; border-top: 1px dashed var(--line); }
+#card .cam-row:first-child { border-top: 0; }
+#card .cam-row b { white-space: nowrap; }
+#card .card-rows dd div + div { margin-top: 0; }
+
+/* Camera view: a side panel from the right, half the screen and full height, light like the station window */
+.cctv {
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: auto;
+  z-index: 70;
+  display: flex;
+  flex-direction: column;
+  width: max(50vw, min(560px, 100vw));
+  max-width: 100%;
+  border: 0;
+  border-left: 1px solid var(--line);
+  border-radius: 0;
+  background: var(--panel);
+  color: var(--ink);
+  box-shadow: -12px 0 32px rgba(15, 23, 42, 0.14);
+  font-size: 13px;
+  animation: sw-in 0.18s ease-out;
+}
+.cctv-head { display: flex; align-items: center; gap: 10px; padding: 14px 18px; border-bottom: 1px solid var(--line); }
+.cctv-head > .ic { width: 22px; height: 22px; color: var(--ink2); }
+.cctv-head > div { flex: 1; min-width: 0; }
+.cctv-head h2 { margin: 0; font-size: 17px; font-variant-numeric: tabular-nums; }
+.cctv-head small { display: block; color: var(--ink2); font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cctv-body { flex: 1; min-height: 0; overflow: auto; padding: 16px 18px; }
+.cctv .cctv-screen { margin: 0; border-radius: 0; border: 1px solid var(--line); }
+.cctv .osd { font-size: 12px; }
+.cctv-facts { margin-top: 16px; padding-top: 12px; border-top: 1px solid var(--line); }
+.cctv .cctv-note { margin: 12px 0 0; color: var(--muted); font-size: 12px; }
+.cctv-foot { display: flex; align-items: center; gap: 8px; padding: 12px 18px; border-top: 1px solid var(--line); }
+.cctv-foot .cctv-n { flex: 1; text-align: center; color: var(--ink2); font-size: 12.5px; font-variant-numeric: tabular-nums; }
+.cctv-foot .cd-btn:disabled { opacity: 0.4; cursor: default; }
+@media (prefers-reduced-motion: reduce) {
+  .cctv { animation: none; }
+}
+
+/* Camera view: the cameras on the same pole (the camera card's list, here while the view is open) */
+.cctv-pole { margin-top: 16px; padding-top: 12px; border-top: 1px solid var(--line); }
+.cctv-pole h3 { margin: 0 0 6px; font-size: 11px; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; color: var(--ink2); }
+.cctv-pole ul { margin: 0; padding: 0; list-style: none; }
+.cctv-pole li { display: flex; align-items: center; gap: 10px; min-height: 38px; padding: 4px 0 4px 10px; border-top: 1px solid var(--line); }
+.cctv-pole li:first-child { border-top: 0; }
+.cctv-pole li.on { box-shadow: inset 3px 0 0 var(--accent); background: color-mix(in srgb, var(--accent-soft) 60%, transparent); }
+.cctv-pole li b { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.cctv-pole li span { flex: 1; color: var(--ink2); }
+.cctv-pole li em { margin-right: 8px; font-style: normal; font-size: 12px; font-weight: 600; color: var(--accent); }

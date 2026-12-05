@@ -475,9 +475,10 @@ The first alert gives a range (for example *12–18 min*), because trains at oth
 
 ### Camera view
 
-See what any camera sees: click a camera, then **View** next to its ID in the camera card (from the 2D plan this switches to 3D). A window opens at the top left with the view from that camera's own mount and lens, the moving crowd in it, and a CCTV-style overlay: camera ID, clock and a recording dot.
+See what any camera sees: click a camera, then **View** next to its ID in the camera card (from the 2D plan this switches to 3D). A panel opens from the right, half the screen wide and the full height (the model stays in view on the left, with the camera card beside the panel). It shows, large, the view from that camera's own place and lens with the moving crowd in it and a CCTV-style overlay (camera ID, clock, recording dot); under it **where** the camera is, its **area**, **type** and **junction box**.
 
-- **‹ ›** step through the other cameras in the same area; **◎** shows the camera on the model; **×** or <kbd>Esc</kbd> closes it.
+- At the bottom: **Previous** / **Next** step through the other cameras in the same area (*Camera 2 of 25 in this area*); **Show on the model** takes the view to the camera; **×** or <kbd>Esc</kbd> closes it.
+- The camera card is wider, with each camera on its own line and its **View** button.
 - Dome and PTZ cameras sweep round slowly (a tour).
 
 ![A camera view (simulated, from the 3D model)](guide/img/3d-camera-view.png)

@@ -14,8 +14,8 @@ import { PLAN } from '../../../domain/plan.js';
  * housing are hidden in the view.
  */
 
-export const CCTV_W = 480;
-export const CCTV_H = 270;
+export const CCTV_W = 960;
+export const CCTV_H = 540;
 /** Nearest distance the view shows (m). */
 const NEAR_M = 4.5;
 /** Overlays a real camera would not see. */

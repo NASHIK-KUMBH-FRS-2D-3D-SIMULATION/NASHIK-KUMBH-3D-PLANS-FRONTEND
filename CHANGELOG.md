@@ -972,3 +972,9 @@ Assumptions are marked ENGINEERING REFERENCE REQUIRED – NOT VERIFIED in the co
   is now the first card in the row, so the strip is one row of cards; the compass and camera card
   follow the strip's real height at any window width. *Here* is hidden on narrower windows (the
   highlighted card already marks the station on the map).
+- **Camera view**: now a side panel from the right, half the screen and full height, light like
+  the station window, drawn over the top and bottom bars; the picture is twice the resolution
+  (960 × 540) and large; under it where the camera is (place, area, type, junction box); at the
+  bottom Previous / Next ("Camera 2 of 25 in this area") and Show on the model.
+- **Camera card**: wider (360 px), each camera on one line (no broken IDs), the card steps to the
+  left of the camera view while it is open.
