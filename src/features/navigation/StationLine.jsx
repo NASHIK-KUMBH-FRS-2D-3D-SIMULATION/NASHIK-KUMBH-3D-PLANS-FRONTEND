@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { arrivedFrom, clearArrival, STATION_ID, STATIONS, switchStation } from '../../data/station.js';
 import { useAppStore } from '../../store/useAppStore.js';
+import { useStations } from '../network/useStations.js';
+import { LEVEL_WORD, PLACE_WORD } from '../network/words.js';
 
 /** Left to right as on the plan: Manmad end on the left, Mumbai end on the right. */
 const LINE = [...STATIONS].reverse();
@@ -56,6 +58,8 @@ function Train() {
  */
 export function StationLine() {
   const mode = useAppStore((s) => s.mode);
+  // While a crowd simulation runs: each station's fill and warnings (all stations at a glance)
+  const byStation = Object.fromEntries(useStations().map((r) => [r.station.id, r.s]));
   const view = mode === '3d' ? '3D' : '2D';
   const trackRef = useRef(null);
   const trainRef = useRef(null);
@@ -140,6 +144,7 @@ export function StationLine() {
         {LINE.map((s) => {
           const cur = s.id === STATION_ID;
           const cls = [cur ? 'cur' : '', cur && phase === 'stand' ? 'halt' : ''].filter(Boolean).join(' ');
+          const sum = byStation[s.id];
           return (
             <li key={s.id} className={cls}>
               <button
@@ -148,7 +153,7 @@ export function StationLine() {
                 }}
                 type="button"
                 aria-current={cur ? 'page' : undefined}
-                title={cur ? `${s.en}: shown now (${view})` : `Open ${s.en} (${view})`}
+                title={`${cur ? `${s.en}: shown now (${view})` : `Open ${s.en} (${view})`}${sum ? ` · simulated: ${LEVEL_WORD[sum.level].toLowerCase()}${sum.hotspot ? ` (${sum.hotspot.name} ${PLACE_WORD[sum.hotspot.level]})` : ''}${sum.critical ? `, ${sum.critical} urgent alert${sum.critical === 1 ? '' : 's'}` : ''}` : ''}`}
                 onClick={() => open(s.id)}
               >
                 <i className="sl-dot" aria-hidden="true" />
@@ -156,6 +161,7 @@ export function StationLine() {
                 <span className="sl-code" aria-hidden="true">
                   {s.code}
                 </span>
+                {sum ? <span className={`sl-lv lv-${sum.level}${sum.critical ? ' warn' : ''}`} role="img" aria-label={LEVEL_WORD[sum.level]} /> : null}
               </button>
             </li>
           );

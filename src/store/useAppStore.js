@@ -232,6 +232,30 @@ export const useAppStore = create((set) => ({
     set((s) => ({ scenario: { ...s.scenario, pinned, drawer: pinned ? (s.scenario.drawer ?? 'alerts') : s.scenario.drawer } }));
   },
   setScenarioSnap: (scenarioSnap) => set({ scenarioSnap }),
+  /**
+   * CCTV view panel (3D): the camera being watched, or null. Opening it from the 2D plan switches
+   * to 3D, where the view is rendered.
+   * @type {{ pointId: string, camId: string } | null}
+   */
+  cctv: null,
+  /**
+   * The other stations' crowd figures while a simulation runs (all stations at a glance), by
+   * station id: summarize() of each background run.
+   * @type {Record<string, any>}
+   */
+  network: {},
+  /** @param {string | null} id station (null clears all) @param {any} [summary] */
+  setNetwork: (id, summary) => set((s) => ({ network: id == null ? {} : { ...s.network, [id]: summary } })),
+  /** Station window open (all stations at a glance → one station end to end): station id, or null. */
+  stationDetail: null,
+  /** @param {string | null} stationDetail */
+  setStationDetail: (stationDetail) => set({ stationDetail }),
+  /** Command-centre dashboard (strip over the model) open. */
+  dashboard: false,
+  /** @param {boolean} dashboard */
+  setDashboard: (dashboard) => set({ dashboard }),
+  /** @param {string | null} pointId @param {string} [camId] */
+  openCctv: (pointId, camId) => set((s) => (pointId ? { cctv: { pointId, camId }, mode: '3d', followActive: false } : { cctv: null, mode: s.mode })),
   /** @param {string} headingText @param {number} compassAngleDeg */
   setCompassHud: (headingText, compassAngleDeg) => set({ headingText, compassAngleDeg }),
 }));

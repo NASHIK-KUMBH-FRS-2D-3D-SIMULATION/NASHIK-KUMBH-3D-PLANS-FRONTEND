@@ -16,7 +16,7 @@ export function RegionTable() {
       <table className="t">
         <thead>
           <tr>
-            <th>Region (Manmad → Devlali)</th>
+            <th>Region (Manmad end → Mumbai end)</th>
             <th className="n">Bullet</th>
             <th className="n">Dome</th>
             <th className="n">PTZ</th>

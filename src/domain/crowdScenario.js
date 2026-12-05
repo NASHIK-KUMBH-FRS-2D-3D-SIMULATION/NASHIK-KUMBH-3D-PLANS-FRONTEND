@@ -1,8 +1,11 @@
 import { FOBS } from '../data/fobs.js';
+import { SAFETY_LINE_M, TRACK_FACES } from '../data/platformEdges.js';
 import { GATES } from '../data/gates.js';
 import { BAND_NAMES, KY, PLAT, TRAIN_RUNS } from '../data/frame.js';
 import { AREAS, BLDS, PLATS } from '../data/site.js';
 import { STATION_ID } from '../data/station.js';
+import { AI_KINDS, makeAiEvent } from './analytics.js';
+import { ASSET, ASSETS, fobName } from './assets.js';
 import { FOB_DECK_HALF_WIDTH_M } from '../data/structures.js';
 
 /**
@@ -39,6 +42,8 @@ export const ASSUMPTIONS = Object.freeze({
  *   - sudden rise: an area's occupancy up by `surgePts` points of its capacity within 5 minutes
  *   - two-way crowding: both directions on the bridges each above `twoWayShare` of the bridges'
  *     walking capacity, and together above `twoWayTotal`
+ *   - past the yellow line: at least `edgePeople` people standing between the yellow line and the
+ *     platform edge (repeated every 15 minutes while it lasts, and whenever a train is coming in)
  * The same warning for the same place is repeated at most every `repeatS` seconds.
  */
 export const WATCH = Object.freeze({
@@ -49,6 +54,7 @@ export const WATCH = Object.freeze({
   surgeWindowS: 300,
   twoWayShare: 0.25,
   twoWayTotal: 0.7,
+  edgePeople: 50,
   repeatS: 1800,
 });
 
@@ -147,6 +153,25 @@ const PLATFORM_AREAS = [
   ['PF23', 'ISL'],
   ['PF4', 'PF4'],
 ].filter(([z]) => plat(z));
+
+/**
+ * Yellow line (tender Ch. IV item 3, "platform safety line monitoring"): the strip between the
+ * platform edge and the yellow line along each track face is no place to stand. The space behind
+ * the line is the safe space, so once a platform holds more people than that space takes, the
+ * extra people have nowhere to stand but beyond the line.
+ * EDGE_SHARE: share of each platform area that lies beyond the yellow line.
+ */
+export const EDGE_SHARE = Object.freeze(
+  Object.fromEntries(
+    PLATFORM_AREAS.map(([z]) => {
+      const m2 = platArea(z);
+      const strip = (PLAT[z][1] - PLAT[z][0]) * SAFETY_LINE_M * (TRACK_FACES[z] ?? []).length;
+      return [z, m2 ? Math.min(0.5, strip / m2) : 0];
+    })
+  )
+);
+/** People standing beyond the yellow line on a platform area. */
+const pastLine = (people, cap, z) => (z in EDGE_SHARE ? Math.max(0, people - cap * (1 - EDGE_SHARE[z])) : 0);
 const boxArea = (x0, y0, x1, y1) => (x1 - x0) * (y1 - y0) * KY;
 
 /**
@@ -296,6 +321,19 @@ export function createScenario(params = {}) {
     /** Busiest moment of each area, the station ('STATION') and the holding areas: { pct, t, people }. */
     peak: {},
     twoWay: false,
+    /** Most people beyond the yellow line on each platform area so far: { n, t }. */
+    edgePeak: {},
+    /** Last yellow-line alert on each platform area: { t, train }. */
+    edgeLast: {},
+    /** Breakdowns and blockages: { id, asset, type: 'breakdown' | 'blockage', t, fixedAt, reroute }. */
+    incidents: [],
+    incSeq: 0,
+    /** Evacuation in progress or last finished: { area, t, start, last, rate, clearedAt, ended, held, heldEntry }. */
+    evac: null,
+    /** VMS / AI analytics alerts (scripted demo): automatic stream on/off, next one due, the events. */
+    ai: { auto: false, next: 0, seq: 0, seed: 11, events: [] },
+    /** Seed for the random-fault demo (repeatable). */
+    seed: 7,
     /** Holding areas: 'off' not in use · 'hold' people arriving wait there · 'release' let through in batches. */
     hold: HOLDING ? { mode: 'off', people: 0, cap: Math.max(1, Math.round((p.capacity * HOLDING.m2) / total)), since: 0, queue: [] } : null,
   };
@@ -446,6 +484,361 @@ export function setHoldEntry(s, on) {
 }
 
 /**
+ * Evacuation (tender Ch. IV item 3, "evacuation options in case of a stampede situation"): the
+ * areas that can be cleared, with the middle of each on the plan (where its exit routes start on the
+ * model). 'STATION' clears the whole station.
+ */
+const mean = (xs) => xs.reduce((a, b) => a + b, 0) / Math.max(1, xs.length);
+const platCentre = (z) => {
+  const p = plat(z);
+  return { x: (p.x0 + p.x1) / 2, y: (p.y0 + p.y1) / 2 };
+};
+const PLAT_CENTRES = PLATFORM_AREAS.map(([z]) => platCentre(z));
+const indoor = BLDS.filter((b) => b.indoor);
+export const EVAC_AREAS = Object.freeze([
+  { id: 'STATION', name: 'Whole station', x: mean(PLAT_CENTRES.map((c) => c.x)), y: mean(PLAT_CENTRES.map((c) => c.y)) },
+  ...PLATFORM_AREAS.map(([z, band]) => ({ id: z, name: areaName(z, band), ...platCentre(z) })),
+  FOBS.length
+    ? { id: 'FOB', name: FOB_NAME, x: mean(FOBS.map((f) => f.x)), y: mean(FOBS.map((f) => (f.top + f.bot) / 2)) }
+    : { id: 'FOB', name: FOB_NAME, x: mean(PLAT_CENTRES.map((c) => c.x)), y: mean(PLAT_CENTRES.map((c) => c.y)) },
+  indoor.length
+    ? { id: 'HALL', name: 'Entrance & halls', x: mean(indoor.map((b) => (b.x0 + b.x1) / 2)), y: mean(indoor.map((b) => (b.y0 + b.y1) / 2)) }
+    : { id: 'HALL', name: 'Entrance & halls', x: mean(GATES.map((g) => g.x)), y: mean(GATES.map((g) => g.y)) },
+]);
+const EVAC = Object.fromEntries(EVAC_AREAS.map((a) => [a.id, a]));
+
+/** Whether an area (platform area, 'FOB', 'HALL') is being cleared now. */
+const evacuating = (s, areaId) => !!s.evac && !s.evac.ended && (s.evac.area === 'STATION' || s.evac.area === areaId);
+/** Whether trains for a platform area wait outside: its own evacuation, the whole station, or the bridges (nobody can leave the platforms). */
+const trainsHeld = (s, areaId) => evacuating(s, areaId) || (!!s.evac && !s.evac.ended && s.evac.area === 'FOB');
+
+/** People in the area being cleared ('STATION': everyone inside). */
+function evacPeople(s, area) {
+  const c = areaCounts(s);
+  return area === 'STATION' ? Object.values(c).reduce((a, b) => a + b, 0) : (c[area] ?? 0);
+}
+function evacCap(s, area) {
+  return area === 'STATION' ? s.params.capacity : (s.areas.find((a) => a.id === area)?.cap ?? 1);
+}
+
+/** Exits the evacuation sends people to: the open exits nearest the area (three; four for the whole station). */
+function evacExits(s, area) {
+  const c = EVAC[area];
+  const closed = new Set(openIncidents(s).map((i) => ASSET[i.asset]?.gate).filter(Boolean));
+  return GATES.filter((g) => g.use !== 'in' && !closed.has(g.id))
+    .map((g) => ({ id: g.id, name: g.name, zone: g.zone, x: g.x, y: g.y, d: Math.hypot(g.x - c.x, (g.y - c.y) * KY) }))
+    .sort((a, b) => a.d - b.d)
+    .slice(0, area === 'STATION' ? 4 : 3);
+}
+
+/** People per second the area can be emptied at: by the bridges (platforms, bridges) or by the exit gates (halls). */
+function evacRate(s, area) {
+  const bridges = fobFlowPerS() * fobOpenShare(s);
+  const gates = evacExits(s, 'STATION').reduce((a, g) => a + gateCapacityPerHour(GATES.find((q) => q.id === g.id)) / 3600, 0);
+  if (area === 'HALL') return Math.max(1, gates);
+  if (area === 'STATION') return Math.max(1, Math.min(bridges + gates, gates * 1.5));
+  return Math.max(1, bridges);
+}
+
+/**
+ * Minutes to clear an area: its people (plus, for a platform, everyone else leaving the other
+ * platforms by the same bridges) over what the exits can take.
+ */
+function evacEtaMin(s, area, people) {
+  let load = people;
+  if (TRAIN_PLATFORMS.some((t) => t.area === area)) {
+    for (const t of TRAIN_PLATFORMS) if (t.area !== area) load += s.alighted[t.id];
+  }
+  return Math.max(1, Math.ceil(load / evacRate(s, area) / 60));
+}
+
+/** Each step of an evacuation: the area's platforms empty towards the bridges, its trains wait outside. */
+function holdForEvacuation(s, E) {
+  for (const t of TRAIN_PLATFORMS) {
+    if (!evacuating(s, t.area)) continue;
+    // Waiting passengers give up and leave; people on the bridges heading here turn back
+    s.alighted[t.id] += s.waiting[t.id];
+    s.waiting[t.id] = 0;
+    s.queue[t.id].length = 0;
+    s.fobOut += s.fobIn[t.id];
+    s.fobIn[t.id] = 0;
+  }
+  // The halls: everyone heads out
+  if (E.area === 'HALL' || E.area === 'STATION') {
+    s.hallOut += s.hallIn;
+    s.hallIn = 0;
+  }
+  // Trains for the area are held outside until the evacuation ends
+  for (const t of s.trains) {
+    if (t.done || !trainsHeld(s, areaOf(t.platform))) continue;
+    if (t.tArr - s.t <= TRAIN_APPROACH_S + 30) {
+      t.tArr = s.t + TRAIN_APPROACH_S + 60;
+      if (!t.held) E.held++;
+      t.held = true;
+    }
+  }
+}
+
+/** How fast the area is emptying, and the moment it is clear. */
+function trackEvacuation(s, E, dt) {
+  const now = evacPeople(s, E.area);
+  E.rate = ema(E.rate, Math.max(0, E.last - now), dt, 30);
+  E.last = now;
+  if (E.clearedAt == null && now <= Math.max(20, evacCap(s, E.area) * 0.01)) {
+    E.clearedAt = s.t;
+    const mins = Math.max(1, Math.round((s.t - E.t) / 60));
+    alert(s, 'info', 'Area clear', EVAC[E.area].name, `${EVAC[E.area].name} cleared in ${mins} min — about ${fmtN(E.start)} people moved out. End the evacuation when it is safe to let people back.`, E.area === 'STATION' ? null : E.area, {
+      note: `Cleared in ${mins} min`,
+    });
+  }
+}
+
+/**
+ * Start clearing an area: nobody goes in, its trains wait outside, the people in it walk out by the
+ * nearest open exits (entry is held at the gates for the halls or the whole station).
+ * @param {string} area one of EVAC_AREAS
+ */
+export function startEvacuation(s, area) {
+  if (!EVAC[area]) return;
+  if (s.evac && !s.evac.ended) endEvacuation(s);
+  const people = evacPeople(s, area);
+  const holdGates = (area === 'STATION' || area === 'HALL') && !s.holdEntry;
+  s.evac = { area, t: s.t, start: Math.round(people), last: people, rate: 0, clearedAt: null, ended: false, held: 0, heldEntry: holdGates };
+  if (holdGates) setHoldEntry(s, true);
+  // A range: other platforms' trains keep using the same bridges while this one is cleared
+  const eta = evacEtaMin(s, area, people);
+  const etaHigh = Math.ceil(eta * 1.5);
+  const exits = evacExits(s, area).map((g) => g.name);
+  const trains =
+    area === 'HALL' ? '' : area === 'FOB' ? ' Trains wait outside and people on the platforms stay there until the bridges are clear.' : ` Trains for ${area === 'STATION' ? 'the station' : EVAC[area].name} wait outside.`;
+  alert(
+    s,
+    'critical',
+    'Evacuation started',
+    EVAC[area].name,
+    `Clear ${EVAC[area].name}: about ${fmtN(people)} people. Exit routes: ${exits.join('; ') || 'none open'}.${trains}${holdGates ? ' Entry is held at the gates.' : ''} Estimated time to clear: ${eta}–${etaHigh} min. Announce on PA, open every exit, staff at the stairs.`,
+    area === 'STATION' ? null : area,
+    { note: `${fmtN(people)} to move · ${eta}–${etaHigh} min` }
+  );
+}
+
+/** End the evacuation: trains run again, the gates reopen if the evacuation held them. */
+export function endEvacuation(s) {
+  const E = s.evac;
+  if (!E || E.ended) return;
+  E.ended = true;
+  E.endedAt = s.t;
+  for (const t of s.trains) t.held = false;
+  if (E.heldEntry && s.holdEntry) setHoldEntry(s, false);
+  const mins = Math.max(1, Math.round((s.t - E.t) / 60));
+  alert(s, 'info', 'Evacuation ended', EVAC[E.area].name, `Evacuation of ${EVAC[E.area].name} ended after ${mins} min${E.clearedAt != null ? ` (clear after ${Math.max(1, Math.round((E.clearedAt - E.t) / 60))} min)` : ''}. Trains and passengers move as normal again.`, E.area === 'STATION' ? null : E.area, {
+    note: `${mins} min`,
+  });
+}
+
+/** The evacuation for the panel, the summary and the report (null when there is none). */
+function evacSnapshot(s) {
+  const E = s.evac;
+  if (!E) return null;
+  const people = Math.round(evacPeople(s, E.area));
+  // At the start (no measure yet) what the exits can take; then how fast it is actually emptying
+  const measured = Math.max(1, Math.ceil(people / Math.max(E.rate, 0.5) / 60));
+  return {
+    area: E.area,
+    name: EVAC[E.area].name,
+    active: !E.ended,
+    clock: clockText(E.t),
+    start: E.start,
+    people,
+    pctDone: E.start ? Math.min(100, Math.round(((E.start - people) / E.start) * 100)) : 100,
+    etaMin: E.clearedAt != null || E.ended ? 0 : s.t - E.t < 60 ? evacEtaMin(s, E.area, people) : measured,
+    cleared: E.clearedAt != null,
+    clearedClock: E.clearedAt == null ? null : clockText(E.clearedAt),
+    tookMin: E.clearedAt == null ? null : Math.max(1, Math.round((E.clearedAt - E.t) / 60)),
+    heldTrains: E.held,
+    exits: evacExits(s, E.area).map((g) => g.name),
+  };
+}
+
+/** The evacuation on the model: where it starts, the exit routes, people left (null when none is running). */
+export function evacMark(s) {
+  const E = s.evac;
+  if (!E || E.ended) return null;
+  const v = evacSnapshot(s);
+  return { area: E.area, name: v.name, from: { x: EVAC[E.area].x, y: EVAC[E.area].y }, exits: evacExits(s, E.area), people: v.people, etaMin: v.etaMin, cleared: v.cleared };
+}
+
+/** Next number in the analytics demo's repeatable random stream, in [0, 1). */
+function aiRandom(s) {
+  s.ai.seed = (s.ai.seed * 9301 + 49297) % 233280;
+  return s.ai.seed / 233280;
+}
+/** Kinds the automatic demo stream sends, most often first. */
+const AI_STREAM = ['density', 'loitering', 'abandoned', 'intrusion', 'tampering', 'vehicle', 'fallen', 'face', 'density', 'loitering', 'abandoned'];
+
+/**
+ * A VMS / AI analytics alert (SIMULATED, scripted demo): from the camera that would raise it, into
+ * the alerts and onto the model.
+ * @param {string} [kind] one of AI_KINDS (a mix when left out)
+ */
+export function sendAiEvent(s, kind) {
+  const k = kind && AI_KINDS[kind] ? kind : AI_STREAM[Math.floor(aiRandom(s) * AI_STREAM.length)];
+  const ev = { id: ++s.ai.seq, t: s.t, status: 'open', ...makeAiEvent(k, aiRandom(s)) };
+  s.ai.events.push(ev);
+  if (s.ai.events.length > 40) s.ai.events.splice(0, s.ai.events.length - 40);
+  alert(s, ev.level, `AI · ${ev.label}`, ev.place, `${ev.text}. Camera ${ev.camId}, ${ev.conf}% sure (simulated analytics). Suggested: ${ev.action}.`, null, {
+    zone: ev.zone,
+    camId: ev.camId,
+    pointId: ev.pointId,
+    ai: ev.id,
+    action: ev.action,
+    note: `${ev.camId} · ${ev.conf}%`,
+  });
+  return ev;
+}
+
+/** Automatic demo stream of analytics alerts on or off (the first one comes within a minute). */
+export function setAiAuto(s, on) {
+  s.ai.auto = !!on;
+  if (on) s.ai.next = s.t + 45;
+}
+
+/** An analytics alert dealt with: off the model and out of the open list. */
+export function closeAiEvent(s, id) {
+  const ev = s.ai.events.find((e) => e.id === id);
+  if (ev && ev.status === 'open') {
+    ev.status = 'done';
+    ev.doneAt = s.t;
+  }
+}
+
+/** Open analytics alerts on the model (for the 3D markers). */
+export function aiMarks(s) {
+  return s.ai.events.filter((e) => e.status === 'open').map((e) => ({ id: e.id, kind: e.kind, label: e.label, level: e.level, camId: e.camId, pointId: e.pointId, x: e.x, y: e.y }));
+}
+
+/** What happened, in a few words. */
+export const INCIDENT_TYPES = Object.freeze({
+  breakdown: { label: 'Breakdown', hint: 'Out of order (lift or escalator stopped, gate or stairs shut)' },
+  blockage: { label: 'Blockage', hint: 'Something in the way (luggage, a fallen person, a crowd jam)' },
+});
+
+/** Towards which end of the station a plan x lies from another (plan: Manmad end at −x). */
+const endWord = (from, to) => (to < from ? 'Manmad end' : 'Mumbai end');
+
+/**
+ * Proactive routing guidance for a fault: the best way round it, and where that is.
+ * @returns {{ text: string, to: { id: string, name: string, zone: string, x: number, y: number } | null }}
+ */
+function rerouteFor(s, a) {
+  const closed = new Set(openIncidents(s).map((i) => i.asset));
+  const deckClosed = (fob) => closed.has(fob);
+  const pick = (b) => ({ id: b.id, kind: b.kind, name: b.name, zone: b.zone, x: b.x, y: b.y, m: Math.round(Math.abs(b.x - a.x)) });
+  if (a.kind === 'gate') {
+    const g = GATES.find((q) => q.id === a.gate);
+    const others = ASSETS.filter((b) => b.kind === 'gate' && b.id !== a.id && !closed.has(b.id))
+      .map((b) => ({ b, g: GATES.find((q) => q.id === b.gate) }))
+      .filter(({ g: q }) => (g.use === 'out' ? q.use !== 'in' : g.use === 'in' ? q.use !== 'out' : true))
+      .sort((x, y) => (x.g.side === g.side ? 0 : 1) - (y.g.side === g.side ? 0 : 1) || Math.abs(x.b.x - a.x) - Math.abs(y.b.x - a.x));
+    const alt = others[0]?.b;
+    return alt
+      ? { text: `send people to ${alt.name} (about ${Math.round(Math.abs(alt.x - a.x))} m towards the ${endWord(a.x, alt.x)}); put a sign and staff at ${a.name}`, to: pick(alt) }
+      : { text: 'no other entry or exit is open — open a temporary exit and hold entry at the gates', to: null };
+  }
+  // Another way up on the same bridge and platform (stairs, escalator, lift, ramp)
+  if (a.kind !== 'deck' && a.band && !deckClosed(a.fob)) {
+    const near = ASSETS.find((b) => b.fob === a.fob && b.band === a.band && b.id !== a.id && b.kind !== 'lift' && !closed.has(b.id));
+    if (near) {
+      const lift = a.kind === 'lift' ? ' Help elderly and wheelchair users, or send them to the lift of another bridge.' : '';
+      return { text: `use the ${near.name.replace(/^FOB-\d+ /, '').split(',')[0]} next to it on the same bridge; staff at the foot to guide people.${lift}`, to: pick(near) };
+    }
+  }
+  // Another bridge: the nearest one still open
+  const decks = ASSETS.filter((b) => b.kind === 'deck' && b.fob !== a.fob && !deckClosed(b.fob)).sort((x, y) => Math.abs(x.x - a.x) - Math.abs(y.x - a.x));
+  const alt = decks[0];
+  return alt
+    ? { text: `send people to ${fobName(alt.fob)} (about ${Math.round(Math.abs(alt.x - a.x))} m towards the ${endWord(a.x, alt.x)}); announce on PA and put staff at both ends of ${fobName(a.fob)}`, to: pick(alt) }
+    : { text: 'no other bridge is open — hold people on the platforms and at the gates, and open the level crossing for staff-escorted crossing only', to: null };
+}
+
+/**
+ * A breakdown or blockage spotted (simulated detection by the nearest camera): its effect on the
+ * crowd and the way round it.
+ * @param {string} assetId one of ASSETS
+ * @param {'breakdown' | 'blockage'} type
+ */
+export function reportIncident(s, assetId, type = 'breakdown') {
+  const a = ASSET[assetId];
+  if (!a || openIncidents(s).some((i) => i.asset === assetId)) return null;
+  const inc = { id: ++s.incSeq, asset: assetId, type, t: s.t, fixedAt: null, reroute: null, diverted: false, divertedAt: null };
+  s.incidents.push(inc);
+  inc.reroute = rerouteFor(s, a);
+  const what = type === 'blockage' ? 'Blocked' : a.kind === 'lift' || a.kind === 'esc' ? 'Stopped' : 'Closed';
+  let effect = '';
+  let note = '';
+  if (a.fob) {
+    const pct = Math.round(fobOpenShare(s) * 100);
+    effect = ` The bridges can now carry about ${pct}% of their usual flow.`;
+    note = `Bridges ${pct}% open`;
+  } else if (a.gate) {
+    note = inc.reroute.to ? `Use ${inc.reroute.to.name}` : 'No other gate open';
+  }
+  alert(
+    s,
+    a.kind === 'lift' ? 'busy' : 'crowded',
+    INCIDENT_TYPES[type].label,
+    a.name,
+    `${what}: ${a.name}. Spotted on camera ${a.camera ?? '—'} (simulated detection).${effect} Suggested: ${inc.reroute.text.replace(/\.$/, '')}.`,
+    a.fob ? 'FOB' : null,
+    { note, incident: inc.id, zone: a.zone }
+  );
+  return inc;
+}
+
+/**
+ * Divert people round a breakdown or blockage, to the way suggested for it: signs and staff in
+ * place, the crowd takes the other way.
+ */
+export function divertIncident(s, id) {
+  const inc = s.incidents.find((i) => i.id === id && i.fixedAt == null);
+  if (!inc || inc.diverted || !inc.reroute?.to) return;
+  inc.diverted = true;
+  inc.divertedAt = s.t;
+  const a = ASSET[inc.asset];
+  const to = inc.reroute.to;
+  const flow = a.fob ? ` The bridges are back to about ${Math.round(fobOpenShare(s) * 100)}% of their usual flow.` : '';
+  alert(s, 'info', 'Diversion in place', a.name, `People are being sent from ${a.name} to ${to.name} (about ${to.m} m). Signs and staff in place.${flow}`, a.fob ? 'FOB' : null, {
+    note: `To ${to.name}`,
+    incident: inc.id,
+    zone: to.zone,
+  });
+}
+
+/** A breakdown or blockage put right: back in service, with the time it took. */
+export function fixIncident(s, id) {
+  const inc = s.incidents.find((i) => i.id === id && i.fixedAt == null);
+  if (!inc) return;
+  inc.fixedAt = s.t;
+  const a = ASSET[inc.asset];
+  const mins = Math.max(1, Math.round((s.t - inc.t) / 60));
+  alert(s, 'info', 'Back in service', a.name, `${INCIDENT_TYPES[inc.type].label} put right after ${mins} min (spotted ${clockText(inc.t)}, cleared ${clockText(s.t)}).`, a.fob ? 'FOB' : null, {
+    note: `${mins} min to put right`,
+    incident: inc.id,
+    zone: a.zone,
+  });
+}
+
+/** Demo: something somewhere breaks down or gets blocked (a repeatable random pick). */
+export function randomIncident(s) {
+  const open = new Set(openIncidents(s).map((i) => i.asset));
+  const pool = ASSETS.filter((a) => !open.has(a.id) && a.kind !== 'deck');
+  if (!pool.length) return null;
+  s.seed = (s.seed * 9301 + 49297) % 233280;
+  const a = pool[Math.floor((s.seed / 233280) * pool.length)];
+  return reportIncident(s, a.id, a.kind === 'lift' || a.kind === 'esc' ? 'breakdown' : s.seed % 2 ? 'blockage' : 'breakdown');
+}
+
+/**
  * Holding areas (where the station has them): 'hold' — people arriving from the road wait there;
  * 'release' — let them through to the platforms in batches (goes back to 'off' once empty).
  * @param {'hold' | 'release'} mode
@@ -489,6 +882,14 @@ const ACTIONS = {
   'Letting people through': 'Release in batches',
   'Holding areas full': 'Let a batch through',
   'Holding areas empty': 'No action',
+  'Past the yellow line': 'Clear the edge, PA call',
+  Breakdown: 'Send staff, use the other route',
+  Blockage: 'Clear it, use the other route',
+  'Back in service': 'No action',
+  'Diversion in place': 'Keep signs and staff',
+  'Evacuation started': 'PA, open all exits, staff stairs',
+  'Area clear': 'Keep it closed until safe',
+  'Evacuation ended': 'No action',
 };
 const actionFor = (type, pct) =>
   ACTIONS[type] ?? (type.startsWith('Station') ? (pct >= 80 ? 'Regulate gates, use holding areas' : 'Watch on CCTV') : 'Watch on CCTV');
@@ -552,7 +953,41 @@ function cohortStats(list, now, limitS) {
 }
 
 /** Share of the bridges' walking capacity open (one bridge closed in the 'fobClosed' event). */
-const fobOpenShare = (s) => (s.params.events?.fobClosed && FOBS.length > 1 ? (FOBS.length - 1) / FOBS.length : 1);
+function fobOpenShare(s) {
+  let share = s.params.events?.fobClosed && FOBS.length > 1 ? (FOBS.length - 1) / FOBS.length : 1;
+  // Broken down or blocked bridges, stairs, lifts and escalators take away their share
+  const open = openIncidents(s).map((i) => ASSET[i.asset]);
+  const closedDecks = new Set(open.filter((a) => a.kind === 'deck').map((a) => a.fob));
+  for (const i of openIncidents(s)) {
+    const a = ASSET[i.asset];
+    if (!a.fob || (a.kind !== 'deck' && closedDecks.has(a.fob))) continue;
+    // People sent round to the other way get much of the lost flow back
+    share -= a.capShare * (i.diverted && i.reroute?.to ? 1 - DIVERT_RECOVERY : 1);
+  }
+  return Math.max(0.05, share);
+}
+
+/**
+ * Route / path diversion (tender Ch. IV item 3): with a diversion in place, the other way takes
+ * this share of the flow the fault took away (ENGINEERING REFERENCE REQUIRED – NOT VERIFIED; the
+ * rest is lost to the longer walk and the turning back).
+ */
+export const DIVERT_RECOVERY = 0.6;
+
+/** Incidents not yet fixed. */
+const openIncidents = (s) => s.incidents.filter((i) => i.fixedAt == null);
+
+/**
+ * Share of the people coming in ('inShare') or going out ('outShare') using a gate: a closed gate
+ * (broken down or blocked) gets none and the other gates share its people.
+ */
+function gateShare(s, g, key) {
+  const closed = new Set(openIncidents(s).map((i) => ASSET[i.asset]?.gate).filter(Boolean));
+  if (!closed.size) return g[key];
+  if (closed.has(g.id)) return 0;
+  const open = GATES.filter((q) => !closed.has(q.id)).reduce((a, q) => a + q[key], 0);
+  return open > 0 ? g[key] / open : g[key];
+}
 
 /**
  * Advance the simulation by `dt` simulated seconds (pure model; call in small steps).
@@ -586,8 +1021,12 @@ export function step(s, dt) {
   s.entered += inflow + released;
   /** People through each gate this step, in and out. */
   const gIn = {};
+  // People let through from the holding areas come in by its entry (by the others if it is closed)
+  const holdGate = HOLD_GATE ? GATES.find((q) => q.id === HOLD_GATE) : null;
+  const holdGateOpen = !!holdGate && gateShare(s, holdGate, 'inShare') > 0;
   for (const g of GATES) {
-    gIn[g.id] = inflow * g.inShare + (HOLD_GATE ? (g.id === HOLD_GATE ? released : 0) : released * g.inShare);
+    const share = gateShare(s, g, 'inShare');
+    gIn[g.id] = inflow * share + (holdGateOpen ? (g.id === HOLD_GATE ? released : 0) : released * share);
     s.gateIn[g.id] += gIn[g.id];
   }
   /** People leaving each area this step (for the average time spent there). */
@@ -595,19 +1034,27 @@ export function step(s, dt) {
 
   // Each person heads for the platform of an upcoming train (the next two that they can reach)
   // (with a focus, most head for the focused platforms' trains)
-  const upcoming = s.trains.filter((t) => !t.done && t.tArr > s.t + 90).slice(0, 3);
-  const targets = upcoming.length ? upcoming.map((t) => t.platform) : [ids[0]];
+  // An evacuation keeps everyone away from the area being cleared (and its trains outside)
+  const E = s.evac && !s.evac.ended ? s.evac : null;
+  if (E) holdForEvacuation(s, E);
+  const upcoming = s.trains.filter((t) => !t.done && t.tArr > s.t + 90 && !evacuating(s, areaOf(t.platform))).slice(0, 3);
+  let targets = upcoming.length ? upcoming.map((t) => t.platform) : [ids[0]];
   // People for the late train wait on its platform until it comes
   if (P.events?.delay && s.t < DELAY_S && !targets.includes(P.events.delay)) targets.push(P.events.delay);
+  targets = targets.filter((pf) => !evacuating(s, areaOf(pf)));
   const weight = targets.map((pf) => (pf === P.events?.delay && s.t < DELAY_S ? 2 : P.focus.length && inFocus(s, areaOf(pf)) ? 4 : 1));
-  const wSum = weight.reduce((a, b) => a + b, 0);
+  const wSum = weight.reduce((a, b) => a + b, 0) || 1;
 
   // FOB walking capacity is shared by both directions (each gets half; spare half goes across)
   const budget = fobFlowPerS() * fobOpenShare(s) * dt;
   const totalAlighted = ids.reduce((a, pf) => a + s.alighted[pf], 0);
-  const wantUp = drain(s.hallIn, dt, 150);
-  const wantOut = drain(totalAlighted, dt, 90);
-  const up = Math.min(wantUp, budget / 2 + Math.max(0, budget / 2 - wantOut));
+  // Nobody goes up to the platforms while the bridges, the halls or the whole station are cleared
+  const noneUp = !targets.length || (E && ['STATION', 'FOB', 'HALL'].includes(E.area));
+  const wantUp = noneUp ? 0 : drain(s.hallIn, dt, 150);
+  // While evacuating, everyone leaving heads out at once and gets the bridges first (at their full
+  // capacity); while the bridges themselves are cleared, people on the platforms stay there
+  const wantOut = E ? (E.area === 'FOB' ? 0 : totalAlighted) : drain(totalAlighted, dt, 90);
+  const up = E ? Math.min(wantUp, Math.max(0, budget - wantOut)) : Math.min(wantUp, budget / 2 + Math.max(0, budget / 2 - wantOut));
   const out = Math.min(wantOut, budget - up);
   s.hallIn -= up;
   targets.forEach((pf, i) => {
@@ -628,19 +1075,23 @@ export function step(s, dt) {
     left[areaOf(pf)] += k;
   }
   s.fobOut += out;
-  const down = drain(s.fobOut, dt, 90);
+  const down = drain(s.fobOut, dt, E ? 30 : 90);
   s.fobOut -= down;
-  s.hallOut += down;
-  const gone = drain(s.hallOut, dt, 120);
+  // While the halls are cleared, people coming off the bridges leave by the outside exits directly
+  if (E?.area === 'HALL') {
+    s.exited += down;
+    for (const g of GATES) s.gateOut[g.id] += down * gateShare(s, g, 'outShare');
+  } else s.hallOut += down;
+  const gone = drain(s.hallOut, dt, E ? 40 : 120);
   s.hallOut -= gone;
   s.exited += gone;
   left.HALL += up + gone;
   left.FOB += down;
-  for (const g of GATES) s.gateOut[g.id] += gone * g.outShare;
+  for (const g of GATES) s.gateOut[g.id] += gone * gateShare(s, g, 'outShare');
   // Flow right now: each gate both ways, and the bridges towards the platforms and towards the exits
   for (const g of GATES) {
     s.rate.gateIn[g.id] = ema(s.rate.gateIn[g.id], gIn[g.id], dt, 60);
-    s.rate.gateOut[g.id] = ema(s.rate.gateOut[g.id], gone * g.outShare, dt, 60);
+    s.rate.gateOut[g.id] = ema(s.rate.gateOut[g.id], gone * gateShare(s, g, 'outShare'), dt, 60);
   }
   s.rate.up = ema(s.rate.up, up, dt, 60);
   s.rate.out = ema(s.rate.out, out, dt, 60);
@@ -676,6 +1127,12 @@ export function step(s, dt) {
   if (!s.hist.length || s.t - s.hist[s.hist.length - 1].t >= 30) {
     s.hist.push({ t: s.t, c: areaCounts(s) });
     s.hist = s.hist.filter((h) => h.t >= s.t - WATCH.surgeWindowS - 30);
+  }
+  if (E) trackEvacuation(s, E, dt);
+  // Analytics demo stream: the next alert every 2½–6 minutes
+  if (s.ai.auto && s.t >= s.ai.next) {
+    sendAiEvent(s);
+    s.ai.next = s.t + 150 + aiRandom(s) * 210;
   }
   // Holding areas emptied by letting people through: no longer in use
   if (H && H.mode === 'release' && H.people < 1) {
@@ -805,6 +1262,26 @@ function watchTimeAndFlow(s, counts, inside) {
   const H = s.hold;
   if (H) notePeak(s, 'HOLD', H.people, H.cap);
 
+  // Yellow line: people pushed beyond it on a platform — critical while a train is coming in or standing there
+  for (const a of s.areas) {
+    const n = pastLine(counts[a.id], a.cap, a.id);
+    if (n > (s.edgePeak[a.id]?.n ?? 0)) s.edgePeak[a.id] = { n: Math.round(n), t: s.t };
+    const train = trainHere(s, a.id);
+    // Repeat every 15 min while it lasts; a train coming in always raises it again (critical)
+    const last = s.edgeLast[a.id];
+    if (n < WATCH.edgePeople || (last && s.t - last.t < 900 && (last.train || !train))) continue;
+    s.edgeLast[a.id] = { t: s.t, train };
+    alert(
+      s,
+      train ? 'critical' : 'crowded',
+      'Past the yellow line',
+      a.name,
+      `About ${fmtN(n)} people are standing between the yellow line and the platform edge${train ? ', and a train is coming in' : ''}. Suggested: announce on PA to stand behind the yellow line, RPF / GRP to clear the edge, and hold people at the bridges until there is room.`,
+      a.id,
+      { people: Math.round(counts[a.id]), cap: a.cap, pct: pctOf(counts[a.id], a.cap), edge: Math.round(n), note: `${fmtN(n)} past the line${train ? ' · train coming in' : ''}` }
+    );
+  }
+
   // Sudden rise: an area's occupancy up by surgePts points of its capacity within 5 minutes
   const recent = s.hist.filter((h) => h.t >= s.t - WATCH.surgeWindowS);
   if (recent.length >= 2) {
@@ -904,6 +1381,54 @@ function watchTimeAndFlow(s, counts, inside) {
   }
 }
 
+/**
+ * Breakdowns and blockages for the panel, the summary and the report: open ones first, then the
+ * ones put right (newest first), with how long each took.
+ */
+function incidentList(s) {
+  const rows = s.incidents.map((i) => {
+    const a = ASSET[i.asset];
+    return {
+      id: i.id,
+      asset: i.asset,
+      name: a.name,
+      kind: a.kind,
+      type: i.type,
+      typeLabel: INCIDENT_TYPES[i.type].label,
+      open: i.fixedAt == null,
+      clock: clockText(i.t),
+      fixedClock: i.fixedAt == null ? null : clockText(i.fixedAt),
+      mins: Math.max(i.fixedAt == null ? 0 : 1, Math.round(((i.fixedAt ?? s.t) - i.t) / 60)),
+      camera: a.camera,
+      zone: a.zone,
+      reroute: i.reroute?.text ?? '',
+      to: i.reroute?.to ?? null,
+      diverted: i.diverted,
+      divertedClock: i.divertedAt == null ? null : clockText(i.divertedAt),
+    };
+  });
+  return [...rows.filter((r) => r.open).reverse(), ...rows.filter((r) => !r.open).reverse()];
+}
+
+/** Open breakdowns and blockages on the model: where, what, and the way round (for the 3D markers). */
+export function incidentMarks(s) {
+  return openIncidents(s).map((i) => {
+    const a = ASSET[i.asset];
+    return { id: i.id, kind: a.kind, type: i.type, name: a.name, x: a.x, y: a.y, to: i.reroute?.to ?? null, diverted: i.diverted };
+  });
+}
+
+/** Whether a train is coming in to, or standing at, a platform area (the dangerous time to be near the edge). */
+function trainHere(s, areaId) {
+  return s.trains.some((t) => areaOf(t.platform) === areaId && !t.gone && t.tArr - s.t <= TRAIN_APPROACH_S);
+}
+
+/** People beyond the yellow line on each platform area now (for the 3D model). */
+export function edgeCounts(s) {
+  const counts = areaCounts(s);
+  return Object.fromEntries(s.areas.filter((a) => a.id in EDGE_SHARE).map((a) => [a.id, { n: pastLine(counts[a.id], a.cap, a.id), train: trainHere(s, a.id) }]));
+}
+
 /** Average minutes people spend in a hall / bridge area (people there ÷ people leaving), or null early on. */
 function avgMinutes(s, id, people) {
   const leave = s.leave[id] ?? 0;
@@ -988,6 +1513,10 @@ export function snapshot(s) {
       avgMin: avg == null ? null : Math.round(avg),
       longestMin: wait && s.t >= 300 ? Math.round(wait.longestMin) : null,
       peak: s.peak[a.id] ? { pct: s.peak[a.id].pct, clock: clockText(s.peak[a.id].t) } : null,
+      // Yellow line (platforms only): people beyond it now, whether a train is coming in, the most so far
+      edge: isPlatform ? Math.round(pastLine(counts[a.id], a.cap, a.id)) : null,
+      edgeTrain: isPlatform ? trainHere(s, a.id) : false,
+      edgePeak: s.edgePeak[a.id] ? { n: s.edgePeak[a.id].n, clock: clockText(s.edgePeak[a.id].t) } : null,
     };
   });
   const H = s.hold;
@@ -1029,13 +1558,14 @@ export function snapshot(s) {
       pct: pctOf(s.rate.up + s.rate.out, fobCap),
       twoWay: s.twoWay,
       closed: !!s.params.events?.fobClosed && FOBS.length > 1,
+      openPct: Math.round(fobOpenShare(s) * 100),
     },
   };
   flow.inPerMin = flow.gates.reduce((a, g) => a + g.inPerMin, 0);
   flow.outPerMin = flow.gates.reduce((a, g) => a + g.outPerMin, 0);
   const pct = Math.round((inside / s.params.capacity) * 100);
   const order = ['normal', 'busy', 'crowded', 'critical'];
-  const worst = areas.reduce((w, a) => (order.indexOf(a.level) > order.indexOf(w.level) ? a : w), { level: levelOf(pct), name: 'Station', pct });
+  const worst = areas.reduce((w, a) => (order.indexOf(a.level) > order.indexOf(w.level) ? a : w), { level: levelOf(pct), name: 'the whole station', pct });
 
   const nextT = s.trains.find((t) => !t.done);
   let next = null;
@@ -1097,19 +1627,47 @@ export function snapshot(s) {
       })),
     alerts: s.alerts.map((a) => ({ ...a, no: a.id, clock: clockText(a.t) })).reverse(),
     events: { ...(s.params.events ?? {}) },
-    advice: adviceFor(worst, next, s.holdEntry, holding),
+    advice: adviceFor(worst, next, s.holdEntry, holding, areas, incidentList(s).filter((i) => i.open), evacSnapshot(s)),
     trains: trainStages(s),
     log: s.log.slice(-4).reverse(),
     holding,
     flow,
+    incidents: incidentList(s),
+    evac: evacSnapshot(s),
+    ai: {
+      auto: s.ai.auto,
+      open: s.ai.events.filter((e) => e.status === 'open').length,
+      events: s.ai.events
+        .map((e) => ({ id: e.id, kind: e.kind, label: e.label, level: e.level, camId: e.camId, pointId: e.pointId, zone: e.zone, place: e.place, conf: e.conf, text: e.text, action: e.action, status: e.status, clock: clockText(e.t), doneClock: e.doneAt == null ? null : clockText(e.doneAt) }))
+        .reverse(),
+    },
     peak: s.peak.STATION ? { pct: s.peak.STATION.pct, people: s.peak.STATION.people, clock: clockText(s.peak.STATION.t) } : null,
     params: { ...s.params, events: { ...(s.params.events ?? {}) } },
   };
 }
 
 /** Plain-language actions for station staff (operational suggestions, not a standard). */
-function adviceFor(worst, next, holdEntry, holding) {
+function adviceFor(worst, next, holdEntry, holding, areas = [], incidents = [], evac = null) {
   const out = [];
+  // An evacuation in progress comes before everything else
+  if (evac?.active) {
+    out.push(
+      evac.cleared
+        ? `${evac.name} is clear (took ${evac.tookMin} min) — end the evacuation when it is safe to let people back`
+        : `Evacuating ${evac.name}: ${evac.people.toLocaleString('en-IN')} people left, clear in about ${evac.etaMin} min — keep the exit routes open (${evac.exits.join('; ')})`
+    );
+  }
+  // Safety first: people beyond the yellow line
+  for (const a of areas.filter((q) => q.edge >= WATCH.edgePeople).sort((x, y) => y.edge - x.edge)) {
+    out.push(`${a.edgeTrain ? 'Train coming in — c' : 'C'}lear the edge of ${a.name}: ${a.edge.toLocaleString('en-IN')} people too close to the edge (PA call, RPF / GRP to the edge)`);
+  }
+  // Then the way round each breakdown or blockage (the three newest)
+  for (const i of incidents.slice(0, 3)) {
+    const way = i.reroute.replace(/\.$/, '');
+    if (i.diverted) out.push(`Diversion in place: ${i.name} → ${i.to.name}. Put the ${i.typeLabel.toLowerCase()} right as soon as possible`);
+    else out.push(`${i.typeLabel} at ${i.name}: ${i.to ? 'divert people — ' : ''}${way.charAt(0).toLowerCase()}${way.slice(1)}`);
+  }
+  if (incidents.length > 3) out.push(`${incidents.length - 3} more breakdowns or blockages open — see Alerts`);
   const holdNow = holding && holding.mode !== 'hold';
   if (worst.level === 'critical') {
     out.push(holdEntry ? 'Entry is held at the gates — keep it held until the level drops' : 'Hold entry at the gates now');
@@ -1117,7 +1675,7 @@ function adviceFor(worst, next, holdEntry, holding) {
     out.push('Send RPF / GRP staff to the FOB stair heads; announce on PA');
     if (holdNow) out.push('Start using the holding areas for people arriving from the road');
   } else if (worst.level === 'crowded') {
-    out.push(`${worst.name} is crowded — regulate entry and keep people moving`);
+    out.push(`${worst.name.charAt(0).toUpperCase()}${worst.name.slice(1)} is crowded — regulate entry and keep people moving`);
     out.push(holdNow ? 'Start using the holding areas for people arriving from the road' : 'Use the holding areas to queue passengers before letting them up');
   } else if (worst.level === 'busy') {
     out.push('Busy — watch the FOB stairs and platform ends on CCTV');

@@ -5,8 +5,8 @@ import { snrXLlogo } from '../../resources/images.js';
 /**
  * Crowd report (tender Ch. IV item 7: "unified 3D reporting"): one printable page of the running
  * simulation — the situation, how full every area is and was at its busiest, waiting times, flow,
- * the holding areas, and every alert with its suggested action. Opens in its own window with a
- * Print / Save as PDF button; nothing is sent anywhere.
+ * the holding areas, and every alert with its suggested action. Goes straight to the browser's
+ * print window (Print, or Save as PDF); nothing is sent anywhere.
  */
 
 const fmt = (n) => Math.round(n ?? 0).toLocaleString('en-IN');
@@ -27,7 +27,7 @@ export function reportHtml(v, now = new Date()) {
 
   const rows = v.areas
     .map(
-      (a) => `<tr><td>${esc(a.name)}</td><td class="n">${fmt(a.cap)}</td><td class="n">${fmt(a.people)}</td><td class="n">${pct(a.pct)}</td>
+      (a) => `<tr><td>${esc(a.name)}${a.edgePeak?.n >= WATCH.edgePeople ? `<small>Most too close to the edge: ${fmt(a.edgePeak.n)} at ${esc(a.edgePeak.clock)}</small>` : ''}</td><td class="n">${fmt(a.cap)}</td><td class="n">${fmt(a.people)}${a.edge >= WATCH.edgePeople ? `<small class="edge">${fmt(a.edge)} too close to the edge</small>` : ''}</td><td class="n">${pct(a.pct)}</td>
       <td class="n">${mins(a.avgMin)}${a.longestMin ? `<small>longest ${a.longestMin} min</small>` : ''}</td>
       <td class="n">${a.peak ? `${pct(a.peak.pct)}<small>at ${esc(a.peak.clock)}</small>` : '—'}</td></tr>`
     )
@@ -89,6 +89,7 @@ export function reportHtml(v, now = new Date()) {
   .lv-normal { --lv: var(--normal); } .lv-busy { --lv: var(--busy); } .lv-crowded { --lv: var(--crowded); } .lv-critical { --lv: var(--critical); } .lv-info { --lv: var(--muted); }
   tr[class^="lv-"] td:first-child { box-shadow: inset 4px 0 0 var(--lv); }
   .empty { color: var(--ink2); text-align: center; }
+  td small.edge { color: var(--critical); font-weight: 600; }
   ul { margin: 0; padding-left: 20px; }
   li { margin: 3px 0; }
   .note { margin-top: 26px; padding-top: 12px; border-top: 1px solid var(--line); color: var(--ink2); font-size: 11.5px; }
@@ -157,6 +158,44 @@ export function reportHtml(v, now = new Date()) {
   <table style="margin-top:10px"><thead><tr><th>Entry / exit</th><th class="n">In / min</th><th class="n">Out / min</th><th class="n">Entered</th><th class="n">Left</th></tr></thead>
   <tbody>${gates}</tbody></table>
 
+  ${
+    v.evac
+      ? `<h2>Evacuation</h2>
+  <dl>
+    <dt>Area</dt><dd>${esc(v.evac.name)} · started ${esc(v.evac.clock)}${v.evac.active ? '' : ' · ended'}</dd>
+    <dt>People to move</dt><dd>${fmt(v.evac.start)}${v.evac.cleared ? '' : ` · ${fmt(v.evac.people)} still to leave`}</dd>
+    <dt>Cleared</dt><dd>${v.evac.cleared ? `${esc(v.evac.clearedClock)} — took ${v.evac.tookMin} min` : 'Not yet'}</dd>
+    <dt>Exit routes</dt><dd>${esc(v.evac.exits.join('; '))}</dd>
+    <dt>Trains held outside</dt><dd>${v.evac.heldTrains}</dd>
+  </dl>`
+      : ''
+  }
+
+  <h2>Breakdowns and blockages (${v.incidents.length})</h2>
+  ${
+    v.incidents.length
+      ? `<table><thead><tr><th>Spotted</th><th>What</th><th class="n">Put right</th><th class="n">Took</th><th>Way round</th></tr></thead><tbody>${v.incidents
+          .map(
+            (i) => `<tr class="lv-${i.open ? 'crowded' : 'info'}"><td class="tm">${esc(i.clock)}</td><td><b>${esc(i.typeLabel)}</b><small>${esc(i.name)} · camera ${esc(i.camera ?? '—')}</small></td>
+          <td class="n">${i.open ? '<span class="pc lv-crowded">Still open</span>' : esc(i.fixedClock)}</td><td class="n">${i.mins} min</td><td>${i.diverted ? `<b>Diverted to ${esc(i.to.name)}</b> at ${esc(i.divertedClock)}` : esc(i.reroute.replace(/\.$/, ''))}</td></tr>`
+          )
+          .join('')}</tbody></table>`
+      : '<p>None in this run.</p>'
+  }
+
+  <h2>AI video analytics alerts (${v.ai.events.length}) <small style="text-transform:none;letter-spacing:0">— simulated demo events</small></h2>
+  ${
+    v.ai.events.length
+      ? `<table><thead><tr><th>Time</th><th>Alert</th><th>Camera</th><th class="n">Sure</th><th>Status</th></tr></thead><tbody>${[...v.ai.events]
+          .reverse()
+          .map(
+            (e) => `<tr class="lv-${esc(e.level)}"><td class="tm">${esc(e.clock)}</td><td><b>${esc(e.label)}</b><small>${esc(e.place)} · ${esc(e.action)}</small></td><td>${esc(e.camId)}</td><td class="n">${e.conf}%</td>
+          <td>${e.status === 'open' ? '<span class="pc lv-crowded">Open</span>' : `Done ${esc(e.doneClock)}`}</td></tr>`
+          )
+          .join('')}</tbody></table>`
+      : '<p>None in this run.</p>'
+  }
+
   <h2>What to do now</h2>
   <ul>${v.advice.map((a) => `<li>${esc(a)}</li>`).join('')}</ul>
 
@@ -171,23 +210,31 @@ export function reportHtml(v, now = new Date()) {
 }
 
 /**
- * Open the report in a new window. If the browser blocks the window, the report is saved as an
- * HTML file instead.
+ * Print the report: it is laid out in a hidden frame and the browser's print window opens straight
+ * away (where it can also be saved as PDF). Nothing opens in a new tab.
  * @param {any} v scenario snapshot
  */
-export function openReport(v) {
+export function printReport(v) {
   if (!v) return;
-  const html = reportHtml(v);
-  const w = window.open('', '_blank');
-  if (w) {
-    w.document.open();
-    w.document.write(html);
-    w.document.close();
-    return;
-  }
-  const a = document.createElement('a');
-  a.href = URL.createObjectURL(new Blob([html], { type: 'text/html' }));
-  a.download = `${STATION.en.replace(/\s+/g, '_')}_crowd_report_${v.clock.replace(':', '')}.html`;
-  a.click();
-  setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+  const frame = document.createElement('iframe');
+  frame.title = 'Crowd report';
+  frame.setAttribute('aria-hidden', 'true');
+  Object.assign(frame.style, { position: 'fixed', right: '0', bottom: '0', width: '0', height: '0', border: '0', visibility: 'hidden' });
+  document.body.appendChild(frame);
+  const win = frame.contentWindow;
+  win.document.open();
+  win.document.write(reportHtml(v));
+  win.document.close();
+  const done = () => frame.remove();
+  const go = () => {
+    win.addEventListener('afterprint', () => setTimeout(done, 500));
+    win.focus();
+    win.print();
+    // Some browsers do not report the end of printing: tidy up later anyway
+    setTimeout(done, 120000);
+  };
+  // Print once the logo has loaded, so it is on the page
+  const img = win.document.querySelector('img');
+  if (img && !img.complete) img.onload = img.onerror = go;
+  else setTimeout(go, 50);
 }

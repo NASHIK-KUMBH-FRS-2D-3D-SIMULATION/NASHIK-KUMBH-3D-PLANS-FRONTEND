@@ -1,6 +1,6 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { createScenario, PRESETS, run, snapshot } from '../../domain/crowdScenario.js';
-import { reportHtml } from './report.js';
+import { printReport, reportHtml } from './report.js';
 
 describe('crowd report', () => {
   it('prints the situation, every area, the alerts and the advice', () => {
@@ -20,5 +20,35 @@ describe('crowd report', () => {
     const v = snapshot(run(createScenario(PRESETS.light), 600));
     v.advice = ['<script>x</script>'];
     expect(reportHtml(v)).not.toContain('<script>x</script>');
+  });
+});
+
+describe('printing the report', () => {
+  it('opens the print window straight away from a hidden frame, then tidies up', async () => {
+    vi.useFakeTimers();
+    const v = snapshot(run(createScenario(PRESETS.moderate), 600));
+    const print = vi.fn();
+    const add = HTMLElement.prototype.appendChild;
+    // Stub the frame's print (jsdom has none) as the frame is added
+    const spy = vi.spyOn(document.body, 'appendChild').mockImplementation(function (el) {
+      const r = add.call(this, el);
+      if (el.tagName === 'IFRAME') el.contentWindow.print = print;
+      return r;
+    });
+    printReport(v);
+    const frame = document.querySelector('iframe[title="Crowd report"]');
+    expect(frame).not.toBeNull();
+    expect(frame.style.visibility).toBe('hidden');
+    expect(frame.contentWindow.document.title).toMatch(/Crowd report/);
+    // the logo may still be loading: let it finish
+    const img = frame.contentWindow.document.querySelector('img');
+    img?.onload?.();
+    vi.advanceTimersByTime(100);
+    expect(print).toHaveBeenCalledTimes(1);
+    frame.contentWindow.dispatchEvent(new Event('afterprint'));
+    vi.advanceTimersByTime(600);
+    expect(document.querySelector('iframe[title="Crowd report"]')).toBeNull();
+    spy.mockRestore();
+    vi.useRealTimers();
   });
 });

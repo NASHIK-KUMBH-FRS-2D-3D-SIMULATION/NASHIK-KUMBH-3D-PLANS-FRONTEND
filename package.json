@@ -12,7 +12,9 @@
     "test:watch": "vitest",
     "e2e": "playwright test",
     "assets": "node scripts/optimize-assets.js",
-    "report": "node scripts/survey-report.mjs"
+    "report": "node scripts/survey-report.mjs",
+    "guide": "node scripts/guide/build.mjs",
+    "guide:shots": "node scripts/guide/shots.mjs"
   },
   "dependencies": {
     "@dimforge/rapier3d-compat": "0.21.0",

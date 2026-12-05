@@ -857,3 +857,114 @@ ENGINEERING REFERENCE REQUIRED – NOT VERIFIED (`WATCH` in `src/domain/crowdSce
   `src/data/linkedCameras.js` takes their locations when received. No positions invented.
 - Tests: waiting times, long wait on a late train, gate / bridge flow, two-way crowding, sudden
   rise, busiest moments, holding / release / full, summary route, report (111 tests).
+
+## 2026-12-05 — User guide, README, phone header
+
+- New plain-language **User Guide** (`docs/USER_GUIDE.md`) for everyday, non-technical users: quick
+  start, sign-in, the screen at a glance (numbered pictures), switching stations, 2D plan, 3D
+  digital twin (moving around, Street View, Follow, heat map, flow), legend highlight, layers,
+  menu and search, Details (with CSV / Print), crowd simulation step by step, keyboard shortcuts,
+  common questions and a glossary. 36 screenshots of the real app in `docs/guide/img`.
+- `npm run guide` builds the guide into `docs/guide/User_Guide.html` and `User_Guide.pdf`;
+  `npm run guide:shots` retakes the screenshots from the running dev server (headless Chrome,
+  no extra packages: `scripts/guide/`).
+- README rewritten for the project (was the Vite template).
+- On-screen text brought up to date: menu button tooltip, 3D help card (no old "3D view" menu;
+  right-drag behaviour per mode), Move / Turn tooltips, compass and Follow tooltips name the
+  Manmad / Mumbai ends at every station, side-menu product name and the region table heading no
+  longer say Nasik Road / Devlali at the other stations.
+- Phones: the header no longer runs off the screen. In 2D the gaps tighten and the full-screen
+  button (which phones mostly cannot use) is left out; in 3D the header takes two rows (menu,
+  simulation, alerts, account / Follow, 2D-3D, theme). Overlays under the header follow its
+  height (`--ui-t`).
+
+## 2026-12-05 — Command centre: tender Ch. IV high-priority items (front-end demo, SIMULATED)
+
+All figures come from the crowd model or scripted demo events — no backend, no live feeds.
+Assumptions are marked ENGINEERING REFERENCE REQUIRED – NOT VERIFIED in the code.
+
+- **Platform yellow line** (item 3): the 1.8 m line (IRWM-26 413(3)(d)(v), shared by the 3D
+  model and the simulation in `src/data/platformEdges.js`). Space behind it is the safe space;
+  people a platform holds beyond that stand past the line. Red pulsing strip and tag on the model
+  (faster while a train comes in), *Past the yellow line* alert (critical with a train coming in;
+  repeats at most every 15 min), first line of *What to do now*, Inside tab, summary, report.
+- **Breakdowns and blockages** (item 5): every bridge, its lifts, escalators, stairs and ramps, and
+  every entry / exit (`src/domain/assets.js`, each with the camera that would spot it). Report one
+  (or *Something breaks*), red ring + ⛔ tag on the model, effect on bridge capacity / gate use,
+  the way round, *Open faults* in the panel with Show · Divert people · Put right, time to put right.
+- **Route / path diversion** (item 3): *Divert people* sends the crowd the other way (green arched
+  arrow on the model, *Diversion in place*), getting back 60 % of the lost flow (assumption).
+- **Evacuation** (item 3): whole station, a platform, the bridges or the halls. Nobody goes in,
+  trains for it wait outside, entry held for the halls / whole station, people leave by the
+  nearest open exits; green exit routes and a countdown on the model, banner on every panel tab,
+  estimate as a range, *Area clear*, End evacuation.
+- **Camera view** (items 6, 8): *View* in the camera card renders what the camera sees from the
+  3D model at its mount and lens (live crowd, CCTV-style overlay, Previous / Next in the area,
+  PTZ/dome tour). Labelled SIMULATED VIEW — the real system shows the VMS video there.
+- **VMS / AI analytics alerts** (items 6, 8, 9; scripted demo): intrusion, fallen person,
+  abandoned object, watchlist match (generated demo profiles only), crowd density, loitering,
+  vehicle, camera tampering — each from a camera that would raise it (`src/domain/analytics.js`);
+  automatic stream or one at a time; purple marker on the model, *AI alerts* list with View camera
+  and Done.
+- **All five stations at a glance** (item 2): while a simulation runs, the other four stations run
+  the same crowd level in background workers (`src/features/network/`), each on its own plan.
+  Badges on the station line, **Stations** tab, decision-maker summary.
+- **Command-centre dashboard** (item 6): *Dashboard* in the header — key figures for all five
+  stations, a card per station, this station's areas and bridges, *Act now* with every open fault,
+  evacuation and AI alert (with their buttons), latest alerts from every station.
+- **Routes to the station** (item 1): Flow layer arrows along each road of the plan from both ends
+  to its entries (`src/domain/approaches.js`), *Arriving by road* in the Flow tab. No Ghat route is
+  drawn (no data); it is added when the State Govt supplies it.
+- User guide: new sections for all of the above, new pictures (`npm run guide:shots` names
+  3d-yellow-line, 3d-fault, 3d-evac, 3d-camera-view, 3d-ai, stations-tab, dashboard).
+- Tests: yellow line, faults and diversions, evacuation of every area, analytics, station
+  summary, routes (136 tests).
+
+## 2026-12-05 — Simpler command centre
+
+- **Dashboard** is now one strip under the top bar, over the 3D model (which stays in view): a
+  column per station (how full, busiest spot, what needs action — click to open that station)
+  and *Act now* with only this station's actions and their buttons. The repeated parts are gone
+  (number tiles, area bars and alert table — the top bar and side panel already show them).
+  Square edges, thin lines.
+- **Report** goes straight to the browser's print window (print or Save as PDF) from a hidden
+  frame — no new tab, no pop-up.
+- **Live controls**: shorter names and no explanation lines (hover tips instead): *Evacuate an
+  area*, *Breakdown or blockage* (Report · Random), *AI alerts (demo)* (Automatic · Send).
+- Header: the clock (below 1860 px) and Entered / Exited (below 1700 px) step aside earlier so the
+  Dashboard button always fits.
+
+## 2026-12-05 — Everyday words, station window
+
+- **Station window**: click a station on the dashboard or in the Stations tab to see it end to
+  end, part under part — how it is in a word, right now (inside, coming in, going out, next
+  train), each area (people, room for, how full, waiting, too close to the edge), the bridges,
+  breakdowns and camera alerts, what to do, latest alerts; Print report here, or Open … in the
+  model for another station. The other stations' background runs now send these details too.
+- **Dashboard cards**: station icon, more room, "45% full · Comfortable", the most crowded place
+  on its own line (no cut-off names), what needs action in plain words; Escape closes the top-most
+  window only.
+- **Everyday words** everywhere: *urgent alert* (was critical), *too close to the platform edge*
+  (was beyond the yellow line), *room for* (capacity), *how full* (occupancy), *waiting* (time
+  here), *a minute* (per min). Stations tab: How full · Most crowded place · Needs action, a row
+  opens the station window. Shorter footnotes.
+
+## 2026-12-05 — Dashboard in words, see-through
+
+- **Dashboard opens straight onto the figures**: with no simulation running, the Dashboard button
+  starts a Kumbh day itself (no "Start" strip); stopping the simulation closes the strip.
+- **No percentages** on the dashboard, the station line, the Stations tab and the station window:
+  *Comfortable / Busy / Crowded / Too crowded* and where (*at Foot crossing*, *Room everywhere*);
+  bridges *moving freely / busy / very busy / jammed*; people inside as a plain number. The
+  station line shows a coloured dot per station (red ring for an urgent alert).
+- **Station cards**: an open icon (↗) on each; a click opens that station's own window. The
+  station on the map is marked *Here*. "Act now" is now *What to do now*.
+- **See-through strip**: lighter background with a blur so the 3D model shows under it, thinner
+  dividers; the compass and camera card sit below the taller strip.
+- **Side menu**: *Crowd summary* removed (still in the side panel, eye icon).
+- **Side panel (alerts and tables)**: half the screen wide by default; the enlarge button makes it
+  the full screen width, and again back to half.
+- **Station window** opens as a side panel from the right, half the screen wide, with the model in
+  view beside it (was a box in the middle).
+- **Side menu**: *Linked camera systems* (Ghat area, existing station CCTV — "locations awaited")
+  taken out until the owners confirm their camera locations; the data file stays for later.

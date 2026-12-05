@@ -1,9 +1,11 @@
 import { useEffect, useState } from 'react';
 import { STATION, stationPath, STATION_ID } from '../../data/station.js';
+import { WATCH } from '../../domain/crowdScenario.js';
 import { useAppStore } from '../../store/useAppStore.js';
 import { Brand } from '../../ui/Brand.jsx';
 import { Icon } from '../../ui/icons.jsx';
-import { openReport } from '../scenario/report.js';
+import { AllStations } from '../network/AllStations.jsx';
+import { printReport } from '../scenario/report.js';
 import { SIM_CHANNEL } from '../scenario/summaryLink.js';
 
 const fmt = (n) => Math.round(n ?? 0).toLocaleString('en-IN');
@@ -23,12 +25,12 @@ const LEVEL = {
 function useSharedSnap() {
   const local = useAppStore((s) => (s.scenario.running ? s.scenarioSnap : null));
   const localPaused = useAppStore((s) => s.scenario.paused);
-  const [remote, setRemote] = useState({ snap: null, paused: false, at: 0 });
+  const [remote, setRemote] = useState({ snap: null, network: {}, paused: false, at: 0 });
   useEffect(() => {
     if (typeof BroadcastChannel === 'undefined') return undefined;
     const ch = new BroadcastChannel(SIM_CHANNEL);
     ch.onmessage = (e) => {
-      if (e.data?.type === 'snap') setRemote({ snap: e.data.snap, paused: !!e.data.scenario?.paused, at: Date.now() });
+      if (e.data?.type === 'snap') setRemote({ snap: e.data.snap, network: e.data.network ?? {}, paused: !!e.data.scenario?.paused, at: Date.now() });
     };
     ch.postMessage({ type: 'hello' });
     return () => ch.close();
@@ -58,7 +60,7 @@ const Bar = ({ pct, lv }) => (
  * latest alerts. Follows the simulation running in the control-room window of this browser.
  */
 export function SummaryView() {
-  const { snap: v, paused, at, local } = useSharedSnap();
+  const { snap: v, paused, at, local, network } = useSharedSnap();
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
     const id = setInterval(() => setNow(Date.now()), 2000);
@@ -102,6 +104,17 @@ export function SummaryView() {
         <main className="dm-main">
           {stale ? <p className="dm-warn">No update for a few seconds — keep the control-room window open and visible. Figures below are from {v.clock}.</p> : null}
 
+          {v.evac?.active ? (
+            <section className={`dm-status ${v.evac.cleared ? 'lv-normal' : 'lv-critical'}`} aria-label="Evacuation">
+              <b>{v.evac.cleared ? `${v.evac.name} clear` : `Evacuating ${v.evac.name}`}</b>
+              <span>
+                {v.evac.cleared
+                  ? `Cleared in ${v.evac.tookMin} min (since ${v.evac.clock}).`
+                  : `${fmt(v.evac.people)} of ${fmt(v.evac.start)} people still to leave · clear in about ${v.evac.etaMin} min. Exits: ${v.evac.exits.join(', ')}.`}
+              </span>
+            </section>
+          ) : null}
+
           <section className={`dm-status lv-${v.level}`} aria-label="Station status">
             <b>{word}</b>
             <span>
@@ -119,6 +132,11 @@ export function SummaryView() {
               sub={v.next ? `${v.next.name} · platform will be ${v.next.projectedPct}%` : 'none due'}
               lv={v.next?.level}
             />
+          </section>
+
+          <section className="dm-card dm-wide">
+            <h2>All five stations</h2>
+            <AllStations from={local ? undefined : { snap: v, network }} compact />
           </section>
 
           <section className="dm-card">
@@ -141,6 +159,7 @@ export function SummaryView() {
                       {fmt(a.people)} of {fmt(a.cap)} · time here {mins(a.avgMin)}
                       {a.longestMin ? ` (longest ${a.longestMin} min)` : ''}
                     </small>
+                    {a.edge >= WATCH.edgePeople ? <small className="dm-edge">⚠ {fmt(a.edge)} too close to the platform edge{a.edgeTrain ? ' · train coming in' : ''}</small> : null}
                   </span>
                   <span className={`pc lv-${a.level}`}>{a.pct}%</span>
                   <Bar pct={a.pct} lv={a.level} />
@@ -179,6 +198,52 @@ export function SummaryView() {
           </section>
 
           <section className="dm-card">
+            <h2>Breakdowns &amp; blockages</h2>
+            {v.incidents.some((i) => i.open) ? (
+              <ul className="dm-alerts">
+                {v.incidents
+                  .filter((i) => i.open)
+                  .map((i) => (
+                    <li key={i.id} className="lv-crowded">
+                      <span className="tm">{i.clock}</span>
+                      <span>
+                        <b>{i.typeLabel}</b> · {i.name}
+                        <small>{i.diverted ? `Diverting to ${i.to.name} since ${i.divertedClock}` : `Way round: ${i.reroute.replace(/\.$/, '')}`}</small>
+                      </span>
+                    </li>
+                  ))}
+              </ul>
+            ) : (
+              <p className="dm-none">
+                None open.
+                {v.incidents.length ? ` ${v.incidents.length} put right, in ${Math.round(v.incidents.reduce((a, i) => a + i.mins, 0) / v.incidents.length)} min on average.` : ''}
+              </p>
+            )}
+          </section>
+
+          {v.ai.open ? (
+            <section className="dm-card">
+              <h2>AI analytics alerts · {v.ai.open} open</h2>
+              <ul className="dm-alerts">
+                {v.ai.events
+                  .filter((e) => e.status === 'open')
+                  .slice(0, 5)
+                  .map((e) => (
+                    <li key={e.id} className={`lv-${e.level}`}>
+                      <span className="tm">{e.clock}</span>
+                      <span>
+                        <b>{e.label}</b> · {e.place}
+                        <small>
+                          Camera {e.camId} · {e.action}
+                        </small>
+                      </span>
+                    </li>
+                  ))}
+              </ul>
+            </section>
+          ) : null}
+
+          <section className="dm-card">
             <h2>Latest alerts</h2>
             {alerts.length ? (
               <ul className="dm-alerts">
@@ -197,7 +262,7 @@ export function SummaryView() {
             )}
           </section>
 
-          <button type="button" className="dm-btn ghost" onClick={() => openReport(v)}>
+          <button type="button" className="dm-btn ghost" onClick={() => printReport(v)}>
             <Icon name="print" size="sm" />
             Print / save report
           </button>

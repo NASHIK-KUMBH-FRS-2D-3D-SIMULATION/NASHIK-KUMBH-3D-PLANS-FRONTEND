@@ -1,11 +1,24 @@
 import {
   addSurgeTrain,
   areaCounts,
+  aiMarks,
+  closeAiEvent,
   createScenario,
+  divertIncident,
+  edgeCounts,
+  endEvacuation,
+  evacMark,
+  fixIncident,
   HOLDING,
+  incidentMarks,
   PRESETS,
+  randomIncident,
+  reportIncident,
+  sendAiEvent,
+  setAiAuto,
   setHoldEntry,
   setHolding,
+  startEvacuation,
   SIM_SPEED,
   snapshot,
   step,
@@ -13,6 +26,7 @@ import {
   updateParams,
 } from '../../domain/crowdScenario.js';
 import { useAppStore } from '../../store/useAppStore.js';
+import { networkRunner } from '../network/networkRunner.js';
 import { SIM_CHANNEL } from './summaryLink.js';
 
 /**
@@ -50,7 +64,7 @@ if (channel) {
   // A view that has just opened asks for the current state
   channel.onmessage = (e) => {
     // Only the window running the simulation answers (other windows of the app load this module too)
-    if (e.data?.type === 'hello' && sim) channel.postMessage({ type: 'snap', snap: useAppStore.getState().scenarioSnap, scenario: shareable() });
+    if (e.data?.type === 'hello' && sim) channel.postMessage({ type: 'snap', snap: useAppStore.getState().scenarioSnap, scenario: shareable(), network: useAppStore.getState().network });
   };
 }
 /** The run's settings a remote view shows (no UI state). */
@@ -62,7 +76,7 @@ const shareable = () => {
 const push = () => {
   const snap = sim ? snapshot(sim) : null;
   useAppStore.getState().setScenarioSnap(snap);
-  channel?.postMessage({ type: 'snap', snap, scenario: shareable() });
+  channel?.postMessage({ type: 'snap', snap, scenario: shareable(), network: useAppStore.getState().network });
 };
 
 function loop(now) {
@@ -110,16 +124,20 @@ export const scenarioRunner = {
     cancelAnimationFrame(raf);
     last = performance.now();
     raf = requestAnimationFrame(loop);
+    // The other four stations run the same crowd level in the background (all stations at a glance)
+    networkRunner.start(lv);
   },
   stop() {
     cancelAnimationFrame(raf);
     sim = null;
     useAppStore.getState().setScenario({ running: false, paused: false });
+    networkRunner.stop();
     push();
   },
   togglePause() {
     const st = useAppStore.getState();
     st.setScenario({ paused: !st.scenario.paused });
+    networkRunner.pause(!st.scenario.paused);
     push();
   },
   /** Change numbers while running (future trains take them). */
@@ -138,6 +156,69 @@ export const scenarioRunner = {
   setHoldEntry(on) {
     if (sim) {
       setHoldEntry(sim, on);
+      push();
+    }
+  },
+  /** A breakdown or blockage at one of the assets (lift, escalator, stairs, bridge, gate). */
+  reportIncident(assetId, type) {
+    if (sim) {
+      reportIncident(sim, assetId, type);
+      push();
+    }
+  },
+  /** Something somewhere breaks down or gets blocked (demo). */
+  randomIncident() {
+    if (sim) {
+      randomIncident(sim);
+      push();
+    }
+  },
+  /** Analytics demo: send one alert now (a mix when no kind is given). */
+  sendAiEvent(kind) {
+    if (sim) {
+      sendAiEvent(sim, kind);
+      push();
+    }
+  },
+  /** Analytics demo: automatic stream on or off. */
+  setAiAuto(on) {
+    if (sim) {
+      setAiAuto(sim, on);
+      push();
+    }
+  },
+  /** An analytics alert dealt with. */
+  closeAiEvent(id) {
+    if (sim) {
+      closeAiEvent(sim, id);
+      push();
+    }
+  },
+  /** Clear an area (a platform, the bridges, the halls or 'STATION'): exit routes, trains held, countdown. */
+  startEvacuation(area) {
+    if (sim) {
+      startEvacuation(sim, area);
+      push();
+    }
+  },
+  /** End the evacuation: trains and passengers move as normal again. */
+  endEvacuation() {
+    if (sim) {
+      endEvacuation(sim);
+      push();
+    }
+  },
+  /** Send people the other way round a breakdown or blockage. */
+  divertIncident(id) {
+    if (sim) {
+      divertIncident(sim, id);
+      push();
+    }
+  },
+  /** Put a breakdown or blockage right. */
+  fixIncident(id) {
+    if (sim) {
+      fixIncident(sim, id);
       push();
     }
   },
@@ -180,6 +261,6 @@ export const scenarioRunner = {
       twoWay: sim.twoWay,
       closed: !!sim.params.events?.fobClosed,
     };
-    return { trains: trainStages(sim), load, cover, density, flow };
+    return { trains: trainStages(sim), load, cover, density, flow, edge: edgeCounts(sim), incidents: incidentMarks(sim), evac: evacMark(sim), ai: aiMarks(sim) };
   },
 };

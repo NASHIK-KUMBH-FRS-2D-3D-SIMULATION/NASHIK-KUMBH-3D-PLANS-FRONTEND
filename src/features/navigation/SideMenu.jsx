@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
 import { GATES } from '../../data/gates.js';
-import { LINKED_SYSTEMS } from '../../data/linkedCameras.js';
 import { REGION_GROUPS } from '../../data/regionGroups.js';
 import { PLAN } from '../../domain/plan.js';
 import { signOut } from '../../app/auth.js';
@@ -8,7 +7,6 @@ import { navigate, ROUTES } from '../../app/router.js';
 import { BRAND } from '../../resources/brand.js';
 import { useAppStore } from '../../store/useAppStore.js';
 import { Brand } from '../../ui/Brand.jsx';
-import { openSummaryWindow } from '../scenario/summaryLink.js';
 import { Search } from '../search/Search.jsx';
 import { Icon } from '../../ui/icons.jsx';
 
@@ -163,18 +161,6 @@ export function SideMenu({ onJumpToPoint }) {
             <button
               type="button"
               className="sm-item"
-              title="Read-only crowd summary for decision makers, in a new window; follows the simulation running here"
-              onClick={() => {
-                openSummaryWindow();
-                close();
-              }}
-            >
-              <Icon name="eye" />
-              <span>Crowd summary</span>
-            </button>
-            <button
-              type="button"
-              className="sm-item"
               title="Sign out and return to the login screen"
               onClick={() => {
                 close();
@@ -210,24 +196,6 @@ export function SideMenu({ onJumpToPoint }) {
                 </li>
               ))}
             </ul>
-          </section>
-
-          <section className="sm-sec" aria-label="Linked camera systems">
-            <h3>
-              Linked camera systems <small>{LINKED_SYSTEMS.length}</small>
-            </h3>
-            <ul className="linked-list">
-              {LINKED_SYSTEMS.map((sys) => (
-                <li key={sys.id} title={sys.scope}>
-                  <span>
-                    {sys.name}
-                    <small>{sys.owner}</small>
-                  </span>
-                  <em className={sys.cameras.length ? 'got' : ''}>{sys.cameras.length ? `${sys.cameras.length} cameras` : 'Locations awaited'}</em>
-                </li>
-              ))}
-            </ul>
-            <p className="linked-note">Shown here once their camera locations are received. Their video comes from their own VMS.</p>
           </section>
         </div>
 

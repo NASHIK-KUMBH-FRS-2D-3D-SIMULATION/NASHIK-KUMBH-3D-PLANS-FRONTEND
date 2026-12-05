@@ -5,8 +5,8 @@ import { STATION_ID } from './station.js';
  * project's cameras (tender Ch. IV items 10 and 11). Locations only: their video and alerts come
  * from their own VMS.
  *
- * No locations have been received yet, so the lists are empty and the app says "locations
- * awaited". Add each camera as { id, name, x, y } — x in metres along the line and y in plan units,
+ * No locations have been received yet, so the lists are empty and nothing is shown in the app
+ * (the side-menu list was taken out until the owners confirm, so it does not confuse users). Add each camera as { id, name, x, y } — x in metres along the line and y in plan units,
  * the same frame as data/points.js — once the owner supplies them.
  */
 

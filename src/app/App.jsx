@@ -1,4 +1,6 @@
 import { lazy, Suspense, useEffect, useState } from 'react';
+import { CommandDashboard } from '../features/dashboard/CommandDashboard.jsx';
+import { StationWindow } from '../features/network/StationWindow.jsx';
 import { DetailsModal } from '../features/details/DetailsModal.jsx';
 import { RegionBar } from '../features/navigation/RegionBar.jsx';
 import { FocusSummary } from '../features/navigation/FocusSummary.jsx';
@@ -86,7 +88,7 @@ export function App() {
       <button
         type="button"
         className="ibtn menu-btn"
-        title="Menu: regions, overview, tour, details, layers, 3D tools, legend"
+        title="Menu: search, overview, details, crowd summary, regions, entries & exits, sign out"
         aria-label="Open menu"
         aria-expanded={menuOpen}
         aria-controls="sidemenu"
@@ -112,7 +114,7 @@ export function App() {
             options={[
               { value: 'off', label: 'Off', title: 'Follow off' },
               { value: 'inside', label: 'Inside', title: 'Walk inside at eye level: main entrance → platforms → FOBs, end to end' },
-              { value: 'outside', label: 'Outside', title: 'Aerial fly-through: whole station Manmad end → Devlali end, then the regions' },
+              { value: 'outside', label: 'Outside', title: 'Aerial fly-through: whole station from the Manmad end to the Mumbai end, then the regions' },
             ]}
           />
         ) : null}
@@ -163,6 +165,8 @@ export function App() {
       </Layout>
 
       <SimDrawer />
+      {mode === '3d' ? <CommandDashboard /> : null}
+      {mode === '3d' ? <StationWindow /> : null}
 
       <SideMenu onJumpToPoint={(pointId) => setJumpRequest({ pointId, seq: Date.now() })} />
       <DetailsModal />

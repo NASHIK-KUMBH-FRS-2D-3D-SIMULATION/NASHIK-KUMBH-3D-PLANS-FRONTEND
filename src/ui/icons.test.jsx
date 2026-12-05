@@ -6,8 +6,8 @@ import { Icon } from './icons.jsx';
 describe('ported icon set', () => {
   const names = Object.keys(ICON_PATHS);
 
-  it('contains all 33 line icons from the survey HTML plus the 5 app-shell and 7 crowd-simulation icons', () => {
-    expect(names).toHaveLength(45);
+  it('contains all 33 line icons from the survey HTML plus the 5 app-shell and 7 crowd-simulation and 1 command-centre icons', () => {
+    expect(names).toHaveLength(46);
     for (const added of ['menu', 'sun', 'moon', 'building', 'logout', 'crowd', 'train', 'alert', 'gate', 'bell', 'expand', 'collapse']) expect(names).toContain(added);
   });
 

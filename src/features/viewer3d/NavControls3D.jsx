@@ -40,7 +40,7 @@ export function Compass({ engineRef, needleDeg, children }) {
       <button
         id="compass"
         type="button"
-        title="Drag to turn and tilt · click: standard view (Manmad left, Devlali right)"
+        title="Drag to turn and tilt · click: standard view (Manmad end on the left)"
         aria-label="Compass: turn and tilt"
         onPointerDown={(e) => {
           compassDrag.current = { x: e.clientX, y: e.clientY, moved: false };
@@ -163,7 +163,7 @@ export function NavControls3D({ engineRef }) {
             role="radio"
             aria-checked={dragMode === 'move'}
             className={dragMode === 'move' ? 'on' : ''}
-            title="Dragging moves around the station (like a map)"
+            title="Dragging moves around the station, like a map (right-drag turns)"
             onClick={() => setDragMode('move')}
           >
             <Icon name="move" size="sm" />
@@ -174,7 +174,7 @@ export function NavControls3D({ engineRef }) {
             role="radio"
             aria-checked={dragMode === 'turn'}
             className={dragMode === 'turn' ? 'on' : ''}
-            title="Dragging turns and tilts the view (right-drag always turns)"
+            title="Dragging turns and tilts the view (right-drag moves)"
             onClick={() => setDragMode('turn')}
           >
             <Icon name="turn" size="sm" />
@@ -202,11 +202,11 @@ export function NavControls3D({ engineRef }) {
             <tbody>
               <tr>
                 <td>Move around</td>
-                <td>Drag in Move mode · arrow keys · direction pad</td>
+                <td>Drag in Move mode · right-drag in Turn mode · arrow keys · direction pad</td>
               </tr>
               <tr>
                 <td>Turn / tilt</td>
-                <td>Right-drag · drag in Turn mode · Q / E turn · R / F tilt · drag the compass</td>
+                <td>Right-drag in Move mode · drag in Turn mode · Q / E turn · R / F tilt · drag the compass</td>
               </tr>
               <tr>
                 <td>Zoom</td>
@@ -214,7 +214,7 @@ export function NavControls3D({ engineRef }) {
               </tr>
               <tr>
                 <td>Views</td>
-                <td>Menu → 3D view: Top · Angled · Eye · BIM building and floors</td>
+                <td>Follow (header): fly-through · Street View figure: walk inside at eye level</td>
               </tr>
               <tr>
                 <td>Reset</td>

@@ -47,6 +47,9 @@ const store = {
 };
 
 function readStation() {
+  // 0. Set by a background worker that runs another station's crowd model (all-stations overview)
+  const forced = stationBySlug(globalThis.NK_STATION ?? null);
+  if (forced) return forced.id;
   // 1. The address: /<slug>/…
   const first = (globalThis.location?.pathname ?? '/').split('/').filter(Boolean)[0];
   const fromPath = stationBySlug(first);

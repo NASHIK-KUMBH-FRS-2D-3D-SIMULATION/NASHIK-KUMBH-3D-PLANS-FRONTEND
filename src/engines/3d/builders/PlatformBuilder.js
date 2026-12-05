@@ -5,6 +5,7 @@ import { PLATS } from '../../../data/site.js';
 import { FONT_SANS } from '../../../resources/fonts.js';
 import { addBox, addSlope, PH, shelterProfile, toXZ, ZS } from './helpers3d.js';
 import { buildRoofCover, spineLevels } from './roofKit.js';
+import { SAFETY_LINE_M, TRACK_FACES } from '../../../data/platformEdges.js';
 
 /**
  * Platforms and platform shelters (footprints unchanged; geometry and finishes only).
@@ -24,8 +25,6 @@ import { buildRoofCover, spineLevels } from './roofKit.js';
  * and pitch are ENGINEERING REFERENCE REQUIRED – NOT VERIFIED (RDSO shelter drawings not obtained).
  */
 
-/** Which long faces of each platform adjoin a running line (plan y of the face). */
-const TRACK_FACES = { PF4: ['y1'], PF23: ['y0', 'y1'], PF1: ['y0'] };
 /** Ramp strip width along a track face (m); IRSOD asks for not less than 1 m. */
 const RAMP_W = 1.2;
 
@@ -103,7 +102,7 @@ export function buildPlatforms({ groups, materials }) {
       band(-0.05, 0.45, 0.03, copingMat);
       if (!faces.includes(y)) continue;
       band(0.45, 0.6, 0.033, edgeMat);
-      band(1.8, 1.9, 0.032, lineMat);
+      band(SAFETY_LINE_M, SAFETY_LINE_M + 0.1, 0.032, lineMat);
       band(2.4, 2.7, 0.035, tactileMat);
     }
   }

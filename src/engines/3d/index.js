@@ -29,6 +29,11 @@ import { buildCrowd } from './simulation/CrowdSimulation.js';
 import { buildDenseCrowd } from './simulation/DenseCrowd.js';
 import { buildFlowLayer } from './simulation/FlowLayer.js';
 import { buildHeatMap } from './visualization/HeatMap.js';
+import { buildAiMarks } from './visualization/AiMarks.js';
+import { buildCctvView } from './visualization/CctvView.js';
+import { buildEvacRoutes } from './visualization/EvacRoutes.js';
+import { buildIncidentMarks } from './visualization/IncidentMarks.js';
+import { buildSafetyEdges } from './visualization/SafetyEdges.js';
 import { HumanModelPool } from './simulation/HumanModelPool.js';
 import { LifelikeCrowd } from './simulation/LifelikeCrowd.js';
 import { LightingManager } from './visualization/LightingManager.js';
@@ -96,6 +101,16 @@ export class Engine {
     this.heat = buildHeatMap(deps);
     // People per minute each way at the entries / exits and on the bridges, shown with the "Flow" layer
     this.flowLayer = buildFlowLayer(deps);
+    // Yellow-line monitoring: red strips where people stand beyond the line (always shown while a simulation runs)
+    this.safetyEdges = buildSafetyEdges(deps);
+    // Breakdowns and blockages: red rings and tags on what is out of order or blocked
+    this.incidentMarks = buildIncidentMarks(deps);
+    // Evacuation: green exit routes from the area being cleared, with people left and time to clear
+    this.evacRoutes = buildEvacRoutes(deps);
+    // VMS / AI analytics alerts: purple markers at the cameras that raised them (scripted demo)
+    this.aiMarks = buildAiMarks({ ...deps, ptPos: this.cams.ptPos });
+    // CCTV view: what a camera sees, rendered from the model at its mount (simulated view)
+    this.cctv = buildCctvView({ renderer: this.renderer, scene: this.scene, groups, ptPos: this.cams.ptPos });
     // Pins do not interrupt the fly-through; only the Follow switch stops it
     this.pins = new PinBuilder(this.scene, (z) => {
       if (!this.follow.active) this.events.onRegion?.(z);
@@ -233,6 +248,10 @@ export class Engine {
     this.dense.update(elapsed, this.camera.position);
     this.heat.update(dt, [this.crowd, live ? this.dense : null], live?.density ?? null, this.camera.position.y);
     this.flowLayer.update(dt, live?.flow ?? null, this.camera.position);
+    this.safetyEdges.update(dt, live?.edge ?? null);
+    this.incidentMarks.update(dt, live?.incidents ?? null, this.camera.position);
+    this.evacRoutes.update(dt, live?.evac ?? null, this.camera.position);
+    this.aiMarks.update(dt, live?.ai ?? null, this.camera.position);
     for (const car of this.fobs.lifts) {
       const { lo, hi, ph } = car.userData.lift;
       const s = (Math.sin(elapsed * 0.35 + ph) + 1) / 2;
@@ -512,6 +531,18 @@ export class Engine {
     this.scenarioSource = fn;
   }
 
+  /**
+   * Render a camera's view (simulated, from the model) into a 2D canvas.
+   * @param {string} pointId
+   * @param {string} camId
+   * @param {HTMLCanvasElement} canvas
+   * @returns {{ id: string, type: string, sweeping: boolean } | null}
+   */
+  renderCctv(pointId, camId, canvas) {
+    if (this.disposed) return null;
+    return this.cctv.render(pointId, camId, canvas, performance.now() / 1000);
+  }
+
   /** @param {{ fov?: boolean, ofc?: boolean, jb?: boolean, cat6?: boolean, labels?: boolean, walk?: boolean }} layers */
   setLayers(layers) {
     const g = this.sceneMgr.groups;
@@ -724,6 +755,7 @@ export class Engine {
   dispose() {
     if (this.disposed) return;
     this.disposed = true;
+    this.cctv?.dispose();
     this.anim.dispose();
     this.resizeObserver.disconnect();
     this.renderer.domElement.removeEventListener('pointerdown', this.onPointerDown);

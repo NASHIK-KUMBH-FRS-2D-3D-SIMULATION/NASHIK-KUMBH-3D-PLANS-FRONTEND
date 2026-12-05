@@ -1,0 +1,235 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>User Guide — Kumbh Railway Stations CCTV Plans</title>
+<style>
+  @page { size: A4; margin: 16mm 15mm 18mm; }
+  @font-face { font-family: "Plus Jakarta Sans"; src: url("../../src/assets/fonts/PlusJakartaSans-VariableFont_wght.ttf") format("truetype"); font-weight: 200 800; }
+  :root { --ink: #0f172a; --ink2: #475569; --line: #dbe1e8; --accent: #1d4ed8; --navy: #13285c; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 11pt/1.55 "Plus Jakarta Sans", "Segoe UI", Roboto, Arial, sans-serif; color: var(--ink); }
+  main { max-width: 820px; margin: 0 auto; padding: 24px 20px 60px; }
+  .cover { padding: 56px 40px 44px; margin: 0 0 28px; border-radius: 18px; color: #fff; background: linear-gradient(135deg, #13285c, #0b1838); }
+  .cover small { display: block; color: #fbbf24; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; font-size: 9.5pt; margin-bottom: 14px; }
+  .cover h1 { margin: 0 0 10px; font-size: 30pt; line-height: 1.1; letter-spacing: -.02em; }
+  .cover p { margin: 0; color: #c7d0f0; font-size: 12pt; max-width: 560px; }
+  h1 { font-size: 22pt; }
+  h2 { font-size: 17pt; margin: 30px 0 10px; padding-bottom: 6px; border-bottom: 2px solid var(--navy); color: var(--navy); break-after: avoid; }
+  h3 { font-size: 13pt; margin: 22px 0 6px; color: var(--ink); break-after: avoid; }
+  h4 { font-size: 11pt; margin: 16px 0 4px; break-after: avoid; }
+  p { margin: 0 0 10px; }
+  ul, ol { margin: 0 0 12px; padding-left: 22px; }
+  li { margin: 3px 0; }
+  li > ul, li > ol { margin: 4px 0 4px; }
+  a { color: var(--accent); text-decoration: none; }
+  code { font: 9.5pt ui-monospace, Consolas, monospace; background: #f1f5f9; padding: 1px 5px; border-radius: 4px; }
+  kbd { display: inline-block; min-width: 20px; padding: 0 6px; font: 600 9pt ui-monospace, Consolas, monospace; text-align: center; color: var(--ink); background: #fff; border: 1px solid #cbd5e1; border-bottom-width: 2px; border-radius: 5px; }
+  figure { margin: 12px 0 18px; break-inside: avoid; }
+  /* Full-screen pictures fill the width; small close-ups keep their own size */
+  figure img { display: block; max-width: 100%; height: auto; margin: 0 auto; border: 1px solid var(--line); border-radius: 10px; }
+  figcaption { margin-top: 6px; font-size: 9.5pt; color: var(--ink2); text-align: center; }
+  td img { display: block; width: 100%; border: 1px solid var(--line); border-radius: 10px; }
+  table { width: 100%; border-collapse: collapse; margin: 6px 0 16px; font-size: 10pt; break-inside: auto; }
+  th, td { border: 1px solid var(--line); padding: 6px 8px; text-align: left; vertical-align: top; }
+  th { background: #eef2ff; }
+  tr { break-inside: avoid; }
+  .box { margin: 10px 0 16px; padding: 10px 14px; border-radius: 10px; border-left: 4px solid; break-inside: avoid; }
+  .box.tip { background: #ecfdf5; border-color: #10b981; }
+  .box.note { background: #fff7ed; border-color: #f97316; }
+  .box.quote { background: #f8fafc; border-color: #94a3b8; }
+  hr { border: 0; border-top: 1px solid var(--line); margin: 24px 0; }
+  .toc { padding: 16px 22px; border: 1px solid var(--line); border-radius: 12px; background: #f8fafc; }
+  .toc h2 { margin: 0 0 8px; border: 0; padding: 0; font-size: 14pt; break-before: auto; }
+  .toc ol { margin: 0; columns: 2; column-gap: 28px; }
+  .toc li { break-inside: avoid; }
+  @media print { main { padding: 0; } a { color: inherit; } }
+</style></head>
+<body><main>
+<header class="cover">
+  <small>Nashik Simhastha Kumbh Mela 2027 · Tender BSL-N-SNT-20-2026-27</small>
+  <h1>User Guide</h1>
+  <p>Kumbh Railway Stations CCTV Plans: the 2D plans and 3D digital twin of the five stations, explained step by step for everyday use.</p>
+</header>
+<nav class="toc"><h2>Contents</h2><ol><li><a href="#what-this-app-is">What this app is</a></li><li><a href="#quick-start-in-five-steps">Quick start in five steps</a></li><li><a href="#signing-in-and-out">Signing in and out</a></li><li><a href="#the-screen-at-a-glance">The screen at a glance</a></li><li><a href="#switching-stations-the-station-line">Switching stations — the station line</a></li><li><a href="#the-2d-plan">The 2D plan</a></li><li><a href="#the-3d-digital-twin">The 3D digital twin</a></li><li><a href="#highlighting-with-the-legend">Highlighting with the legend</a></li><li><a href="#layers-what-is-shown">Layers: what is shown</a></li><li><a href="#the-menu-search-regions-and-more">The menu: search, regions and more</a></li><li><a href="#details-quantities-and-lists">Details: quantities and lists</a></li><li><a href="#crowd-simulation">Crowd simulation</a></li><li><a href="#full-screen-theme-and-phones">Full screen, theme and phones</a></li><li><a href="#keyboard-shortcuts">Keyboard shortcuts</a></li><li><a href="#common-questions">Common questions</a></li><li><a href="#words-used-in-the-app">Words used in the app</a></li><li><a href="#for-the-project-team">For the project team</a></li></ol></nav>
+<p>This guide explains, step by step, how to use the CCTV plans of the five Kumbh railway stations: the <strong>2D plan</strong> (a map you can zoom) and the <strong>3D digital twin</strong> (a model of the station you can walk around in). No technical knowledge is needed. Every screen is shown with a picture.</p>
+<div class="box tip"><strong>Tip:</strong> In a hurry? Read <a href="#quick-start-in-five-steps">Quick start</a> — five steps, two minutes.</div>
+<h2 id="what-this-app-is">What this app is</h2>
+<p>The app shows where every CCTV camera, junction box and cable is planned at the stations of tender <strong>BSL-N-SNT-20-2026-27</strong> (Bhusawal Division, Central Railway), for the <strong>Nashik Simhastha Kumbh Mela 2027</strong>.</p>
+<table><thead><tr><th>You can…</th><th>Where</th></tr></thead><tbody><tr><td>See every camera on a map, with its type and number</td><td>2D plan</td></tr><tr><td>Walk around the station in 3D and see each camera on its pole</td><td>3D view</td></tr><tr><td>Count cameras, poles, junction boxes and cable, region by region</td><td>Details</td></tr><tr><td>Highlight one kind of item (for example all junction boxes)</td><td>Legend, at the bottom</td></tr><tr><td>See how a Kumbh crowd would move and where it gets crowded</td><td>Crowd simulation (3D)</td></tr><tr><td>Switch between the five stations</td><td>Station line, at the bottom</td></tr></tbody></table>
+<p>The five stations, from the Manmad end to the Mumbai end: <strong>Kasbe Sukene</strong> (KBSU), <strong>Kherwadi</strong> (KRWD), <strong>Odha</strong> (ODHA), <strong>Nasik Road</strong> (NK) and <strong>Devlali</strong> (DVL).</p>
+<div class="box note"><strong>Note:</strong> Crowd numbers in the app are a <strong>simulation</strong> for planning — not live camera data. Quantities at Nasik Road follow the preliminary survey; at the other four stations they are a planned design, not yet surveyed.</div>
+<h2 id="quick-start-in-five-steps">Quick start in five steps</h2>
+<ol><li><strong>Sign in</strong> with your email and password, then click <strong>Sign in</strong>.</li><li><strong>Pick a station</strong> on the station line at the bottom of the screen (for example <strong>Odha</strong>). It opens straight away.</li><li><strong>Choose 2D or 3D</strong> with the switch at the top right.</li><li><strong>Click a camera</strong> on the map (2D) or in the model (3D). A card shows its camera ID, type, junction box and cable length.</li><li><strong>Open the menu</strong> (☰, top left) → <strong>Details</strong> to see all quantities and the full camera list, and to export or print them.</li></ol>
+<p>To start again at any time, click <strong>Reset</strong> at the bottom of the screen.</p>
+<h2 id="signing-in-and-out">Signing in and out</h2>
+<figure><img src="img/login.png" alt="The sign-in screen"><figcaption>The sign-in screen</figcaption></figure>
+<ol><li>Type your <strong>Email</strong> and <strong>Password</strong>. Click the eye button to show or hide the password while typing.</li><li>Click <strong>Sign in</strong> (or press <kbd>Enter</kbd>).</li><li>The app opens the station and view you used last. The very first time, it opens <strong>Nasik Road</strong> in <strong>2D</strong>.</li></ol>
+<p>If something is wrong, a red message says what: <em>“Enter your email and password.”</em> (a field is empty) or <em>“Email or password is incorrect.”</em></p>
+<figure><img src="img/login-error.png" alt="A wrong password gives a clear message"><figcaption>A wrong password gives a clear message</figcaption></figure>
+<p><strong>You stay signed in</strong> — after a refresh, in a new tab, even after closing the browser — until you sign out.</p>
+<p><strong>To sign out:</strong> click your round initials at the top right → <strong>Sign out</strong>, or open the menu (☰) → <strong>Sign out</strong>. Always sign out on a shared computer.</p>
+<figure><img src="img/profile.png" alt="The account card with Sign out"><figcaption>The account card with Sign out</figcaption></figure>
+<h2 id="the-screen-at-a-glance">The screen at a glance</h2>
+<p>The screen has the same parts in 2D and 3D.</p>
+<figure><img src="img/2d-callouts.png" alt="The parts of the screen (2D plan)"><figcaption>The parts of the screen (2D plan)</figcaption></figure>
+<ol><li><strong>Zoom buttons</strong> (2D, bottom left): <strong>+</strong> and <strong>−</strong>.</li><li><strong>Station line</strong>: the five stations; click one to open it.</li><li><strong>Bottom bar</strong>: the legend (click to highlight), <strong>Reset</strong>, and the <strong>Layers</strong> switches.</li></ol>
+<h3 id="the-top-bar">The top bar</h3>
+<figure><img src="img/header-2d.png" alt="The top bar in 2D"><figcaption>The top bar in 2D</figcaption></figure>
+<ol><li><strong>Menu (☰)</strong>: search, overview, details, crowd summary, regions, entries & exits, sign out.</li><li><strong>Station name</strong>: the station you are looking at.</li><li><strong>2D / 3D</strong>: switch between the map and the 3D model.</li><li><strong>Light / Dark</strong>: the colour theme. In 3D, Dark also turns the scene to night.</li><li><strong>Full screen</strong>: use the whole screen; click again (or press <kbd>Esc</kbd>) to leave it. (Not shown on phones, which mostly cannot do this.)</li><li><strong>Your account</strong>: your details and <strong>Sign out</strong>.</li></ol>
+<p>In 3D the top bar has more controls:</p>
+<figure><img src="img/header-3d.png" alt="The top bar in 3D"><figcaption>The top bar in 3D</figcaption></figure>
+<ol><li><strong>Simulation</strong>: set up and start a crowd simulation.</li><li><strong>Counters</strong>: people <strong>Entered</strong>, <strong>Exited</strong>, <strong>Inside</strong>, and <strong>Trains in / out</strong>, with the simulated clock. Click a counter to see its details.</li><li><strong>Follow</strong>: an automatic fly-through — <strong>Off</strong>, <strong>Inside</strong> (walk at eye level) or <strong>Outside</strong> (fly over the station).</li><li><strong>2D / 3D</strong> and <strong>Light / Dark</strong>, as above.</li><li><strong>Alerts bell</strong>: crowd warnings. A red or orange number shows new ones.</li></ol>
+<p>While a simulation runs, the counters fill in and the clock shows the simulated time:</p>
+<figure><img src="img/3d-running.png" alt="The counters while a simulation runs"><figcaption>The counters while a simulation runs</figcaption></figure>
+<p>On a narrow screen some labels are hidden to save space; the buttons stay.</p>
+<h2 id="switching-stations-the-station-line">Switching stations — the station line</h2>
+<figure><img src="img/station-line.png" alt="The station line: the station shown is blue"><figcaption>The station line: the station shown is blue</figcaption></figure>
+<p>The strip just above the bottom bar is the railway line, end to end, from <strong>← Manmad</strong> on the left to <strong>Mumbai →</strong> on the right, with the five stations on it in their real order. The station you are looking at is <strong>blue</strong>.</p>
+<ul><li><strong>Click any other station</strong> to open it. It opens in the view you are in (2D stays 2D, 3D stays 3D).</li><li>After you switch, a small train runs along the line from the station you came from to the new one, stops there, and goes. It is only a reminder of where you came from.</li></ul>
+<figure><img src="img/train.png" alt="After a switch, the train runs from the previous station to the new one"><figcaption>After a switch, the train runs from the previous station to the new one</figcaption></figure>
+<p>On a phone the other stations show their short codes (KBSU, KRWD, ODHA, DVL).</p>
+<div class="box tip"><strong>Tip:</strong> You can also bookmark or share a station: the address shows the station and view, for example <code>…/odha/3d</code>.</div>
+<h2 id="the-2d-plan">The 2D plan</h2>
+<figure><img src="img/2d-overview.png" alt="The 2D plan of Nasik Road: the whole station"><figcaption>The 2D plan of Nasik Road: the whole station</figcaption></figure>
+<p>The 2D plan is a map of the station seen from above, drawn to scale along the track. A ruler at the top shows the distance from the station building (<strong>0 · station</strong>), with the <strong>Manmad</strong> end on the left.</p>
+<h3 id="moving-around-the-map">Moving around the map</h3>
+<table><thead><tr><th>To…</th><th>Do this</th></tr></thead><tbody><tr><td>Move the map</td><td>Drag it with the mouse (or one finger)</td></tr><tr><td>Zoom in or out</td><td>Mouse wheel, or the <strong>+</strong> / <strong>−</strong> buttons (bottom left)</td></tr><tr><td>Zoom in quickly at a spot</td><td>Double-click it</td></tr><tr><td>Zoom on a phone or tablet</td><td>Pinch with two fingers</td></tr><tr><td>Go back to the whole station</td><td><strong>Reset</strong> (bottom bar), or menu → <strong>Overview</strong></td></tr></tbody></table>
+<h3 id="regions">Regions</h3>
+<p>The station is divided into regions — platforms, foot over bridges (FOBs), entries, holding areas, yards and so on. When you see the whole station, each region has a coloured <strong>pin</strong> showing how many cameras it has.</p>
+<ul><li><strong>Click a pin</strong> (or a purple <strong>FOB</strong> tag) to go to that region. The map zooms to it and everything else fades.</li><li>A <strong>region bar</strong> appears at the bottom with the region's name and its counts (cameras, bullet, dome, PTZ, 4K analytics, junction boxes).<ul><li><strong>‹</strong> and <strong>›</strong> step to the previous or next region.</li><li><strong>Details</strong> opens the quantities for this region.</li><li><strong>Whole station</strong> goes back to the full view.</li></ul></li></ul>
+<figure><img src="img/2d-region.png" alt="A region in focus (FOB-1), with the region bar at the bottom"><figcaption>A region in focus (FOB-1), with the region bar at the bottom</figcaption></figure>
+<h3 id="cameras-and-the-camera-card">Cameras and the camera card</h3>
+<p>Each camera point is drawn with its type:</p>
+<table><thead><tr><th>Symbol</th><th>Type</th></tr></thead><tbody><tr><td>Red rectangle, pointing the way it looks</td><td><strong>Bullet</strong> camera (fixed, Full HD)</td></tr><tr><td>Blue circle with a dot</td><td><strong>Dome</strong> camera (Full HD)</td></tr><tr><td>Purple circle with a ring</td><td><strong>PTZ</strong> camera (can turn and zoom)</td></tr><tr><td>Pink box with a lens</td><td><strong>4K analytics</strong> camera (face recognition, left object, crowd)</td></tr><tr><td>Small green square</td><td><strong>GI pole</strong> (a camera on its own pole)</td></tr><tr><td>Dashed ring around a point</td><td>A point <strong>added</strong> beyond the survey</td></tr></tbody></table>
+<ul><li><strong>Point at a camera</strong> to see its location and what is mounted there.</li><li><strong>Click a camera</strong> to select it. Its cable route lights up and a <strong>camera card</strong> opens at the top right with:<ul><li>the <strong>camera ID(s)</strong> and type, for example <em>NK-ENT1-11F · 4K analytics</em>;</li><li>the <strong>junction box</strong> it connects to;</li><li>the length of its <strong>Cat-6E cable</strong>.</li></ul></li><li>Click empty map (or press <kbd>Esc</kbd>) to deselect it.</li></ul>
+<figure><img src="img/2d-camera-card.png" alt="A selected camera and its card"><figcaption>A selected camera and its card</figcaption></figure>
+<h3 id="coverage-what-each-camera-sees">Coverage (what each camera sees)</h3>
+<p>Switch on <strong>Coverage</strong> in the Layers to see each camera's field of view as a coloured shape, cut off by buildings. A PTZ camera's area has a dashed edge. Coverage is hidden when you are zoomed far out, unless a camera is selected.</p>
+<figure><img src="img/2d-coverage.png" alt="Coverage switched on for Platform 4"><figcaption>Coverage switched on for Platform 4</figcaption></figure>
+<h3 id="cables-and-junction-boxes">Cables and junction boxes</h3>
+<ul><li><strong>OFC</strong> (optical fibre): solid where measured in the survey, dashed where estimated. Small diamonds are cable joints.</li><li><strong>JB</strong>: junction boxes (blue squares marked JB). Each feeds a few cameras.</li><li><strong>Cat-6E</strong>: the network cable from each junction box to its cameras.</li><li><strong>People</strong>: arrows for the passenger routes, with the entry and exit gates.</li></ul>
+<h2 id="the-3d-digital-twin">The 3D digital twin</h2>
+<figure><img src="img/3d-overview.png" alt="The 3D digital twin of Nasik Road"><figcaption>The 3D digital twin of Nasik Road</figcaption></figure>
+<p>The 3D view is a model of the whole station — platforms, bridges, buildings, tracks, trains and people — with every camera on its pole or wall. The first time it opens, a sketch of the station shows while it loads (<em>Loading 3D station…</em>).</p>
+<figure><img src="img/3d-callouts.png" alt="The 3D controls"><figcaption>The 3D controls</figcaption></figure>
+<ol><li><strong>Compass and direction</strong> (top left): which way you are facing, for example <em>Facing East · PF-4 side</em>. <strong>Drag</strong> the compass to turn and tilt; <strong>click</strong> it for the standard view (Manmad end on the left).</li><li><strong>Control pad</strong> (bottom left): buttons to move, turn, tilt and zoom (hold a button to keep going). <strong>Move / Turn</strong> at the top chooses what dragging the mouse does. The centre button goes back to the region (or the whole station). <strong>?</strong> shows all the controls.</li><li><strong>Street View figure</strong> (bottom right): drag it onto the station to walk inside at eye level.</li></ol>
+<h3 id="moving-around-in-3d">Moving around in 3D</h3>
+<table><thead><tr><th>To…</th><th>With the mouse</th><th>With the keyboard</th></tr></thead><tbody><tr><td>Move (like a map)</td><td>Drag (in <strong>Move</strong> mode)</td><td>Arrow keys</td></tr><tr><td>Turn and tilt</td><td>Right-drag (in Move mode), or drag (in <strong>Turn</strong> mode), or drag the compass</td><td><kbd>Q</kbd> / <kbd>E</kbd> turn, <kbd>R</kbd> / <kbd>F</kbd> tilt</td></tr><tr><td>Zoom</td><td>Mouse wheel</td><td><kbd>+</kbd> / <kbd>−</kbd></td></tr><tr><td>Whole station</td><td>Centre pad button, or <strong>Reset</strong></td><td><kbd>0</kbd></td></tr><tr><td>Standard direction</td><td>Click the compass</td><td><kbd>H</kbd></td></tr></tbody></table>
+<p>On a touch screen, one finger moves (or turns, in Turn mode) and two fingers zoom and rotate.</p>
+<figure><img src="img/3d-help.png" alt="The ? button lists every 3D control"><figcaption>The ? button lists every 3D control</figcaption></figure>
+<h3 id="going-to-a-region-selecting-a-camera">Going to a region, selecting a camera</h3>
+<ul><li><strong>Click a region pin</strong> in the model (or pick a region in the menu) to fly there.</li></ul>
+<figure><img src="img/3d-region.png" alt="Flying to a region (FOB-1) in 3D"><figcaption>Flying to a region (FOB-1) in 3D</figcaption></figure>
+<ul><li><strong>Click a camera</strong> (or its pole) to select it: the view moves to it, a ring marks it, its coverage is shown, and the <strong>camera card</strong> opens — the same card as in 2D.</li></ul>
+<figure><img src="img/3d-camera.png" alt="A selected camera in 3D, with its card"><figcaption>A selected camera in 3D, with its card</figcaption></figure>
+<p>Zoom in to see the details: cameras on their poles and brackets, junction boxes, platforms, and passengers walking.</p>
+<figure><img src="img/3d-closeup.png" alt="Close up: cameras, poles and passengers"><figcaption>Close up: cameras, poles and passengers</figcaption></figure>
+<h3 id="street-view-walk-inside-the-station">Street View: walk inside the station</h3>
+<ol><li><strong>Drag the yellow figure</strong> (bottom right) onto the station. The places you can walk turn <strong>blue</strong>, and a label shows the place name (or <em>Not walkable</em>).</li><li><strong>Drop it</strong> on a blue area: you now stand there at eye level.<ul><li>Or <strong>click</strong> the figure to show the blue areas and <em>Go inside</em> icons, then click an icon.</li></ul></li><li>While walking:<ul><li><strong>drag</strong> to look around;</li><li><strong>click the floor</strong> or a white <strong>arrow</strong> to walk; <kbd>↑</kbd> / <kbd>↓</kbd> walk, <kbd>←</kbd> / <kbd>→</kbd> turn;</li><li>click a <strong>stair, lift or escalator chip</strong> (for example <em>↑ FOB-1 · Stairs</em>) to change level;</li><li>the mouse wheel zooms the view.</li></ul></li><li>Click <strong>Exit</strong> (or press <kbd>Esc</kbd>) to go back to the map.</li></ol>
+<h3 id="follow-an-automatic-tour">Follow: an automatic tour</h3>
+<p>Use <strong>Follow</strong> in the top bar for a guided tour that runs by itself:</p>
+<ul><li><strong>Inside</strong>: walk at eye level — main entrance → booking hall → platforms → over the foot over bridges, end to end.</li><li><strong>Outside</strong>: fly over the whole station from the Manmad end to the Mumbai end, then through the regions.</li></ul>
+<figure><img src="img/3d-follow.png" alt="Follow · Inside: the tour at eye level"><figcaption>Follow · Inside: the tour at eye level</figcaption></figure>
+<p>While the tour runs, the bottom bar shows its controls: <strong>Pause / Resume</strong> (or <kbd>Space</kbd>), <strong>Slower</strong> / <strong>Faster</strong> (0.25× to 2×), <strong>Stop</strong>, and which part of the tour you are on. Choose <strong>Off</strong> to stop. If you stop part-way, starting the same tour again carries on from there.</p>
+<h3 id="heat-map-how-crowded-is-it">Heat map: how crowded is it?</h3>
+<p>Switch on <strong>Heat map</strong> in the Layers (3D only). The floors of the platforms, bridges and forecourts are coloured by how many people stand there; roofs turn see-through so you can see the floors.</p>
+<p>Click the colour key (bottom right) to see what the colours mean:</p>
+<figure><img src="img/3d-heatmap.png" alt="The heat map and its key"><figcaption>The heat map and its key</figcaption></figure>
+<table><thead><tr><th>Colour level</th><th>People per m²</th><th>What it means</th></tr></thead><tbody><tr><td>Comfortable</td><td>0 – 0.5</td><td>Plenty of space. People walk freely.</td></tr><tr><td>Getting busy</td><td>0.5 – 1</td><td>People start to slow down.</td></tr><tr><td>Crowded</td><td>1 – 2</td><td>People bump into each other. Guide them to quieter places.</td></tr><tr><td>Very crowded</td><td>2 – 4</td><td>People can hardly move. Stop more people coming in.</td></tr><tr><td>Danger</td><td>4 or more</td><td>Risk of a crush. Clear the area now.</td></tr></tbody></table>
+<p>The heat map works from the walking passengers, and from the simulation's numbers while a simulation runs. It is simulated data, not live camera data.</p>
+<h3 id="flow-which-way-people-walk">Flow: which way people walk</h3>
+<p>Switch on <strong>Flow</strong> in the Layers (3D only, during a simulation). Arrows show people <strong>coming in</strong> (green) and <strong>going out</strong> (blue) at every entry, exit and foot over bridge, with people per minute. A tag turns red where people crowd both ways. Before a simulation the key says <em>Start a simulation</em>.</p>
+<figure><img src="img/3d-flow.png" alt="Flow arrows during a simulation"><figcaption>Flow arrows during a simulation</figcaption></figure>
+<h3 id="people-trains-and-the-night-view">People, trains and the night view</h3>
+<ul><li>Passengers walk on the platforms, bridges and forecourts (switch them off with <strong>People</strong> in the Layers).</li><li>Trains come in, stand at the platforms and leave; a goods train passes. This is for context — not the real timetable.</li><li><strong>Dark</strong> theme turns the 3D scene to night: moonlight, and a soft light under each camera.</li></ul>
+<h2 id="highlighting-with-the-legend">Highlighting with the legend</h2>
+<p>The legend at the bottom left lists every kind of item: <strong>Bullet</strong>, <strong>Dome</strong>, <strong>PTZ</strong>, <strong>4K analytics</strong>, <strong>GI pole</strong>, <strong>Junction box</strong>, <strong>Cat-6E</strong>, <strong>OFC</strong>, <strong>OFC joint</strong>.</p>
+<figure><img src="img/footer.png" alt="The bottom bar: legend, Reset and Layers"><figcaption>The bottom bar: legend, Reset and Layers</figcaption></figure>
+<ol><li><strong>Legend</strong>: click an item to highlight it.</li><li><strong>Reset</strong>: back to the start.</li><li><strong>Layers</strong>: switch things on and off.</li></ol>
+<p><strong>To highlight:</strong> click a legend item. Everything else dims, in 2D and in 3D. Click more items to add them — several can be highlighted together. Click an item again to remove it.</p>
+<p>A <strong>Highlighted</strong> bar at the top shows what is highlighted, with the count at this station (for example <em>Junction boxes 122</em>, <em>OFC 8.04 km</em>). Click the <strong>×</strong> on a chip to remove that item, or <strong>Show all</strong> to clear everything.</p>
+<figure><img src="img/2d-highlight.png" alt="Junction boxes and OFC highlighted in 2D"><figcaption>Junction boxes and OFC highlighted in 2D</figcaption></figure>
+<p>In 3D, each highlighted item gets a small pin in its colour, standing on its exact spot:</p>
+<figure><img src="img/3d-highlight.png" alt="Bullet cameras and junction boxes highlighted in 3D"><figcaption>Bullet cameras and junction boxes highlighted in 3D</figcaption></figure>
+<div class="box tip"><strong>Tip:</strong> Highlighting cables, junction boxes or joints switches their layer on for you, and off again when you stop highlighting.</div>
+<h3 id="reset">Reset</h3>
+<p><strong>Reset</strong> clears every highlight, the region and the selected camera, and goes back to the whole-station view (it also leaves Street View). It is the quickest way to start again.</p>
+<h2 id="layers-what-is-shown">Layers: what is shown</h2>
+<p>The <strong>Layers</strong> switches at the bottom right turn things on and off. A switch with a dot is on.</p>
+<table><thead><tr><th>Layer</th><th>Shows</th><th>Starts</th></tr></thead><tbody><tr><td><strong>Coverage</strong></td><td>What each camera sees (field of view)</td><td>Off</td></tr><tr><td><strong>OFC</strong></td><td>Optical-fibre cable routes and joints</td><td>On</td></tr><tr><td><strong>OFC joints</strong></td><td>Cable joints, larger, with their IDs</td><td>Off</td></tr><tr><td><strong>JB</strong></td><td>Junction boxes</td><td>On</td></tr><tr><td><strong>Cat-6E</strong></td><td>Cable from each junction box to its cameras</td><td>On</td></tr><tr><td><strong>People</strong></td><td>Passenger routes (2D) or walking people (3D)</td><td>On</td></tr><tr><td><strong>Heat map</strong></td><td>How crowded each floor is (3D only)</td><td>Off</td></tr><tr><td><strong>Flow</strong></td><td>Which way people walk, per minute (3D only)</td><td>Off</td></tr><tr><td><strong>Labels</strong></td><td>Names of places and cameras</td><td>On</td></tr></tbody></table>
+<p>Layers go back to these settings when the page is reloaded.</p>
+<h2 id="the-menu-search-regions-and-more">The menu: search, regions and more</h2>
+<p>Click <strong>☰</strong> (top left) to open the menu. Close it with <strong>×</strong>, a click outside, or <kbd>Esc</kbd>.</p>
+<figure><img src="img/side-menu.png" alt="The menu"><figcaption>The menu</figcaption></figure>
+<ul><li><strong>Search</strong> (<em>Find camera, point or place…</em>): type at least two letters of a region (<em>PF1</em>, <em>FOB-2</em>), a place (<em>PF-3 column 4</em>), a camera ID (<em>NK-PF1-03B</em>), a point (<em>P001</em>) or a junction box (<em>JB-…</em>). Click a result to go straight there.</li></ul>
+<figure><img src="img/search.png" alt="Searching for a place"><figcaption>Searching for a place</figcaption></figure>
+<ul><li><strong>Overview</strong>: back to the whole station.</li><li><strong>Details</strong>: quantities and lists (see the next section).</li><li><strong>Crowd summary</strong>: a read-only summary of the simulation for decision makers, in its own window.</li><li><strong>Sign out</strong>.</li><li><strong>Regions</strong>: every region, in groups (Station building & entries, Platforms, Foot over bridges, Holding areas, Yards & approaches). Click one to go there; click it again to go back to the whole station.</li><li><strong>Entries & exits</strong>: each gate, marked <em>In</em>, <em>Out</em> or <em>In · Out</em>. Click one to go to it.</li><li><strong>Linked camera systems</strong>: camera systems of other owners (for example the Kumbh Ghat area, Government of Maharashtra). Their locations are shown once received; their video comes from their own systems.</li></ul>
+<h2 id="details-quantities-and-lists">Details: quantities and lists</h2>
+<p>Open <strong>☰ → Details</strong> (or <strong>Details</strong> in the region bar). Four tabs:</p>
+<ul><li><strong>Materials</strong>: every item to supply with its quantity — cameras of each type, licences, servers, poles, junction boxes, switches, cable, ducts.</li></ul>
+<figure><img src="img/details-materials.png" alt="Details · Materials"><figcaption>Details · Materials</figcaption></figure>
+<ul><li><strong>Region-wise Quantities</strong>: cameras, poles, junction boxes and cable for each region, with the total. The region you are in is outlined.</li></ul>
+<figure><img src="img/details-region.png" alt="Details · Region-wise Quantities"><figcaption>Details · Region-wise Quantities</figcaption></figure>
+<ul><li><strong>OFC Cable</strong>: each fibre route from the CCTV control room, how it was measured (survey or estimated) and its length.</li></ul>
+<figure><img src="img/details-ofc.png" alt="Details · OFC Cable"><figcaption>Details · OFC Cable</figcaption></figure>
+<ul><li><strong>Camera List</strong>: every camera — ID, type, location, region and junction box — grouped by region.</li></ul>
+<figure><img src="img/details-list.png" alt="Details · Camera List"><figcaption>Details · Camera List</figcaption></figure>
+<p>At the top of the window:</p>
+<ul><li><strong>Export CSV</strong> downloads the full camera schedule as a spreadsheet file (for example <em>Nasik_Road_CCTV_camera_schedule.csv</em>), one row per camera.</li><li><strong>Print / PDF</strong> prints all four tabs as one document — choose <em>Save as PDF</em> in the print window to keep a copy.</li><li><strong>Close</strong> (or <kbd>Esc</kbd>).</li></ul>
+<h3 id="how-camera-ids-read">How camera IDs read</h3>
+<p>A camera ID such as <strong>NK-ENT1-11F</strong> means: station <strong>NK</strong> (Nasik Road) · region <strong>ENT1</strong> (First entry) · number <strong>11</strong> · type <strong>F</strong>.</p>
+<table><thead><tr><th>Letter</th><th>Type</th></tr></thead><tbody><tr><td>B</td><td>Bullet</td></tr><tr><td>D</td><td>Dome</td></tr><tr><td>P</td><td>PTZ</td></tr><tr><td>F</td><td>4K analytics</td></tr></tbody></table>
+<h2 id="crowd-simulation">Crowd simulation</h2>
+<p>The crowd simulation shows how a Kumbh crowd would move through the station, where it gets crowded, and what to do about it. It runs in the 3D view. <strong>It is a planning model, not live data.</strong></p>
+<h3 id="starting-a-simulation">Starting a simulation</h3>
+<p>Click <strong>Simulation</strong> in the top bar.</p>
+<figure><img src="img/3d-sim.png" alt="Setting up a crowd simulation"><figcaption>Setting up a crowd simulation</figcaption></figure>
+<ol><li><strong>Area</strong>: leave <strong>Entire station</strong> ticked, or tick the areas you want (for example one platform). Click a group name to tick its whole group.</li><li><strong>View on start</strong>: <strong>Auto</strong> (best view), <strong>Inside</strong> (eye level) or <strong>From above</strong>.</li><li><strong>People walk</strong>: <strong>Slow</strong> (elderly, families, heavy luggage), <strong>Normal</strong>, or <strong>Fast</strong> (hurrying for a train). You can change this while it runs.</li><li><strong>Crowd</strong>: <strong>Light</strong> (everyday), <strong>Moderate</strong> (festival / Kumbh day) or <strong>Heavy</strong> (Kumbh peak, Amrit Snan). This fills in the numbers below.</li><li><strong>Numbers</strong> (optional): change trains arriving and departing per hour, people entering per minute, people getting off each train, or the station capacity. <strong>Reset to the … numbers</strong> undoes your changes.</li><li>Click <strong>Start simulation</strong>. The app goes to 3D and the simulated clock starts. Simulated time runs ten times faster than real time.</li></ol>
+<p>Starting numbers at Nasik Road (the smaller stations are scaled down):</p>
+<table><thead><tr><th>Crowd</th><th>Trains per hour</th><th>People entering per minute</th><th>Getting off each train</th></tr></thead><tbody><tr><td>Light</td><td>6</td><td>15</td><td>250</td></tr><tr><td>Moderate</td><td>10</td><td>160</td><td>1600</td></tr><tr><td>Heavy</td><td>14</td><td>300</td><td>3000</td></tr></tbody></table>
+<p>The station capacity assumes 0.5 person per m² of platforms, bridges and halls — a planning assumption.</p>
+<h3 id="while-it-runs">While it runs</h3>
+<p>Open <strong>Simulation</strong> again for the <strong>live controls</strong>:</p>
+<ul><li><strong>Entry at the gates</strong>: <strong>Hold entry</strong> stops people coming in from outside; <strong>Open the gates</strong> lets them in again.</li><li><strong>Extra crowded train</strong>: pick a platform and click <strong>Send</strong> — a packed train arrives in about 4 minutes.</li><li><strong>Holding areas</strong> (Nasik Road): <strong>Start holding people</strong> keeps people arriving from the road in the holding areas; <strong>Let people through</strong> releases them in batches; <strong>Hold again</strong>.</li><li><strong>Pause</strong> / <strong>Resume</strong>, <strong>Stop</strong>, and <strong>Apply changes</strong> (after you change the area, crowd level, trains or view).</li></ul>
+<h3 id="the-simulation-panel">The simulation panel</h3>
+<p>Click a counter (<strong>Entered</strong>, <strong>Exited</strong>, <strong>Inside</strong>, <strong>Trains in / out</strong>) or the <strong>alerts bell</strong> to open the panel on the right.</p>
+<figure><img src="img/3d-alerts.png" alt="The simulation panel, open on Alerts"><figcaption>The simulation panel, open on Alerts</figcaption></figure>
+<table><thead><tr><th>Tab</th><th>Shows</th></tr></thead><tbody><tr><td><strong>Alerts</strong></td><td>Crowd warnings as they happen: time, what and where, people, capacity, how full</td></tr><tr><td><strong>Entries</strong></td><td>People coming in at each gate, and getting off trains</td></tr><tr><td><strong>Exits</strong></td><td>People going out at each gate, and boarding trains</td></tr><tr><td><strong>Inside</strong></td><td>People in each area, how long they have waited, how full it is</td></tr><tr><td><strong>Flow</strong></td><td>People per minute on each bridge and gate, both ways</td></tr><tr><td><strong>Trains</strong></td><td>Each train: time, type, status, people on board, getting off, boarding</td></tr></tbody></table>
+<p>Rows marked <em>Show on the map</em> take you to that area. Panel buttons:</p>
+<ul><li><strong>Print</strong>: a printable crowd report.</li><li><strong>Eye</strong>: the read-only crowd summary in a new window.</li><li><strong>Widen / Narrow</strong> the panel.</li><li><strong>Pin</strong>: keep the panel open (even after a refresh). Click again to unpin.</li><li><strong>×</strong>: close.</li></ul>
+<p>Alert levels go from <em>info</em> to <em>busy</em>, <em>crowded</em> and <em>critical</em>. Examples are <em>Crowding</em>, <em>Over capacity</em>, <em>Stampede risk</em>, <em>Two-way crowding</em>, <em>Long wait</em>, <em>Station 80% full</em>, <em>Entry held</em>, <em>Extra crowded train</em> and <em>Holding areas full</em>.</p>
+<h3 id="the-printable-report-and-the-crowd-summary">The printable report and the crowd summary</h3>
+<ul><li><strong>Report</strong> (print icon in the panel): a one-document summary with <em>At a glance</em>, the areas, the busiest moment, <em>Flow now</em>, <em>What to do now</em>, the alerts and suggested actions. Use <strong>Print / Save as PDF</strong>. If your browser blocks pop-ups, the report is downloaded as a file instead.</li><li><strong>Crowd summary</strong> (menu → <strong>Crowd summary</strong>, or the eye icon): a simple read-only page for decision makers, which also works on a phone. It shows the overall status (<em>Normal</em>, <em>Busy</em>, <em>Crowded</em>, <em>Over capacity</em>), people inside, coming in, going out, the next train, <em>What to do now</em>, each area and the latest alerts. It follows the simulation running in your main window in the same browser — keep that window open.</li></ul>
+<h2 id="full-screen-theme-and-phones">Full screen, theme and phones</h2>
+<ul><li><strong>Full screen</strong>: the button at the top right (⤢). Click again or press <kbd>Esc</kbd> to leave. It is not shown on phones.</li><li><strong>Light / Dark</strong>: top right. The app always opens in Light.</li></ul>
+<figure><img src="img/dark.png" alt="The Dark theme"><figcaption>The Dark theme</figcaption></figure>
+<ul><li><strong>Phones and tablets</strong>: the app adapts. Some labels are hidden to save space, the menu and all controls still work, and the station line shows short codes. In 3D the top bar takes two rows: menu, simulation, alerts and account on the first; Follow, 2D / 3D and Light / Dark on the second.</li></ul>
+<table><thead><tr><th>2D on a phone</th><th>3D on a phone</th></tr></thead><tbody><tr><td><img src="img/phone.png" alt="The 2D plan on a phone"></td><td><img src="img/phone-3d.png" alt="The 3D view on a phone"></td></tr></tbody></table>
+<h2 id="keyboard-shortcuts">Keyboard shortcuts</h2>
+<table><thead><tr><th>Key</th><th>What it does</th><th>Where</th></tr></thead><tbody><tr><td><kbd>Esc</kbd></td><td>Close the open window, card or menu; then deselect the camera; then leave the region</td><td>Everywhere</td></tr><tr><td><kbd>Enter</kbd></td><td>Sign in</td><td>Sign-in screen</td></tr><tr><td>Arrow keys</td><td>Move around</td><td>3D</td></tr><tr><td><kbd>Q</kbd> / <kbd>E</kbd></td><td>Turn left / right</td><td>3D</td></tr><tr><td><kbd>R</kbd> / <kbd>F</kbd></td><td>Tilt up / down</td><td>3D</td></tr><tr><td><kbd>+</kbd> / <kbd>−</kbd></td><td>Zoom in / out</td><td>3D</td></tr><tr><td><kbd>0</kbd></td><td>Whole station</td><td>3D</td></tr><tr><td><kbd>H</kbd></td><td>Standard direction (Manmad end on the left)</td><td>3D</td></tr><tr><td><kbd>Space</kbd></td><td>Pause / resume the Follow tour</td><td>3D, during Follow</td></tr><tr><td><kbd>↑</kbd> <kbd>↓</kbd> <kbd>←</kbd> <kbd>→</kbd></td><td>Walk and turn</td><td>3D, in Street View</td></tr></tbody></table>
+<p>Keys do nothing while you type in a box, or while the menu or Details window is open.</p>
+<h2 id="common-questions">Common questions</h2>
+<h4 id="i-clicked-a-station-on-the-line-and-the-screen-reloaded-is-that-right">I clicked a station on the line and the screen reloaded. Is that right?</h4>
+<p>Yes. Each station opens fresh, in the same view (2D or 3D). The small train shows where you came from.</p>
+<h4 id="the-3d-view-is-slow">The 3D view is slow.</h4>
+<p>3D needs a reasonably modern computer. Close other heavy tabs, use full screen, and switch off <strong>People</strong> or <strong>Heat map</strong> if you do not need them. The 2D plan is always light.</p>
+<h4 id="i-lost-my-place-too-many-things-are-highlighted">I lost my place / too many things are highlighted.</h4>
+<p>Click <strong>Reset</strong> at the bottom. Everything goes back to the whole-station view.</p>
+<h4 id="the-heat-map-shows-no-colours">The heat map shows no colours.</h4>
+<p>Zoom out a little — the colours are on the floors — or start a <strong>Simulation</strong> to create a crowd. The heat map is in 3D only.</p>
+<h4 id="the-flow-arrows-do-not-show">The Flow arrows do not show.</h4>
+<p>Flow needs a running simulation. Start one from <strong>Simulation</strong> in the top bar.</p>
+<h4 id="i-refreshed-and-my-layers-highlight-simulation-are-gone">I refreshed and my layers / highlight / simulation are gone.</h4>
+<p>These reset on a refresh by design. Your sign-in, station and 2D/3D view are kept.</p>
+<h4 id="how-do-i-get-the-numbers-into-a-report">How do I get the numbers into a report?</h4>
+<p>Menu → <strong>Details</strong> → <strong>Export CSV</strong> (spreadsheet) or <strong>Print / PDF</strong>. For crowd results, use the print icon in the simulation panel.</p>
+<h4 id="why-do-some-numbers-say-planned-design">Why do some numbers say "planned design"?</h4>
+<p>Nasik Road is based on the preliminary survey. Devlali, Odha, Kherwadi and Kasbe Sukene are a planned design until their survey is done.</p>
+<h4 id="i-am-on-a-shared-computer">I am on a shared computer.</h4>
+<p>Sign out when you finish (your initials at the top right → <strong>Sign out</strong>). The app otherwise keeps you signed in.</p>
+<h2 id="words-used-in-the-app">Words used in the app</h2>
+<table><thead><tr><th>Word</th><th>Meaning</th></tr></thead><tbody><tr><td><strong>2D plan</strong></td><td>The map of the station seen from above</td></tr><tr><td><strong>3D digital twin</strong></td><td>The 3D model of the station you can move around in</td></tr><tr><td><strong>Region</strong></td><td>A part of the station: a platform, bridge, entry, holding area, yard</td></tr><tr><td><strong>PF</strong></td><td>Platform (PF-1 = Platform 1)</td></tr><tr><td><strong>FOB</strong></td><td>Foot over bridge (passenger bridge over the tracks)</td></tr><tr><td><strong>Bullet camera</strong></td><td>Fixed camera looking one way (Full HD)</td></tr><tr><td><strong>Dome camera</strong></td><td>Fixed camera in a dome, usually indoors or under a roof (Full HD)</td></tr><tr><td><strong>PTZ camera</strong></td><td>Pan-tilt-zoom camera that can turn and zoom (Full HD)</td></tr><tr><td><strong>4K analytics camera</strong></td><td>Ultra-HD camera for face recognition, left-object and crowd detection</td></tr><tr><td><strong>GI pole</strong></td><td>Galvanised iron pole carrying cameras</td></tr><tr><td><strong>JB</strong></td><td>Junction box: a small cabinet with a network switch feeding nearby cameras</td></tr><tr><td><strong>PoE switch</strong></td><td>The network switch in a junction box that also powers the cameras</td></tr><tr><td><strong>Cat-6E</strong></td><td>Network cable from a junction box to a camera</td></tr><tr><td><strong>OFC</strong></td><td>Optical fibre cable linking the junction boxes to the CCTV control room</td></tr><tr><td><strong>OFC joint</strong></td><td>A place where fibre cables are joined or branch off</td></tr><tr><td><strong>LIU</strong></td><td>Fibre termination box inside a junction box</td></tr><tr><td><strong>Coverage / field of view</strong></td><td>The area a camera can see</td></tr><tr><td><strong>Chainage</strong></td><td>Distance along the track from the station building, in metres</td></tr><tr><td><strong>Holding area</strong></td><td>A waiting area outside the station that controls how many people go in</td></tr><tr><td><strong>Stabling lines</strong></td><td>Tracks where trains are parked</td></tr><tr><td><strong>MEMU</strong></td><td>Electric local train (as on the station line)</td></tr><tr><td><strong>LOA, Sch-A</strong></td><td>The tender's Letter of Acceptance and its schedule of quantities</td></tr><tr><td><strong>Simulation</strong></td><td>A computer model of a crowd, for planning — not live data</td></tr></tbody></table>
+<h2 id="for-the-project-team">For the project team</h2>
+<p>These commands are for the people who run and update the app (in the project folder):</p>
+<table><thead><tr><th>Command</th><th>What it does</th></tr></thead><tbody><tr><td><code>npm run dev</code></td><td>Start the app on this computer for development</td></tr><tr><td><code>npm run build</code></td><td>Build the app for publishing</td></tr><tr><td><code>npm test</code></td><td>Run the automatic checks</td></tr><tr><td><code>npm run report</code></td><td>Make the Nasik Road survey-update report (PDF) in <code>reports/</code></td></tr><tr><td><code>npm run guide:shots</code></td><td>Retake this guide's screenshots (with <code>npm run dev</code> running)</td></tr><tr><td><code>npm run guide</code></td><td>Rebuild this guide as <code>docs/guide/User_Guide.pdf</code></td></tr></tbody></table>
+<div class="box note"><strong>Note:</strong> Sign-in is a simple front-end gate for now. Before the app is opened to the public, it should be replaced by a proper server sign-in.</div>
+</main></body></html>

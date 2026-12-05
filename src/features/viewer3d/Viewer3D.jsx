@@ -6,6 +6,7 @@ import { useAppStore } from '../../store/useAppStore.js';
 import { SceneSkeleton } from '../../ui/SceneSkeleton.jsx';
 import { CameraCard } from '../plan2d/CameraCard.jsx';
 import { STATION_ID } from '../../data/station.js';
+import { CctvPanel } from './CctvPanel.jsx';
 import { FlowKey } from './FlowKey.jsx';
 import { HeatLegend } from './HeatLegend.jsx';
 import { Compass, NavControls3D } from './NavControls3D.jsx';
@@ -195,6 +196,7 @@ export function Viewer3D() {
       {phase === 'ready' ? <StreetView3D engineRef={engineRef} street={street} dockSlot={dockSlot} /> : null}
 
       <CameraCard />
+      <CctvPanel engineRef={engineRef} />
     </>
   );
 }

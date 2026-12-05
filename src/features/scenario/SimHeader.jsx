@@ -6,6 +6,9 @@ import { ASSUMPTIONS, defaultCapacity, PRESETS, TRAIN_PLATFORMS } from '../../do
 import { useAppStore } from '../../store/useAppStore.js';
 import { Icon } from '../../ui/icons.jsx';
 import { HoldingCard } from './HoldingCard.jsx';
+import { AiCard } from './AiAlerts.jsx';
+import { EvacuateCard } from './Evacuation.jsx';
+import { IncidentReporter } from './Incidents.jsx';
 import { crowdViewKind, scenarioRunner } from './scenarioRunner.js';
 
 const fmt = (n) => Math.round(n).toLocaleString('en-IN');
@@ -44,7 +47,28 @@ export function SimStats() {
         <small>{v ? (paused ? 'Paused' : 'Sim time') : 'Simulation'}</small>
         <b>{v ? v.clock : 'Off'}</b>
       </span>
+      {/* Last, in its own wrapper: the counters before it hide by position on narrower windows */}
+      <span className="dash-wrap">
+        <DashboardButton />
+      </span>
     </div>
+  );
+}
+
+/** Opens the command-centre dashboard (all stations, everything to act on), starting a run if none is going. */
+function DashboardButton() {
+  const open = useAppStore((s) => s.dashboard);
+  const setDashboard = useAppStore((s) => s.setDashboard);
+  const toggle = () => {
+    // Opens straight onto the figures: with no simulation running, a Kumbh day starts first
+    if (!open && !useAppStore.getState().scenario.running) scenarioRunner.start('moderate');
+    setDashboard(!open);
+  };
+  return (
+    <button type="button" className={`sim-open dash-open ${open ? 'on' : ''}`} aria-pressed={open} title="Command-centre dashboard: all five stations and everything to act on" onClick={toggle}>
+      <Icon name="layers" />
+      <span>Dashboard</span>
+    </button>
   );
 }
 
@@ -372,6 +396,9 @@ function SimMenu() {
                           </div>
                         </div>
                         {snap.holding ? <HoldingCard h={snap.holding} /> : null}
+                        <EvacuateCard evac={snap.evac} />
+                        <IncidentReporter open={snap.incidents.filter((i) => i.open)} />
+                        <AiCard ai={snap.ai} />
                       </div>
                     </section>
                   ) : null}

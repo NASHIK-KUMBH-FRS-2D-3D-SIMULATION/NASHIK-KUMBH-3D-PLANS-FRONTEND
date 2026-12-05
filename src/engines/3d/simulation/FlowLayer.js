@@ -3,6 +3,7 @@ import { CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
 import { FOBS } from '../../../data/fobs.js';
 import { GATES } from '../../../data/gates.js';
 import { PLATS } from '../../../data/site.js';
+import { APPROACHES } from '../../../domain/approaches.js';
 import { DT, ZS } from '../builders/helpers3d.js';
 
 /**
@@ -12,7 +13,10 @@ import { DT, ZS } from '../builders/helpers3d.js';
  *     minute each way;
  *   - every foot over bridge deck: green arrows from both stair ends towards the platforms, blue
  *     arrows from the platforms out towards the ends; the tag turns red when the two directions
- *     crowd each other (two-way crowding).
+ *     crowd each other (two-way crowding);
+ *   - routes to the station (item 1, "en routes to stations"): green arrows along each road of the
+ *     plan from both of its ends to the entries on it, then into each entry, tagged with people
+ *     per minute arriving from that end (domain/approaches.js).
  * Arrows grow and move faster with more people; a direction with nobody on it shows no arrows.
  */
 
@@ -61,9 +65,9 @@ export function buildFlowLayer({ groups }) {
    * A lane: arrows moving from `a` to `b` (world points), drawn `h` m up.
    * @returns {{ a: THREE.Vector3, b: THREE.Vector3, meshes: THREE.Mesh[], kind: 'in' | 'out' }}
    */
-  const lane = (a, b, kind) => {
+  const lane = (a, b, kind, count = PER_LANE, big = 1) => {
     const meshes = [];
-    for (let i = 0; i < PER_LANE; i++) {
+    for (let i = 0; i < count; i++) {
       const m = new THREE.Mesh(geo, mats[kind]);
       m.renderOrder = 7;
       m.visible = false;
@@ -72,7 +76,7 @@ export function buildFlowLayer({ groups }) {
     }
     const dir = new THREE.Vector3().subVectors(b, a).normalize();
     for (const m of meshes) m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), dir);
-    return { a, b, meshes, kind, len: a.distanceTo(b) };
+    return { a, b, meshes, kind, len: a.distanceTo(b), big };
   };
 
   // Middle of the platforms: "in" at a gate points towards it
@@ -122,6 +126,21 @@ export function buildFlowLayer({ groups }) {
     };
   });
 
+  // Roads to the station: from each end of the road to its entries, then into each entry
+  const v = (x, y) => new THREE.Vector3(x, 0.3, y * ZS);
+  const roads = APPROACHES.map((a) => ({
+    a,
+    ends: a.ends.map((e) => {
+      const label = tag();
+      label.position.copy(v(e.from, a.y)).setY(2.4);
+      root.add(label);
+      return { e, label, lane: lane(v(e.from, a.y), v(e.to, a.y), 'in', Math.max(6, Math.round(Math.abs(e.to - e.from) / 25)), 2.2) };
+    }),
+    legs: a.legs.map((l) => ({ gate: l.gate, lane: lane(v(l.x, a.y), v(l.x, l.y), 'in', 4, 1.6) })),
+  }));
+  const roadLanes = roads.flatMap((r) => [...r.ends.map((e) => e.lane), ...r.legs.map((l) => l.lane)]);
+  const roadLabels = roads.flatMap((r) => r.ends.map((e) => e.label));
+
   let visible = false;
   let clock = 0;
   let shown = null;
@@ -129,7 +148,7 @@ export function buildFlowLayer({ groups }) {
   /** Place a lane's arrows for a flow of `perMin` people a minute. */
   const drawLane = (ln, perMin, clash) => {
     const on = perMin >= 1;
-    const size = 0.9 + Math.min(1.6, perMin / 120);
+    const size = (0.9 + Math.min(1.6, perMin / 120)) * ln.big;
     const speed = 2 + Math.min(6, perMin / 40);
     for (let i = 0; i < ln.meshes.length; i++) {
       const m = ln.meshes[i];
@@ -167,6 +186,8 @@ export function buildFlowLayer({ groups }) {
           g.label.visible = false;
           for (const ln of g.lanes) for (const m of ln.meshes) m.visible = false;
         }
+        for (const ln of roadLanes) for (const m of ln.meshes) m.visible = false;
+        for (const l of roadLabels) l.visible = false;
       }
     }
     if (!running) return;
@@ -192,13 +213,22 @@ export function buildFlowLayer({ groups }) {
         flow.twoWay ? 'clash' : ''
       );
     }
+    for (const r of roads) {
+      const total = r.a.gates.reduce((sum, id) => sum + (flow.gates[id]?.in ?? 0), 0);
+      for (const e of r.ends) {
+        drawLane(e.lane, total / 2, false);
+        e.label.visible = near(e.label.position);
+        setTag(e.label, `${r.a.road} · from ${e.e.end} <i class="in">▲</i>${Math.round(total / 2)}<small>/min</small>`, 'road');
+      }
+      for (const l of r.legs) drawLane(l.lane, flow.gates[l.gate]?.in ?? 0, false);
+    }
   };
 
   const setVisible = (on) => {
     visible = !!on;
     root.visible = visible;
     shown = null;
-    if (!visible) for (const g of [...gates, ...bridges]) g.label.visible = false;
+    if (!visible) for (const l of [...gates.map((g) => g.label), ...bridges.map((b) => b.label), ...roadLabels]) l.visible = false;
   };
 
   return { update, setVisible };

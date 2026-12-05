@@ -1,5 +1,7 @@
+import { AI_KINDS, camerasFor } from './analytics.js';
+import { ASSETS } from './assets.js';
 import { describe, expect, it } from 'vitest';
-import { addSurgeTrain, createScenario, defaultCapacity, HOLDING, levelOf, PRESETS, run, setHolding, snapshot, stationAreas, updateParams, WATCH } from './crowdScenario.js';
+import { addSurgeTrain, aiMarks, closeAiEvent, createScenario, sendAiEvent, setAiAuto, defaultCapacity, DIVERT_RECOVERY, divertIncident, endEvacuation, EVAC_AREAS, evacMark, startEvacuation, EDGE_SHARE, edgeCounts, fixIncident, HOLDING, incidentMarks, randomIncident, reportIncident, levelOf, PRESETS, run, setHolding, snapshot, stationAreas, updateParams, WATCH } from './crowdScenario.js';
 
 describe('crowd scenario (simulated)', () => {
   it('measures walkable areas from the plan and derives a capacity', () => {
@@ -241,5 +243,225 @@ describe('holding areas (tender Ch. IV item 1: holding-area mobilisation)', () =
   it('suggests using the holding areas when the station is crowded', () => {
     const v = snapshot(run(createScenario(PRESETS.heavy), 1800));
     expect(v.advice.some((a) => /holding areas/i.test(a))).toBe(true);
+  });
+});
+
+describe('yellow line (tender Ch. IV item 3: platform safety line monitoring)', () => {
+  it('treats the strip between the edge and the 1.8 m yellow line as no standing room', () => {
+    for (const share of Object.values(EDGE_SHARE)) {
+      expect(share).toBeGreaterThan(0.05);
+      expect(share).toBeLessThan(0.3);
+    }
+    // the island platform has two track faces, so a bigger share of it is beyond the line
+    expect(EDGE_SHARE.PF23).toBeGreaterThan(EDGE_SHARE.PF1);
+  });
+
+  it('nobody beyond the line on a light day; many at the Kumbh peak, with a warning', () => {
+    const light = snapshot(run(createScenario(PRESETS.light), 3600));
+    for (const a of light.areas.filter((q) => q.id.startsWith('PF'))) expect(a.edge).toBe(0);
+    expect(light.alerts.some((a) => a.type === 'Past the yellow line')).toBe(false);
+
+    const s = run(createScenario(PRESETS.heavy), 3600);
+    const heavy = snapshot(s);
+    const over = heavy.areas.filter((a) => a.edge >= WATCH.edgePeople);
+    expect(over.length).toBeGreaterThan(0);
+    // people beyond the line are exactly those the space behind it cannot take
+    for (const a of over) expect(a.edge).toBe(Math.round(a.people - a.cap * (1 - EDGE_SHARE[a.id])));
+    const warn = heavy.alerts.filter((a) => a.type === 'Past the yellow line');
+    expect(warn.length).toBeGreaterThan(0);
+    expect(heavy.advice[0]).toMatch(/too close to the edge/);
+    expect(Object.keys(edgeCounts(s)).sort()).toEqual(['PF1', 'PF23', 'PF4']);
+  });
+
+  it('is critical while a train is coming in, and does not repeat every few minutes', () => {
+    const v = snapshot(run(createScenario(PRESETS.heavy), 7200));
+    const warn = v.alerts.filter((a) => a.type === 'Past the yellow line');
+    expect(warn.some((a) => a.level === 'critical' && /train coming in/.test(a.note))).toBe(true);
+    // at most one plain repeat every 15 min per platform (+ one per incoming train)
+    for (const pf of ['Platform 1', 'Platform 2 / 3', 'Platform 4']) {
+      const plain = warn.filter((a) => a.location === pf && a.level !== 'critical');
+      expect(plain.length).toBeLessThanOrEqual(9);
+    }
+  });
+});
+
+describe('breakdowns and blockages (tender Ch. IV item 5)', () => {
+  it('knows every bridge, its stairs, lifts and escalators, and every gate, each with a camera', () => {
+    expect(ASSETS.filter((a) => a.kind === 'deck')).toHaveLength(3);
+    expect(ASSETS.some((a) => a.kind === 'lift')).toBe(true);
+    expect(ASSETS.some((a) => a.kind === 'esc')).toBe(true);
+    expect(ASSETS.filter((a) => a.kind === 'gate').length).toBeGreaterThan(3);
+    for (const a of ASSETS) expect(a.camera).toMatch(/^NK-/);
+    // a bridge and all its parts add up to that bridge's share
+    const fob1 = ASSETS.filter((a) => a.fob === 'FOB1' && a.kind !== 'deck').reduce((t, a) => t + a.capShare, 0);
+    expect(fob1).toBeCloseTo(ASSETS.find((a) => a.id === 'FOB1').capShare, 5);
+  });
+
+  it('a blocked bridge cuts the bridges\' capacity and says which bridge to use instead', () => {
+    const s = run(createScenario(PRESETS.moderate), 300);
+    const before = snapshot(s).flow.bridges.capPerMin;
+    reportIncident(s, 'FOB2', 'blockage');
+    const v = snapshot(s);
+    expect(v.flow.bridges.capPerMin).toBeLessThan(before * 0.7);
+    const a = v.alerts.find((q) => q.type === 'Blockage');
+    expect(a.text).toMatch(/camera NK-/);
+    expect(a.text).toMatch(/send people to FOB-/);
+    expect(v.incidents[0]).toMatchObject({ open: true, name: 'FOB-2 (whole bridge)', typeLabel: 'Blockage' });
+    expect(v.advice.some((t) => /Blockage at FOB-2/.test(t))).toBe(true);
+    expect(incidentMarks(s)).toHaveLength(1);
+  });
+
+  it('a stopped escalator points to the stairs on the same bridge; a closed gate sends people to the next gate', () => {
+    const s = run(createScenario(PRESETS.moderate), 300);
+    reportIncident(s, 'FOB1:esc:PF1', 'breakdown');
+    reportIncident(s, 'G1', 'blockage');
+    run(s, 600);
+    const v = snapshot(s);
+    expect(v.incidents.find((i) => i.asset === 'FOB1:esc:PF1').reroute).toMatch(/use the stairs next to it/);
+    expect(v.incidents.find((i) => i.asset === 'G1').reroute).toMatch(/send people to Second entry/);
+    expect(v.flow.gates.find((g) => g.id === 'G1').inPerMin).toBe(0);
+    // nobody is lost: everyone still comes in by the other gates
+    expect(v.flow.inPerMin).toBeGreaterThan(PRESETS.moderate.entryPerMin * 0.9);
+    expect(Math.abs(v.inside - (s.initial + v.entered - v.exited))).toBeLessThanOrEqual(2);
+  });
+
+  it('putting it right restores capacity and records how long it took', () => {
+    const s = run(createScenario(PRESETS.moderate), 300);
+    const before = snapshot(s).flow.bridges.capPerMin;
+    const inc = reportIncident(s, 'FOB3', 'breakdown');
+    expect(reportIncident(s, 'FOB3', 'blockage')).toBeNull(); // already reported
+    run(s, 900);
+    fixIncident(s, inc.id);
+    const v = snapshot(s);
+    expect(v.flow.bridges.capPerMin).toBe(before);
+    expect(v.incidents[0]).toMatchObject({ open: false, mins: 15 });
+    expect(v.alerts.some((a) => a.type === 'Back in service' && /15 min/.test(a.text))).toBe(true);
+    expect(incidentMarks(s)).toHaveLength(0);
+  });
+
+  it('the demo picks something different each time', () => {
+    const s = run(createScenario(PRESETS.light), 60);
+    const a = randomIncident(s);
+    const b = randomIncident(s);
+    expect(a.asset).not.toBe(b.asset);
+  });
+});
+
+describe('route / path diversion (tender Ch. IV item 3)', () => {
+  it('diverting round a blocked bridge gets much of its flow back, and says where people go', () => {
+    const s = run(createScenario(PRESETS.moderate), 300);
+    const full = snapshot(s).flow.bridges.capPerMin;
+    const inc = reportIncident(s, 'FOB2', 'blockage');
+    const blocked = snapshot(s).flow.bridges.capPerMin;
+    divertIncident(s, inc.id);
+    const v = snapshot(s);
+    expect(v.flow.bridges.capPerMin).toBeGreaterThan(blocked);
+    expect(v.flow.bridges.capPerMin).toBeLessThan(full);
+    expect(v.flow.bridges.capPerMin).toBeCloseTo(blocked + (full - blocked) * DIVERT_RECOVERY, -1);
+    expect(v.incidents[0]).toMatchObject({ diverted: true, to: { name: 'FOB-3 (whole bridge)' } });
+    expect(v.alerts.some((a) => a.type === 'Diversion in place' && /to FOB-3/.test(a.text))).toBe(true);
+    expect(v.advice.some((t) => /^Diversion in place: FOB-2/.test(t))).toBe(true);
+    expect(incidentMarks(s)[0]).toMatchObject({ diverted: true, to: { id: 'FOB3' } });
+  });
+
+  it('suggests a diversion until one is in place; only once', () => {
+    const s = run(createScenario(PRESETS.moderate), 300);
+    const inc = reportIncident(s, 'G2', 'breakdown');
+    expect(snapshot(s).advice.some((t) => /divert people — send people to/.test(t))).toBe(true);
+    divertIncident(s, inc.id);
+    divertIncident(s, inc.id);
+    expect(snapshot(s).alerts.filter((a) => a.type === 'Diversion in place')).toHaveLength(1);
+  });
+});
+
+describe('evacuation (tender Ch. IV item 3: evacuation options)', () => {
+  it('offers the whole station, every platform, the bridges and the halls', () => {
+    expect(EVAC_AREAS.map((a) => a.id)).toEqual(['STATION', 'PF1', 'PF23', 'PF4', 'FOB', 'HALL']);
+  });
+
+  for (const area of ['PF23', 'FOB', 'HALL', 'STATION']) {
+    it(`clears ${area}, keeps everyone counted, and lets life return to normal after`, () => {
+      const s = run(createScenario(PRESETS.heavy), 900);
+      startEvacuation(s, area);
+      let v = snapshot(s);
+      expect(v.evac).toMatchObject({ area, active: true, cleared: false });
+      expect(v.evac.start).toBeGreaterThan(100);
+      expect(v.evac.exits.length).toBeGreaterThan(0);
+      expect(v.advice[0]).toMatch(/^Evacuating/);
+      expect(v.alerts.find((a) => a.type === 'Evacuation started').text).toMatch(/Estimated time to clear: \d+–\d+ min/);
+      expect(evacMark(s).exits.length).toBe(v.evac.exits.length);
+      run(s, 30 * 60);
+      v = snapshot(s);
+      expect(v.evac.cleared).toBe(true);
+      expect(v.alerts.some((a) => a.type === 'Area clear')).toBe(true);
+      expect(Math.abs(v.inside - (s.initial + v.entered - v.exited))).toBeLessThanOrEqual(2);
+      endEvacuation(s);
+      const trains = s.trainsArrived;
+      run(s, 1200);
+      v = snapshot(s);
+      expect(v.evac.active).toBe(false);
+      expect(v.holdEntry).toBe(false);
+      expect(s.trainsArrived).toBeGreaterThan(trains);
+      expect(evacMark(s)).toBeNull();
+    });
+  }
+
+  it('holds the evacuated platform\'s trains outside', () => {
+    const s = run(createScenario(PRESETS.heavy), 600);
+    startEvacuation(s, 'PF1');
+    run(s, 1800);
+    const pf1 = s.trains.filter((t) => t.platform === 'PF1' && t.done && t.tArr > 600);
+    expect(pf1).toHaveLength(0);
+    expect(snapshot(s).evac.heldTrains).toBeGreaterThan(0);
+  });
+});
+
+describe('VMS / AI analytics alerts (tender Ch. IV items 6, 8, 9; scripted demo)', () => {
+  it('has a camera for every analytic the tender names, of a type that runs it', () => {
+    for (const [kind, k] of Object.entries(AI_KINDS)) {
+      const cams = camerasFor(kind);
+      expect(cams.length).toBeGreaterThan(0);
+      for (const c of cams) expect(k.types).toContain(c.type);
+    }
+    expect(camerasFor('intrusion').every((c) => /^(PF|STB|YD|LCR)/.test(c.zone))).toBe(true);
+    expect(camerasFor('face').every((c) => c.type === 'F')).toBe(true);
+  });
+
+  it('an alert goes into the alerts and onto the model, and leaves the model when done', () => {
+    const s = run(createScenario(PRESETS.moderate), 120);
+    const ev = sendAiEvent(s, 'fallen');
+    let v = snapshot(s);
+    expect(v.ai.open).toBe(1);
+    const a = v.alerts.find((q) => q.type === 'AI · Fallen person');
+    expect(a.level).toBe('critical');
+    expect(a.text).toMatch(new RegExp(`Camera ${ev.camId}`));
+    expect(a.action).toBe(AI_KINDS.fallen.action);
+    expect(aiMarks(s)).toHaveLength(1);
+    closeAiEvent(s, ev.id);
+    v = snapshot(s);
+    expect(v.ai.open).toBe(0);
+    expect(v.ai.events[0].status).toBe('done');
+    expect(aiMarks(s)).toHaveLength(0);
+  });
+
+  it('the automatic stream sends a mix every few minutes, the same each run', () => {
+    const go = () => {
+      const s = createScenario(PRESETS.light);
+      setAiAuto(s, true);
+      run(s, 3600);
+      return snapshot(s).ai.events.map((e) => `${e.kind}@${e.camId}`);
+    };
+    const a = go();
+    expect(a.length).toBeGreaterThanOrEqual(8);
+    expect(a.length).toBeLessThanOrEqual(25);
+    expect(new Set(a.map((x) => x.split('@')[0])).size).toBeGreaterThan(3);
+    expect(go()).toEqual(a);
+  });
+
+  it('a watchlist match names a generated demo profile, never a person', () => {
+    const s = createScenario(PRESETS.light);
+    const ev = sendAiEvent(s, 'face');
+    expect(ev.text).toMatch(/demo profile, generated/);
+    expect(ev.text).toMatch(/profile W-\d{4}/);
   });
 });

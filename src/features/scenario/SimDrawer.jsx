@@ -1,16 +1,22 @@
 import { useEffect, useState } from 'react';
 import { GATES } from '../../data/gates.js';
-import { ASSUMPTIONS, FOCUS_AREAS, HOLDING, LEVEL_TEXT, levelOf, TRAIN_KINDS, WATCH } from '../../domain/crowdScenario.js';
+import { ASSUMPTIONS, FOCUS_AREAS, HOLDING, levelOf, TRAIN_KINDS, WATCH } from '../../domain/crowdScenario.js';
 import { useAppStore } from '../../store/useAppStore.js';
 import { Icon } from '../../ui/icons.jsx';
-import { openReport } from './report.js';
+import { printReport } from './report.js';
 import { HoldingCard } from './HoldingCard.jsx';
+import { approachFlows } from '../../domain/approaches.js';
+import { AllStations } from '../network/AllStations.jsx';
+import { OpenAiAlerts } from './AiAlerts.jsx';
+import { EvacBanner } from './Evacuation.jsx';
+import { OpenIncidents } from './Incidents.jsx';
 import { openSummaryWindow } from './summaryLink.js';
 
 const fmt = (n) => Math.round(n).toLocaleString('en-IN');
 
 const TABS = [
   { id: 'alerts', label: 'Alerts' },
+  { id: 'stations', label: 'Stations' },
   { id: 'entries', label: 'Entries' },
   { id: 'exits', label: 'Exits' },
   { id: 'inside', label: 'Inside' },
@@ -50,6 +56,7 @@ function FlowView({ flow }) {
   const go = useAppStore((s) => s.setCurrentRegion);
   const b = flow.bridges;
   const share = (n) => Math.round((n / Math.max(1, b.capPerMin)) * 100);
+  const roads = approachFlows(Object.fromEntries(flow.gates.map((g) => [g.id, g.inPerMin])));
   return (
     <>
       <div className={`flow-state ${b.twoWay ? 'warn' : ''}`}>
@@ -67,8 +74,8 @@ function FlowView({ flow }) {
         <thead>
           <tr>
             <th>{b.name}</th>
-            <th className="n">People / min</th>
-            <th className="n">Of capacity</th>
+            <th className="n">A minute</th>
+            <th className="n">How busy</th>
           </tr>
         </thead>
         <tbody>
@@ -118,8 +125,8 @@ function FlowView({ flow }) {
         <thead>
           <tr>
             <th>Entry / exit</th>
-            <th className="n">Coming in / min</th>
-            <th className="n">Going out / min</th>
+            <th className="n">In a minute</th>
+            <th className="n">Out a minute</th>
           </tr>
         </thead>
         {SIDES.map((side) => (
@@ -146,9 +153,35 @@ function FlowView({ flow }) {
           </tr>
         </tfoot>
       </table>
+      {roads.length ? (
+        <table className="dt flow-t">
+          <thead>
+            <tr>
+              <th>Arriving by road</th>
+              {roads[0].ends.map((e) => (
+                <th key={e.end} className="n">
+                  From {e.end}, a minute
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {roads.map((r) => (
+              <tr key={r.road}>
+                <td>{r.road}</td>
+                {r.ends.map((e) => (
+                  <td key={e.end} className="n">
+                    {fmt(e.perMin)}
+                  </td>
+                ))}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      ) : null}
       <p className="dr-foot">
-        People per minute over the last minute (simulated). Turn on the <b>Flow</b> layer to see the arrows on the 3D model. Two-way crowding is flagged when both directions are busy at once
-        (each over {Math.round(WATCH.twoWayShare * 100)}% and together over {Math.round(WATCH.twoWayTotal * 100)}% of the bridges' capacity — assumption, not verified).
+        Simulated, people a minute. Switch on <b>Flow</b> in the layers to see the arrows on the model. On each road, people are shared equally between its two ends. The route
+        from the Ghat is added when the State Government sends it.
       </p>
     </>
   );
@@ -201,7 +234,7 @@ function GateTable({ rows, total, countLabel, trainRow }) {
 /**
  * Right-side drawer for the crowd simulation, full window height: alerts timeline, entries,
  * exits, people inside by area and the trains timeline. Opens from the header counters and the
- * bell; can be widened.
+ * bell. Half the screen wide; the enlarge button makes it the full screen width.
  */
 export function SimDrawer() {
   const view = useAppStore((s) => s.scenario.drawer);
@@ -238,13 +271,13 @@ export function SimDrawer() {
           <h3>Crowd simulation</h3>
           <small>{v ? `Simulated · ${v.clock}` : 'Simulated · not running'}</small>
         </div>
-        <button type="button" className="ibtn" title="Report: print or save as PDF" aria-label="Open the printable report" disabled={!v} onClick={() => openReport(v)}>
+        <button type="button" className="ibtn" title="Print the crowd report (or save it as PDF)" aria-label="Print the crowd report" disabled={!v} onClick={() => printReport(v)}>
           <Icon name="print" />
         </button>
         <button type="button" className="ibtn" title="Summary for decision makers: opens in a new window, read only" aria-label="Open the decision-maker summary in a new window" onClick={openSummaryWindow}>
           <Icon name="eye" />
         </button>
-        <button type="button" className="ibtn" title={wide ? 'Narrow' : 'Widen'} aria-label={wide ? 'Narrow the panel' : 'Widen the panel'} onClick={() => setWide(!wide)}>
+        <button type="button" className="ibtn" title={wide ? 'Back to half the screen' : 'Full screen width'} aria-label={wide ? 'Make the panel half the screen' : 'Make the panel the full screen width'} onClick={() => setWide(!wide)}>
           <Icon name={wide ? 'collapse' : 'expand'} />
         </button>
         <button
@@ -272,10 +305,13 @@ export function SimDrawer() {
       </nav>
 
       <div className="dr-body">
+        {v ? <EvacBanner evac={v.evac} onShow={v.evac?.area === 'STATION' ? () => go(null) : () => go(ZONE_OF_AREA[v.evac.area] ?? null)} /> : null}
         {!v ? (
           <p className="dr-empty">Start a simulation from the Simulation menu in the header to see entries, exits, people inside, trains and alerts here.</p>
         ) : null}
 
+        {v && view === 'alerts' ? <OpenIncidents incidents={v.incidents} /> : null}
+        {v && view === 'alerts' ? <OpenAiAlerts ai={v.ai} /> : null}
         {v && view === 'alerts' ? (
           v.alerts.length ? (
             <table className="dt alerts-t">
@@ -290,7 +326,7 @@ export function SimDrawer() {
               </thead>
               <tbody>
                 {v.alerts.map((a) => {
-                  const zone = a.area ? (ZONE_OF_AREA[a.area] ?? null) : null;
+                  const zone = a.zone ?? (a.area ? (ZONE_OF_AREA[a.area] ?? null) : null);
                   return (
                     <tr
                       key={a.id}
@@ -308,7 +344,7 @@ export function SimDrawer() {
                         <b className="ty">{a.type}</b>
                         <small>
                           {a.location}
-                          {a.pct == null && a.note ? ` · ${a.note}` : ''}
+                          {a.note ? ` · ${a.note}` : ''}
                         </small>
                       </td>
                       <td className="n">{a.pct != null ? fmt(a.people) : '—'}</td>
@@ -336,12 +372,12 @@ export function SimDrawer() {
               <thead>
                 <tr>
                   <th>Area</th>
-                  <th className="n">Capacity</th>
-                  <th className="n">Now</th>
-                  <th className="n" title="Average time people spend here. On platforms: how long people have been waiting for their train.">
-                    Time here
+                  <th className="n">Room for</th>
+                  <th className="n">People</th>
+                  <th className="n" title="How long people spend here. On platforms: how long people have been waiting for their train.">
+                    Waiting
                   </th>
-                  <th className="n">Occupancy</th>
+                  <th className="n">How full</th>
                 </tr>
               </thead>
               <tbody>
@@ -354,6 +390,11 @@ export function SimDrawer() {
                     <td className="n occ">
                       <span className={`pc lv-${a.level}`}>{a.pct}%</span>
                       <Fill pct={a.pct} />
+                      {a.edge >= WATCH.edgePeople ? (
+                        <small className="edge-note" title="People standing between the yellow line and the platform edge">
+                          ⚠ {fmt(a.edge)} too close to the edge
+                        </small>
+                      ) : null}
                     </td>
                   </tr>
                 ))}
@@ -372,11 +413,8 @@ export function SimDrawer() {
               </tfoot>
             </table>
             <p className="dr-foot">
-              {LEVEL_TEXT[v.level]}
-              {v.next ? ` · Next train ${v.next.name}, ${v.next.inMin ? `in ${v.next.inMin} min` : 'arriving'}: ${fmt(v.next.alight)} getting off, platform will be ${v.next.projectedPct}% full.` : ''}
-              <br />
-              Capacity: {ASSUMPTIONS.personsPerM2} person per m² of walkable area (assumption, not verified). A long-wait alert is raised when {WATCH.longWaitPeople}+ people
-              wait over {WATCH.longWaitMin} min.
+              Room for: {ASSUMPTIONS.personsPerM2} person per m² (a planning figure). Too close to the edge: people standing between the yellow line and the platform edge.
+              Long-wait alert: {WATCH.longWaitPeople} or more people waiting over {WATCH.longWaitMin} min.
             </p>
             {v.holding ? (
               <section className="dr-hold" aria-label="Holding areas">
@@ -392,6 +430,7 @@ export function SimDrawer() {
         ) : null}
 
         {v && view === 'flow' ? <FlowView flow={v.flow} /> : null}
+        {v && view === 'stations' ? <AllStations /> : null}
 
         {v && view === 'trains' ? (
           <>
