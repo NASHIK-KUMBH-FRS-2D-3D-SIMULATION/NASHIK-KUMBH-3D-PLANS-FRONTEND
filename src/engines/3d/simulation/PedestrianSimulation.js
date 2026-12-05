@@ -105,21 +105,36 @@ function nashikJourneys(journeys) {
   }
 
   // Forecourt: in from Station Road through the main entrance doorway into the concourse (and
-  // out again), in to the second entry, and between the back-side parking and the PF-1 exit
-  for (const [x, a, b, n] of [
-    [-13, 452, 318, 8],
-    [-100, 452, 336, 4],
-    [127, 346, 286, 2],
-  ]) {
-    journeys.push({
-      pts: [
-        [x, a, 0.1],
-        [x, b, 0.1],
+  // out again) — straight across, or from the second-entry side of the road along the building
+  // front to the doorway (the other halls are glazed, with no way in from the forecourt) — and
+  // between the back-side parking and the PF-1 exit
+  for (const [pts, n] of [
+    [
+      [
+        [-13, 452, 0.1],
+        [-13, 318, 0.1],
       ],
-      col: AREA_COLORS.FRONT,
-      n,
-      back: 1,
-    });
+      8,
+    ],
+    [
+      [
+        [-71, 452, 0.1],
+        [-71, 342, 0.1],
+        [-30, 340, 0.1],
+        [-15, 333, 0.1],
+        [-15, 318, 0.1],
+      ],
+      4,
+    ],
+    [
+      [
+        [127, 346, 0.1],
+        [127, 286, 0.1],
+      ],
+      2,
+    ],
+  ]) {
+    journeys.push({ pts: /** @type {[number, number, number][]} */ (pts), col: AREA_COLORS.FRONT, n, back: 1 });
   }
 }
 

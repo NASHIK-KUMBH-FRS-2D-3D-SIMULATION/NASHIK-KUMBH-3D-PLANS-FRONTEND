@@ -245,11 +245,12 @@ export const scenarioRunner = {
     }
     // Modelled crowd density of each area, persons per m² (for the heat map)
     const density = Object.fromEntries(sim.areas.map((a) => [a.id, counts[a.id] / Math.max(1, a.m2)]));
-    // Holding areas: filled in proportion to the people held there
+    // Holding areas: pilgrims always queue through them while the simulation runs (a light
+    // crowd), filling up in proportion to the people held there when holding is in use
     const H = sim.hold;
     if (H) {
       load.HOLD = H.people / H.cap;
-      cover.HOLD = Math.min(0.92, load.HOLD);
+      cover.HOLD = Math.min(0.92, Math.max(COVER.light * 0.7, load.HOLD));
       density.HOLD = H.people / Math.max(1, HOLDING.m2);
     }
     // People per minute at each gate and both ways on the bridges (for the 3D flow arrows)

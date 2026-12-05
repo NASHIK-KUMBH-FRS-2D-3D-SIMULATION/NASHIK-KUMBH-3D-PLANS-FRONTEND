@@ -141,6 +141,27 @@ const bump = (v, m, s) => {
  * stride of the 0.44 reference); a shorter stride takes more cycles over the same distance, so the
  * feet stay planted instead of sliding.
  */
+/**
+ * Natural walking speed (m/s) of each passenger type, as people walk through a station: young
+ * people briskly, a traveller with a suitcase or a woman in a saree more steadily, pilgrims at an
+ * easy pace, older people slowly. Each person varies a little round it.
+ */
+export const WALK_SPEED = Object.freeze({
+  commuter: 1.38,
+  young: 1.42,
+  student: 1.35,
+  traveller: 1.15,
+  kurta: 1.25,
+  salwar: 1.2,
+  saree: 1.12,
+  pilgrim: 1.1,
+  elderMan: 0.82,
+  elderWoman: 0.78,
+});
+
+/** This passenger's own walking speed (m/s). */
+export const walkSpeedFor = (dress, seed) => (WALK_SPEED[dress?.type] ?? 1.25) * (0.92 + frac(seed >>> 0, 97) * 0.16);
+
 export const cycleScale = (dress) =>
   dress?.walk?.cycleDist ? 1.45 / dress.walk.cycleDist : 0.44 / Math.max(0.2, dress?.walk?.stride ?? 0.44);
 
@@ -410,6 +431,68 @@ function buildRestMeta(root) {
   return meta;
 }
 
+/**
+ * Relaxed hand: how far each finger joint (knuckle, middle, tip) and the thumb fold towards the
+ * palm, as a hand hangs or swings loosely (more towards the little finger). The models' rest pose
+ * has every finger straight and spread, which reads as stiff and robotic.
+ */
+const FINGER_CURL = {
+  Index: [0.22, 0.32, 0.22],
+  Middle: [0.3, 0.42, 0.26],
+  Ring: [0.36, 0.48, 0.28],
+  Pinky: [0.42, 0.52, 0.3],
+  Thumb: [0.08, 0.2, 0.18],
+};
+
+/**
+ * Per finger bone: rest rotation and the local axis that folds it towards the palm (from the
+ * rest pose: palm normal from the knuckle line and finger direction, palms facing down).
+ * @param {THREE.Object3D} root
+ */
+function buildHandMeta(root) {
+  root.updateMatrixWorld(true);
+  const bones = {};
+  root.traverse((o) => {
+    if (o.isBone) bones[o.name] = o;
+  });
+  const wp = (n) => bones[n]?.getWorldPosition(new THREE.Vector3());
+  const meta = { fingers: {}, palm: {} };
+  const qW = new THREE.Quaternion();
+  for (const side of ['Left', 'Right']) {
+    const i1 = wp(`${side}HandIndex1`);
+    const p1 = wp(`${side}HandPinky1`);
+    const m1 = wp(`${side}HandMiddle1`);
+    const m4 = wp(`${side}HandMiddle4`);
+    if (!i1 || !p1 || !m1 || !m4) continue;
+    const palm = new THREE.Vector3().crossVectors(p1.sub(i1), m4.sub(m1)).normalize();
+    if (palm.y > 0) palm.negate();
+    const hand = bones[`${side}Hand`];
+    if (hand) meta.palm[side] = palm.clone().applyQuaternion(hand.getWorldQuaternion(qW).invert());
+    for (const [finger, curl] of Object.entries(FINGER_CURL)) {
+      for (let k = 1; k <= 3; k++) {
+        const bone = bones[`${side}Hand${finger}${k}`];
+        const tip = wp(`${side}Hand${finger}${k + 1}`);
+        if (!bone || !tip) continue;
+        const dir = tip.sub(bone.getWorldPosition(new THREE.Vector3()));
+        const axis = new THREE.Vector3().crossVectors(dir, palm);
+        if (axis.lengthSq() < 1e-10) continue;
+        bone.getWorldQuaternion(qW);
+        axis.normalize().applyQuaternion(qW.invert());
+        meta.fingers[bone.name] = { restQ: bone.quaternion.clone(), axis, curl: curl[k - 1], right: side === 'Right' };
+      }
+    }
+  }
+  return meta;
+}
+
+/** A stable small number from an outfit (each baked crowd figure stands its own way). */
+function dressHash(dress) {
+  const s = JSON.stringify(dress ?? '');
+  let h = 7;
+  for (let i = 0; i < s.length; i++) h = (Math.imul(h, 31) + s.charCodeAt(i)) >>> 0;
+  return h % 1000;
+}
+
 export class HumanModelPool {
   /**
    * @param {Record<string, THREE.Group>} groups
@@ -427,6 +510,8 @@ export class HumanModelPool {
 
     /** @type {{ man: any[], womanA: any[], womanB: any[], rbMan: any[] }} */
     this.slots = { man: [], womanA: [], womanB: [], rbMan: [] };
+    /** Finger bones of each rig (relaxed hands). */
+    this.handMeta = {};
     /** Sticky slot lookup so a person keeps the same figure between frames. @type {Map<string, any>} */
     this.sticky = new Map();
     this.usedThisFrame = new Set();
@@ -491,6 +576,7 @@ export class HumanModelPool {
           }
         });
         const restMeta = buildRestMeta(template);
+        this.handMeta[key] = buildHandMeta(template);
         const body = measure(template);
         const armTuck = key === 'man' ? -0.44 : -0.5;
         const count = POOL_COUNTS[key];
@@ -690,15 +776,18 @@ export class HumanModelPool {
       0.45
     );
     accMat.long = fabric();
+    // Kurta / kameez / kurti skirt: straight and close-fitting to just above the knee (a gentle
+    // flare only), following the legs moderately so the hem moves with the stride without tenting
     acc.long = garment(
       [
-        [0.215, B.kneeY - 0.04],
-        [0.19, B.hipsY - 0.1],
-        [0.165, B.waistY],
+        [0.19, B.kneeY + 0.03],
+        [0.182, (B.hipsY + B.kneeY) / 2],
+        [0.172, B.hipsY - 0.08],
+        [0.162, B.waistY],
       ],
       accMat.long,
       'Garment_Long',
-      0.85,
+      0.55,
       0
     );
 
@@ -710,21 +799,20 @@ export class HumanModelPool {
         24
       );
       accMat.pallu = fabric();
-      acc.pallu = attach('Spine2', new THREE.Mesh(ribbon(pallu, 0.3, (i) => out(i, pallu)), accMat.pallu));
+      acc.pallu = attach('Spine2', new THREE.Mesh(ribbon(pallu, 0.24, (i) => out(i, pallu)), accMat.pallu));
+      // Dupatta worn as a stole over the left shoulder, hanging close to the body front and back
       const dup = smoothPath(
         [
-          V(0.13, B.waistY + 0.04, B.hipsZ + 0.12),
-          V(0.14, sy - 0.06, B.hipsZ + 0.11),
-          V(0.12, sy + 0.04, B.hipsZ - 0.01),
-          V(0, sy - 0.06, B.hipsZ - 0.14),
-          V(-0.12, sy + 0.04, B.hipsZ - 0.01),
-          V(-0.14, sy - 0.06, B.hipsZ + 0.11),
-          V(-0.13, B.waistY + 0.04, B.hipsZ + 0.12),
+          V(-0.075, B.waistY + 0.02, B.hipsZ + 0.115),
+          V(-0.1, B.chestY, B.hipsZ + 0.125),
+          V(-0.125, sy + 0.04, B.hipsZ + 0.01),
+          V(-0.11, B.chestY, B.hipsZ - 0.12),
+          V(-0.085, B.waistY - 0.04, B.hipsZ - 0.13),
         ],
-        32
+        24
       );
-      accMat.dupatta = fabric({ transparent: true, opacity: 0.9 });
-      acc.dupatta = attach('Spine2', new THREE.Mesh(ribbon(dup, 0.2, (i) => out(i, dup)), accMat.dupatta));
+      accMat.dupatta = fabric();
+      acc.dupatta = attach('Spine2', new THREE.Mesh(ribbon(dup, 0.15, (i) => out(i, dup)), accMat.dupatta));
       // Braid down the back from the head
       const braid = new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.018, 0.42, 8), new THREE.MeshStandardMaterial({ color: 0x17110d, roughness: 0.7 }));
       braid.position.set(0, B.headY - 0.22, B.headZ - 0.1);
@@ -930,7 +1018,7 @@ export class HumanModelPool {
     const root = slot.root;
     const out = [];
     for (const pose of poses) {
-      this._poseSlot(slot, pose.ph, pose.mode, 0, 7);
+      this._poseSlot(slot, pose.ph, pose.mode, 0, dressHash(dress));
       root.updateMatrixWorld(true);
       if (slot.acc.suitcase.visible) {
         this._placeSuitcase(slot);
@@ -998,7 +1086,7 @@ export class HumanModelPool {
     const Rinv = new THREE.Matrix4();
     const m = new THREE.Matrix4();
     const pose = (p) => {
-      this._poseSlot(slot, p.ph, p.mode, p.t ?? 0, 7);
+      this._poseSlot(slot, p.ph, p.mode, p.t ?? 0, dressHash(dress));
       if (slot.acc.suitcase.visible) this._placeSuitcase(slot);
       root.updateMatrixWorld(true);
       Rinv.copy(root.matrixWorld);
@@ -1210,16 +1298,18 @@ export class HumanModelPool {
     if (this.usedThisFrame.size >= this.maxActive) return false;
 
     const seed = seedOf(p.id, p.hash);
-    // About one man in three walking or standing is a Rocketbox person (seated men stay dressed)
-    const rb = p.kind === 'man' && p.mode !== 'sit' && this.slots.rbMan.length > 0 && seed % 3 === 0;
-    const primaryKey = rb ? 'rbMan' : p.kind === 'man' ? 'man' : seed % 2 === 0 ? 'womanA' : 'womanB';
+    // The passenger's own look when the crowd gives one (the same person drawn further off),
+    // otherwise about one man in three walking or standing is a Rocketbox person
+    const [lookRig, lookAvatar] = p.look?.rig?.split('#') ?? [];
+    const rb = lookRig ? lookRig === 'rbMan' && this.slots.rbMan.length > 0 : p.kind === 'man' && p.mode !== 'sit' && this.slots.rbMan.length > 0 && seed % 3 === 0;
+    const primaryKey = lookRig && this.slots[lookRig]?.length ? lookRig : rb ? 'rbMan' : p.kind === 'man' ? 'man' : seed % 2 === 0 ? 'womanA' : 'womanB';
     const altKey = primaryKey === 'womanA' ? 'womanB' : primaryKey === 'womanB' ? 'womanA' : primaryKey === 'rbMan' ? 'man' : null;
 
     let slot = this.sticky.get(p.id);
     if (slot && this.usedThisFrame.has(slot)) slot = null;
     if (!slot || (slot.key !== primaryKey && slot.key !== altKey)) {
       // A Rocketbox man is the avatar his own seed picks (so all of them appear), if it is free
-      const want = rb ? seed % RB_MEN.length : -1;
+      const want = rb ? (lookAvatar != null ? Number(lookAvatar) : seed % RB_MEN.length) : -1;
       slot = (rb && this.slots.rbMan.find((s) => s.avatar === want && !this.usedThisFrame.has(s) && !s.ownerId))
         || this.slots[primaryKey].find((s) => !this.usedThisFrame.has(s) && !s.ownerId)
         || this.slots[primaryKey].find((s) => !this.usedThisFrame.has(s))
@@ -1232,7 +1322,7 @@ export class HumanModelPool {
       slot.ownerId = p.id;
       slot.seed = seed;
       this.sticky.set(p.id, slot);
-      slot.dress = dressFor(p.kind === 'man' ? 'man' : p.kind, seed);
+      slot.dress = p.look?.dress ?? dressFor(p.kind === 'man' ? 'man' : p.kind, seed);
       this._dress(slot, slot.dress);
     }
 
@@ -1285,11 +1375,13 @@ export class HumanModelPool {
     slot.acc.suitcase.position.x -= 0.1; // clear of the hip and the drape
   }
 
-  /** Add a forward bend (about body +X) to bone `name` on top of its current pose. */
-  _turn(slot, name, aX) {
+  /** Add a bend about body +X (and optionally +Z) to bone `name` on top of its current pose. */
+  _turn(slot, name, aX, aZ = 0) {
     const bone = slot.bones[name];
     const m = slot.restMeta[name];
-    if (bone && m) bone.quaternion.multiply(this._q1.setFromAxisAngle(m.axX, aX));
+    if (!bone || !m) return;
+    if (aX) bone.quaternion.multiply(this._q1.setFromAxisAngle(m.axX, aX));
+    if (aZ) bone.quaternion.multiply(this._q1.setFromAxisAngle(m.axZ, aZ));
   }
 
   /** Rotate bone `name` relative to rest pose by `aX` around body +X, `aY` around +Y, `aZ` around +Z. */
@@ -1304,6 +1396,69 @@ export class HumanModelPool {
   }
 
   _poseSlot(slot, ph, mode, t, hash) {
+    this._poseBody(slot, ph, mode, t, hash);
+    if (!slot.rb) this._relaxHands(slot, mode, hash);
+  }
+
+  /** Fingers loosely folded (a firmer grip on the suitcase handle), a little different per person. */
+  _relaxHands(slot, mode, hash) {
+    const meta = this.handMeta[slot.key];
+    if (!meta) return;
+    if (mode !== 'sit') this._palmsIn(slot, meta.palm);
+    const k = 0.85 + ((hash * 0.618) % 1) * 0.3;
+    const grip = slot.dress?.carry === 'suitcase' && mode !== 'sit';
+    for (const [name, m] of Object.entries(meta.fingers)) {
+      const bone = slot.allBones[name];
+      if (!bone) continue;
+      const a = m.curl * (m.right && grip ? 2.6 : mode === 'sit' ? 1.25 : k);
+      bone.quaternion.copy(m.restQ).multiply(this._q1.setFromAxisAngle(m.axis, Math.min(a, 1.4)));
+    }
+  }
+
+  /**
+   * Turn each hanging hand so its palm faces the thigh, as a relaxed arm does (the rest pose
+   * leaves palms facing forward, which looks posed): a twist about the forearm, shared between
+   * forearm and wrist so the skin does not wring.
+   */
+  _palmsIn(slot, palm) {
+    const hips = slot.allBones.Hips;
+    if (!hips) return;
+    slot.root.updateMatrixWorld(true);
+    const centre = hips.getWorldPosition(this._v1);
+    const fp = new THREE.Vector3();
+    const hp = new THREE.Vector3();
+    const axis = new THREE.Vector3();
+    const pw = new THREE.Vector3();
+    const want = new THREE.Vector3();
+    const qa = new THREE.Quaternion();
+    const qb = new THREE.Quaternion();
+    for (const side of ['Left', 'Right']) {
+      const fore = slot.allBones[`${side}ForeArm`];
+      const hand = slot.allBones[`${side}Hand`];
+      if (!fore || !hand || !palm[side]) continue;
+      fore.getWorldPosition(fp);
+      hand.getWorldPosition(hp);
+      axis.subVectors(hp, fp).normalize();
+      pw.copy(palm[side]).applyQuaternion(hand.getWorldQuaternion(qa));
+      want.set(centre.x - hp.x, 0, centre.z - hp.z);
+      // Project both on the plane across the forearm
+      pw.addScaledVector(axis, -pw.dot(axis));
+      want.addScaledVector(axis, -want.dot(axis));
+      if (pw.lengthSq() < 1e-6 || want.lengthSq() < 1e-6) continue;
+      pw.normalize();
+      want.normalize();
+      const th = THREE.MathUtils.clamp(Math.atan2(axis.dot(qb.set(0, 0, 0, 1) && this._v2.crossVectors(pw, want)), pw.dot(want)), -1.5, 1.5);
+      // Forearm share: about the forearm's own long axis (expressed in its frame)
+      fore.getWorldQuaternion(qa);
+      const handW = hand.getWorldQuaternion(qb);
+      fore.quaternion.multiply(this._q1.setFromAxisAngle(this._v2.copy(axis).applyQuaternion(qa.invert()), th * 0.55));
+      // Wrist share: the hand's world rotation after the forearm turn, then the rest of the twist
+      handW.premultiply(this._q1.setFromAxisAngle(axis, th * 0.55));
+      hand.quaternion.multiply(this._q1.setFromAxisAngle(this._v2.copy(axis).applyQuaternion(handW.invert()), th * 0.45));
+    }
+  }
+
+  _poseBody(slot, ph, mode, t, hash) {
     const { Hips } = slot.bones;
     const hMeta = slot.restMeta.Hips;
     if (slot.rb) {
@@ -1326,6 +1481,7 @@ export class HumanModelPool {
       this._rot(slot, 'Hips', 0, 0, 0);
       this._rot(slot, 'Spine', -0.06 - W.stoop * 0.5, 0, 0);
       this._rot(slot, 'Spine1', -0.04, 0, 0);
+      for (const b of ['Spine2', 'Neck', 'LeftShoulder', 'RightShoulder']) this._rot(slot, b, 0, 0, 0);
       this._rot(slot, 'Head', 0.04, look, 0);
       // Thighs forward ~85 deg, knees bent ~85 deg down
       this._rot(slot, 'LeftUpLeg', -1.46, 0.06, 0);
@@ -1343,25 +1499,42 @@ export class HumanModelPool {
     }
 
     if (mode === 'stand') {
-      const sway = Math.sin(t * 0.8 + hash) * 0.012;
+      // Relaxed standing: weight settled on one leg (chosen per person), that hip pushed out a
+      // little, the other knee soft, pelvis and shoulders gently counter-tilted, slow breathing,
+      // a small sway and glances around; the arms hang loosely and not mirror-alike. All motions
+      // repeat within one idle loop (multiples of 0.2 rad/s).
+      const side = hash % 2 ? 1 : -1; // +1: weight on the left leg
+      const w = side * (0.75 + 0.25 * Math.sin(t * 0.2 + hash));
+      const sway = Math.sin(t * 0.8 + hash) * 0.008;
+      const breath = Math.sin(t * 1.6 + hash);
       const look = 0.22 * Math.sin(t * 0.4 + hash * 1.7);
+      const lean = 0.02 * Math.sin(t * 0.6 + hash * 0.7);
       if (Hips && hMeta) {
-        Hips.position.set(hMeta.restPos.x + sway, hMeta.restPos.y, hMeta.restPos.z);
+        Hips.position.set(hMeta.restPos.x + w * 0.028 + sway, hMeta.restPos.y - 0.008 - Math.abs(w) * 0.004, hMeta.restPos.z);
       }
-      this._rot(slot, 'Hips', 0, 0, sway * 0.6);
-      this._rot(slot, 'Spine', W.stoop * 0.8, look * 0.2, -sway * 0.4);
-      this._rot(slot, 'Spine1', W.stoop * 0.4, 0, 0);
-      this._rot(slot, 'Head', 0.02 * Math.sin(t * 0.6 + hash) - W.stoop * 0.6, look, 0);
-      this._rot(slot, 'LeftUpLeg', 0, 0, 0.02);
-      this._rot(slot, 'RightUpLeg', 0, 0, -0.02);
-      this._rot(slot, 'LeftLeg', 0.04, 0, 0);
-      this._rot(slot, 'RightLeg', 0.04, 0, 0);
-      this._rot(slot, 'LeftFoot', 0, 0, 0);
-      this._rot(slot, 'RightFoot', 0, 0, 0);
-      this._rot(slot, 'LeftArm', -0.06, 0, tuck);
-      this._rot(slot, 'RightArm', suitcase ? 0 : -0.06, 0, -tuck * (suitcase ? 1.08 : 1));
-      this._rot(slot, 'LeftForeArm', -0.18 - 0.05 * Math.sin(t * 0.6 + hash), 0, 0);
-      this._rot(slot, 'RightForeArm', suitcase ? -0.04 : -0.18 + 0.05 * Math.sin(t * 0.6 + hash), 0, 0);
+      this._rot(slot, 'Hips', 0, w * 0.05, -w * 0.045);
+      this._rot(slot, 'Spine', W.stoop * 0.8 + lean, look * 0.15 - w * 0.03, w * 0.03);
+      this._rot(slot, 'Spine1', W.stoop * 0.4 - 0.008 * breath, look * 0.1, w * 0.018);
+      this._rot(slot, 'Spine2', -0.006 * breath, 0, w * 0.01);
+      this._rot(slot, 'Neck', 0.02, look * 0.3, -w * 0.02);
+      this._rot(slot, 'Head', 0.02 * Math.sin(t * 0.6 + hash) - W.stoop * 0.6, look * 0.7, -w * 0.02);
+      // Stance leg straight under the shifted hip; free leg a touch forward and out, knee soft
+      const stanceL = w > 0;
+      const free = Math.abs(w);
+      this._rot(slot, 'LeftUpLeg', stanceL ? 0 : -0.1 * free, stanceL ? 0 : 0.06, stanceL ? 0.045 * free : 0.07 * free);
+      this._rot(slot, 'RightUpLeg', stanceL ? -0.1 * free : 0, stanceL ? -0.06 : 0, stanceL ? -0.07 * free : -0.045 * free);
+      this._rot(slot, 'LeftLeg', stanceL ? 0.02 : 0.2 * free, 0, 0);
+      this._rot(slot, 'RightLeg', stanceL ? 0.2 * free : 0.02, 0, 0);
+      this._rot(slot, 'LeftFoot', stanceL ? 0 : -0.06 * free, stanceL ? 0 : 0.12, 0);
+      this._rot(slot, 'RightFoot', stanceL ? -0.06 * free : 0, stanceL ? 0 : -0.12, 0);
+      // Arms hang loosely, slightly forward, elbows softly bent by different amounts
+      const swing = 0.02 * Math.sin(t * 0.6 + hash);
+      this._rot(slot, 'LeftShoulder', 0, 0, -0.03 * breath * 0.3 + w * 0.02);
+      this._rot(slot, 'RightShoulder', 0, 0, -0.03 * breath * 0.3 + w * 0.02);
+      this._rot(slot, 'LeftArm', -0.09 + swing, 0, tuck * 1.06);
+      this._rot(slot, 'RightArm', suitcase ? 0 : -0.07 - swing, 0, -tuck * (suitcase ? 1.08 : 1.06));
+      this._rot(slot, 'LeftForeArm', -0.26 - 0.08 * (hash % 3) / 2, 0, 0);
+      this._rot(slot, 'RightForeArm', suitcase ? -0.04 : -0.22 - 0.06 * ((hash >>> 2) % 3) / 2, 0, 0);
       return;
     }
 
@@ -1380,6 +1553,14 @@ export class HumanModelPool {
     if (slot.cycle && Hips && hMeta) {
       // Captured walk (heel strike at u = 0), then this passenger's own stoop and luggage arm
       applyCycle(slot.allBones, Hips, hMeta.restPos, slot.cycle, u);
+      // Women in saree or kameez carry their arms a little away from the body with a relaxed
+      // elbow, so the hands swing clear of the cloth instead of sinking into it
+      if (slot.female && (slot.dress?.style === 'saree' || slot.dress?.style === 'salwar')) {
+        this._turn(slot, 'LeftArm', 0, 0.11);
+        this._turn(slot, 'RightArm', 0, -0.11);
+        this._turn(slot, 'LeftForeArm', -0.2);
+        this._turn(slot, 'RightForeArm', -0.2);
+      }
       if (W.stoop) {
         this._turn(slot, 'Spine', W.stoop);
         this._turn(slot, 'Head', -W.stoop * 0.7);
@@ -1390,6 +1571,7 @@ export class HumanModelPool {
       }
       return;
     }
+    for (const b of ['Spine2', 'Neck', 'LeftShoulder', 'RightShoulder']) this._rot(slot, b, 0, 0, 0);
     const kS = W.stride / 0.44;
     const kK = 0.7 + 0.3 * kS;
     const leg = (v) => ({

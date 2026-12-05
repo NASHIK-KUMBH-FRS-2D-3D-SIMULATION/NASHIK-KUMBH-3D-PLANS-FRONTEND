@@ -1,8 +1,11 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { PF1_BLOCKS, shelterSegments } from '../../../data/structures.js';
-import { PH, ZS } from '../builders/helpers3d.js';
+import { MAIN_LINES_Y } from '../../../data/frame.js';
+import { BLDS } from '../../../data/site.js';
+import { DT, PH, ZS } from '../builders/helpers3d.js';
 import { buildStationJourneys, sampleJourney } from './PedestrianSimulation.js';
+import { walkSpeedFor } from './HumanModelPool.js';
 import { FACES, LANES, WAITING } from './platformLanes.js';
 import { HAIR, KURTA, SAREE, SHIRT, SHOE, SKIN, TROUSER } from './peoplePalette.js';
 
@@ -139,6 +142,22 @@ export function buildCrowd({ groups, materials, fobJourneys, humans = null, life
       );
     }
   }
+  /**
+   * A straight walk between two points is allowed only if it neither crosses a running line at
+   * ground or platform level (people use the FOBs) nor passes through a building.
+   */
+  const walkable = (a, b) => {
+    const ya = a.z / ZS;
+    const yb = b.z / ZS;
+    if (Math.max(a.y, b.y) < DT - 1 && MAIN_LINES_Y.some((ly) => (ya - ly) * (yb - ly) < 0)) return false;
+    const n = Math.ceil(a.distanceTo(b) / 0.5);
+    for (let i = 0; i <= n; i++) {
+      const x = a.x + ((b.x - a.x) * i) / n;
+      const y = ya + ((yb - ya) * i) / n;
+      if (BLDS.some((q) => x > q.x0 + 0.3 && x < q.x1 - 0.3 && y > q.y0 + 0.3 && y < q.y1 - 0.3)) return false;
+    }
+    return true;
+  };
   // Link the network: where each route can carry on at its end, and side turnings along it
   {
     const flat = new THREE.Vector2();
@@ -184,6 +203,7 @@ export function buildCrowd({ groups, materials, fobJourneys, humans = null, life
       }
       if (!best) continue;
       const to = sampleJourney(best.S, best.s).pos;
+      if (!walkable(end, to)) continue;
       const d = end.distanceTo(to);
       if (d < 0.5) {
         R.next.push({ to: best.S, at: best.s, w: 1 });
@@ -408,6 +428,12 @@ export function buildCrowd({ groups, materials, fobJourneys, humans = null, life
     const life = !all && !!lifelike?.ready;
     if (life && !lifeShown) {
       lifeShown = true;
+      // Each passenger's own look (the same at every distance) and the natural walking speed of
+      // that kind of passenger — older people slowly, a suitcase or a saree steadily, young briskly
+      for (const p of people) {
+        p.look = lifelike.lookOf(p.kind, p.seed, p.still ? 'stand' : 'walk');
+        if (p.look && !p.still) p.speed = walkSpeedFor(p.look.dress, p.seed);
+      }
       for (const m of meshes) m.visible = false;
       far.visible = false;
     }
@@ -517,6 +543,7 @@ export function buildCrowd({ groups, materials, fobJourneys, humans = null, life
       for (const [, i] of nearCandidates) {
         const p = people[i];
         const claimed = humans.claim({
+          look: p.look,
           id: `crowd-${i}`,
           kind: p.kind,
           hash: i,
@@ -603,8 +630,9 @@ export function buildCrowd({ groups, materials, fobJourneys, humans = null, life
     }
     for (const p of people) {
       const l = load?.[p.area] ?? 0;
-      // Holding areas not in use stay empty; elsewhere a quarter of the walkers are always about
-      const base = p.area === 'HOLD' ? 0 : 0.25;
+      // A quarter of the walkers are always about, the holding areas included (pilgrims queuing
+      // through them); more as each area fills
+      const base = 0.25;
       p.on = !load ? !p.still : p.still ? p.rank < Math.min(1, l) : p.rank < Math.min(1, base + l * 1.25);
     }
   };
@@ -623,5 +651,7 @@ export function buildCrowd({ groups, materials, fobJourneys, humans = null, life
   };
 
   update(0, new THREE.Vector3(), true);
-  return { update, setLoad, setSpeed, eachPerson, count: people.length };
+  /** The walking network (read-only; for checks). */
+  const network = routes.map((q) => q.rt);
+  return { update, setLoad, setSpeed, eachPerson, count: people.length, network };
 }

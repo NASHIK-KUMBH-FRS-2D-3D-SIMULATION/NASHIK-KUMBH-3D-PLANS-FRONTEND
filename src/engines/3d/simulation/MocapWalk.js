@@ -139,13 +139,26 @@ export function findCycle(src) {
   const { at, B, duration } = src;
   const N = Math.max(60, Math.round(duration * 60));
   const dt = duration / N;
-  // Forward axis of the walker, averaged over the clip
+  // Forward axis of the walker, averaged over the clip: the way the feet point (heel → toe),
+  // which cannot come out reversed (a reversed axis would make everyone walk backwards)
   const fwd = new THREE.Vector3();
   const q = new THREE.Quaternion();
-  for (let i = 0; i < N; i += 6) {
+  for (let i = 0; i < N; i += 3) {
     at(i * dt);
-    bodyFrame(B, q);
-    fwd.add(new THREE.Vector3(0, 0, 1).applyQuaternion(q));
+    for (const [foot, toe] of [
+      [B.lFoot, B.lToe],
+      [B.rFoot, B.rToe],
+    ]) {
+      if (foot && toe) fwd.add(wp(toe, new THREE.Vector3()).sub(wp(foot, _v1)));
+    }
+  }
+  if (fwd.lengthSq() < 1e-8) {
+    // No toe joints: the body frame's third axis (right × up) points backwards
+    for (let i = 0; i < N; i += 6) {
+      at(i * dt);
+      bodyFrame(B, q);
+      fwd.add(new THREE.Vector3(0, 0, -1).applyQuaternion(q));
+    }
   }
   fwd.y = 0;
   fwd.normalize();
@@ -220,6 +233,8 @@ export function retargetCycle(src, cyc, rigRoot, rigKind, n) {
 
   const frames = [];
   const srcFrame = new THREE.Quaternion();
+  /** The passenger's own left foot over the cycle (height, forward), to measure the step length. */
+  const footTrack = [];
   for (let i = 0; i < n; i++) {
     src.at(cyc.t0 + (cyc.period * i) / n);
     // Start from rest
@@ -259,13 +274,33 @@ export function retargetCycle(src, cyc, rigRoot, rigKind, n) {
     const q = {};
     for (const r of roles) q[R[r].name] = R[r].quaternion.clone();
     frames.push({ q, hips: hips.position.clone().sub(rest.hips.p) });
+    if (R.lFoot) {
+      const f = wp(R.lFoot, new THREE.Vector3());
+      footTrack.push([f.y, f.z]);
+    }
   }
   for (const r of roles) {
     R[r].quaternion.copy(rest[r].q);
     R[r].position.copy(rest[r].p);
   }
   rigRoot.updateMatrixWorld(true);
-  return { frames, cycleDist: cyc.cycleDist * k };
+  // Distance covered per cycle: how far the planted foot travels back under this passenger, so
+  // the feet stay planted exactly (falls back to the clip's own figure scaled to the leg length)
+  let cycleDist = cyc.cycleDist * k;
+  if (footTrack.length > 8) {
+    const yMin = Math.min(...footTrack.map((f) => f[0]));
+    let dz = 0;
+    let c = 0;
+    for (let i = 1; i < footTrack.length; i++) {
+      if (footTrack[i][0] < yMin + 0.03 && footTrack[i - 1][0] < yMin + 0.03) {
+        dz += footTrack[i - 1][1] - footTrack[i][1];
+        c++;
+      }
+    }
+    const measured = c >= 4 ? (dz / c) * footTrack.length : 0;
+    if (measured > 0.6 && measured < 2.6) cycleDist = measured;
+  }
+  return { frames, cycleDist };
 }
 
 /**

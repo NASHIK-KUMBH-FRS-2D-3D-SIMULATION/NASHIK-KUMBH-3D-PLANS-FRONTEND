@@ -166,6 +166,8 @@ function wardrobe() {
       const sig = `${rig}:${kind}:${d.type}:${JSON.stringify(d.top)}:${d.bottom}:${d.carry}`;
       if (used.has(sig)) continue;
       used.add(sig);
+      // Rocketbox people wear their own everyday clothes: young passengers, no luggage pieces
+      if (rig.startsWith('rbMan')) Object.assign(d, { type: 'young', carry: null });
       out.push({ kind, rig, dress: d });
       got++;
     }
@@ -224,7 +226,7 @@ export class LifelikeCrowd {
       }
       this.byKind[v.kind].push(this.variants.length);
       if (!v.rig.startsWith('rbMan')) this.sitters[v.kind].push(this.variants.length);
-      this.variants.push({ kind: v.kind, lods, skin, cycle: cycleScale(v.dress) });
+      this.variants.push({ kind: v.kind, lods, skin, cycle: cycleScale(v.dress), dress: v.dress, rig: v.rig });
       await wait(0);
     }
     this.ready = this.byKind.man.length > 0 && this.byKind.saree.length > 0 && this.byKind.kurta.length > 0;
@@ -277,6 +279,21 @@ export class LifelikeCrowd {
     sk.matrix = matrix;
     sk.frame = frame;
     sk.cap = cap;
+  }
+
+  /**
+   * The look a passenger gets from add() (rig and outfit), so the same person keeps it when drawn
+   * as a fully rigged figure close up. Null until the figures are baked.
+   * @param {'man' | 'saree' | 'kurta'} kind
+   * @param {number} seed
+   * @param {'walk' | 'stand' | 'sit'} [mode]
+   */
+  lookOf(kind, seed, mode = 'walk') {
+    if (!this.ready) return null;
+    const list = mode === 'sit' ? (this.sitters[kind] ?? this.sitters.man) : (this.byKind[kind] ?? this.byKind.man);
+    if (!list.length) return null;
+    const v = this.variants[list[(seed >>> 0) % list.length]];
+    return { rig: v.rig, dress: v.dress };
   }
 
   /** Near figures only up to `reduced ? 24 : 42` m on slower GPUs. */

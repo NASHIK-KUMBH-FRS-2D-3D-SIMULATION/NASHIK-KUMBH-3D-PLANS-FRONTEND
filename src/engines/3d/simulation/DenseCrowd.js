@@ -6,6 +6,7 @@ import { PF1_BLOCKS, shelterSegments } from '../../../data/structures.js';
 import { FACES } from './platformLanes.js';
 import { DT, PH, ZS } from '../builders/helpers3d.js';
 import { HAIR, KURTA, SAREE, SHIRT, SHOE, SKIN, TROUSER } from './peoplePalette.js';
+import { walkSpeedFor } from './HumanModelPool.js';
 
 /**
  * Dense crowd for the crowd simulation (SIMULATED): people packed on a 0.9 m grid over the
@@ -287,6 +288,7 @@ export function buildDenseCrowd({ groups, materials, lifelike = null }) {
         const walks = room > 6 && r() < (hold ? 0.2 : 0.35);
         // The holding areas fill with the people held there (their own scenario area)
         cells[hold ? 'HOLD' : 'HALL'].push({
+          hold,
           x: x + jitter(),
           h: 0.1,
           z: (y + jitter() / ZS) * ZS,
@@ -461,6 +463,12 @@ export function buildDenseCrowd({ groups, materials, lifelike = null }) {
         for (const m of [men, women, bodies, heads]) m.visible = false;
       }
       for (const c of active) {
+        // Once: this person's natural walking speed for their kind (slower in a holding area)
+        if (c.walk[0] > 0.01 && !c.paced) {
+          c.paced = true;
+          const look = lifelike.lookOf(c.kind, c.seed, 'walk');
+          if (look) c.walk[0] = walkSpeedFor(look.dress, c.seed) * (c.hold ? 0.6 : 1);
+        }
         const [spd, range] = c.walk;
         let x = c.x;
         let z = c.z;
