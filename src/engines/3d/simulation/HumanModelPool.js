@@ -521,6 +521,8 @@ export class HumanModelPool {
     // Scratch objects (zero per-frame allocations)
     this._q1 = new THREE.Quaternion();
     this._v1 = new THREE.Vector3();
+    this._v2 = new THREE.Vector3();
+    this._hand = { fp: new THREE.Vector3(), hp: new THREE.Vector3(), axis: new THREE.Vector3(), pw: new THREE.Vector3(), want: new THREE.Vector3(), qa: new THREE.Quaternion(), qb: new THREE.Quaternion() };
     this._m1 = new THREE.Matrix4();
 
     this.loader = new GLTFLoader();
@@ -1425,13 +1427,7 @@ export class HumanModelPool {
     if (!hips) return;
     slot.root.updateMatrixWorld(true);
     const centre = hips.getWorldPosition(this._v1);
-    const fp = new THREE.Vector3();
-    const hp = new THREE.Vector3();
-    const axis = new THREE.Vector3();
-    const pw = new THREE.Vector3();
-    const want = new THREE.Vector3();
-    const qa = new THREE.Quaternion();
-    const qb = new THREE.Quaternion();
+    const { fp, hp, axis, pw, want, qa, qb } = this._hand;
     for (const side of ['Left', 'Right']) {
       const fore = slot.allBones[`${side}ForeArm`];
       const hand = slot.allBones[`${side}Hand`];
@@ -1447,7 +1443,7 @@ export class HumanModelPool {
       if (pw.lengthSq() < 1e-6 || want.lengthSq() < 1e-6) continue;
       pw.normalize();
       want.normalize();
-      const th = THREE.MathUtils.clamp(Math.atan2(axis.dot(qb.set(0, 0, 0, 1) && this._v2.crossVectors(pw, want)), pw.dot(want)), -1.5, 1.5);
+      const th = THREE.MathUtils.clamp(Math.atan2(axis.dot(this._v2.crossVectors(pw, want)), pw.dot(want)), -1.5, 1.5);
       // Forearm share: about the forearm's own long axis (expressed in its frame)
       fore.getWorldQuaternion(qa);
       const handW = hand.getWorldQuaternion(qb);
