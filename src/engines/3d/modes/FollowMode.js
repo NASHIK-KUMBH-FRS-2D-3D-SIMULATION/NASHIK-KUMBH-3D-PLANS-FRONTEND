@@ -304,7 +304,7 @@ export class FollowMode {
       const c = document.createElement('div');
       c.className = 'fol-cut';
       c.setAttribute('aria-hidden', 'true');
-      c.innerHTML = '<small></small><b></b><span></span>';
+      c.innerHTML = '<div class="fol-cut-card"><small></small><b></b><span></span></div>';
       (dom.parentElement ?? document.body).appendChild(c);
       this.card = c;
     }
@@ -464,7 +464,7 @@ export class FollowMode {
   _title(i) {
     if (!this.card) return;
     const st = this.state;
-    const [small, b, span] = this.card.children;
+    const [small, b, span] = this.card.firstElementChild.children;
     small.textContent = st.kind === 'inside' ? 'Follow · Inside walk' : 'Follow · Outside fly-through';
     b.textContent = st.segments[i].n;
     span.textContent = `Part ${i + 1} of ${st.segments.length}`;

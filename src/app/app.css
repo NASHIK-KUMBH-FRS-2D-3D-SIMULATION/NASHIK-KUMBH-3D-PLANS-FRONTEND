@@ -2594,44 +2594,57 @@ table.t-mat .unit {
   cursor: default;
 }
 
-/* Follow: clean cut between distant parts — the view fades to the dashboard's header colour with
-   a card naming the part, then fades in on the new place (over the 3D view, under the controls) */
+/* Follow: clean cut between distant parts — a light frosted veil over the 3D view (the station
+   stays softly visible behind it) with a card in the app's panel style naming the part, then it
+   clears on the new place. Over the 3D view, under the controls; follows the light / dark theme. */
 .fol-cut {
   position: absolute;
   inset: 0;
   z-index: 2;
   display: flex;
-  flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 6px;
-  background: var(--hdr);
-  color: #fff;
+  padding: 0 24px;
+  background: color-mix(in srgb, var(--paper) 82%, transparent);
+  -webkit-backdrop-filter: blur(10px) saturate(1.05);
+  backdrop-filter: blur(10px) saturate(1.05);
   opacity: 0;
   pointer-events: none;
+}
+
+.fol-cut-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  max-width: 640px;
+  padding: 16px 26px 15px;
   text-align: center;
-  padding: 0 24px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  box-shadow: 0 12px 32px rgba(15, 23, 42, 0.12);
 }
 
 .fol-cut small {
-  font: 700 11px/1 var(--font-sans);
+  font: 700 10.5px/1 var(--font-sans);
   letter-spacing: 0.08em;
   text-transform: uppercase;
-  color: #93c5fd;
+  color: var(--accent);
 }
 
 .fol-cut b {
-  font: 700 22px/1.25 var(--font-sans);
-  max-width: 720px;
+  font: 700 19px/1.3 var(--font-sans);
+  color: var(--ink);
 }
 
 .fol-cut span {
-  font: 600 12.5px/1 var(--font-sans);
-  color: #cbd5e1;
+  font: 600 12px/1 var(--font-sans);
+  color: var(--ink2);
 }
 
-.fol-cut.show b {
-  animation: pinLabelIn 0.45s ease-out both;
+.fol-cut.show .fol-cut-card {
+  animation: pinLabelIn 0.4s ease-out both;
 }
 
 .ff-hint {
