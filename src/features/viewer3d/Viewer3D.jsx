@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Engine } from '../../engines/3d/index.js';
+import { preloadTextureImages } from '../../engines/3d/visualization/MaterialManager.js';
 import { FONT_SANS } from '../../resources/fonts.js';
 import { scenarioRunner } from '../scenario/scenarioRunner.js';
 import { useAppStore } from '../../store/useAppStore.js';
@@ -123,8 +124,9 @@ export function Viewer3D() {
     const fontReady = document.fonts?.load
       ? document.fonts.load(`700 58px ${FONT_SANS}`).catch(() => undefined)
       : Promise.resolve();
-    // Let the skeleton paint before the (synchronous) scene build, then fade it out after the first frames
-    fontReady
+    // Let the skeleton paint before the (synchronous) scene build, then fade it out after the first
+    // frames; the photographed surface textures load meanwhile
+    Promise.all([fontReady, preloadTextureImages()])
       .then(() => new Promise((r) => window.setTimeout(r, 60)))
       .then(() => {
         start();

@@ -39,10 +39,10 @@ export function buildSite({ groups, materials, labels }) {
     return materials.standard(tint, { map: t, roughness: 0.95 });
   };
   const SURFACE = {
-    pave: (w, d) => surface(materials.tex.concrete(), w, d, 4),
+    pave: (w, d) => surface(materials.tex.pavers(), w, d, 1.8),
     park: (w, d) => surface(materials.tex.asphalt(), w, d, 6),
     // Holding areas: light paved ground (no bare earth around the station)
-    sand: (w, d) => surface(materials.tex.concrete(), w, d, 5, 0xf6f1e7),
+    sand: (w, d) => surface(materials.tex.pavers(), w, d, 1.8, 0xfbf7f0),
     // Railway yards: plain compacted gravel between the tracks (each track has its own ballast bed)
     yard: (w, d) => surface(materials.tex.gravel(), w, d, 2, 0xe4e0d8),
   };

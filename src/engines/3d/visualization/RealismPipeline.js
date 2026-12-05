@@ -76,7 +76,7 @@ export class RealismPipeline {
         new BloomEffect({ intensity: 0.32, luminanceThreshold: 1.0, luminanceSmoothing: 0.12, mipmapBlur: true, radius: 0.55 }),
         new ToneMappingEffect({ mode: ToneMappingMode.NEUTRAL }),
         new BrightnessContrastEffect({ brightness: 0.0, contrast: 0.07 }),
-        new HueSaturationEffect({ saturation: 0.06 }),
+        new HueSaturationEffect({ saturation: 0.03 }),
         this.backdrop
       )
     );

@@ -171,7 +171,7 @@ export function buildBuildings({ groups, materials, labels }) {
       roughness: 0.85,
     };
     // Weathered concrete roof slab, tiled to the building's footprint
-    const roofTex = materials.trackTexture(materials.tex.concrete().clone());
+    const roofTex = materials.trackTexture(materials.tex.roofSlab().clone());
     roofTex.needsUpdate = true;
     roofTex.repeat.set(Math.max(1, w / 6), Math.max(1, d / 6));
     const roofMat = materials.standard(0xdcd6cc, { map: roofTex, roughness: 0.95 });

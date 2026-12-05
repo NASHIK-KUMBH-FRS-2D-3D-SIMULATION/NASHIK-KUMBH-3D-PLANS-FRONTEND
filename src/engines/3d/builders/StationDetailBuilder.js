@@ -124,6 +124,9 @@ export function buildStationDetail({ groups, materials, humans = null, lifelike 
 
   // Keep furniture and crowds clear of camera points (2D plan units → metres)
   const nearCamera = (x, y, m) => PLAN.points.some((p) => Math.abs(p.x - x) < m && Math.abs(p.y - y) * ZS < m);
+  /** Shelter roof trusses: the first 4 m in from the shelter end, then every 7.5 m. */
+  const TRUSS_START = 4;
+  const TRUSS_SPACING = 7.5;
 
   const beams = [];
   const beam = (ax, ay, az, bx, by, bz, t) => {
@@ -156,7 +159,7 @@ export function buildStationDetail({ groups, materials, humans = null, lifelike 
   for (const seg of segs) {
     const pr = shelterProfile(seg);
     const zc = seg.yc * ZS;
-    buildRoofSteel({ x0: seg.x0, x1: seg.x1, pr, start: 4, spacing: 7.5, colSpacing: 15, beam, web });
+    buildRoofSteel({ x0: seg.x0, x1: seg.x1, pr, start: TRUSS_START, spacing: TRUSS_SPACING, colSpacing: 15, beam, web });
     // Between the columns: mostly benches, with a stall in some bays
     let slot = 0;
     for (let x = seg.x0 + 11.5; x <= seg.x1 - 6; x += 15, slot++) {
@@ -171,7 +174,7 @@ export function buildStationDetail({ groups, materials, humans = null, lifelike 
         battens.push([x, underSteel(pr, z) - 0.25, z]); // hung under the roof steel
       }
     }
-    for (let x = seg.x0 + 18; x < seg.x1 - 14; x += 38) boards.push({ x, z: zc, band: seg.band, pr, idx: boards.length });
+    for (let x = seg.x0 + 18; x < seg.x1 - 14; x += 38) boards.push({ x, z: zc, band: seg.band, pr, idx: boards.length, x0: seg.x0, x1: seg.x1 });
   }
   const frameMat = materials.standard(0xaab2bc, { metalness: 0.55, roughness: 0.4 });
   const frames = new THREE.InstancedMesh(unit, frameMat, beams.length);
@@ -401,6 +404,18 @@ export function buildStationDetail({ groups, materials, humans = null, lifelike 
     groups.struct.add(rod);
   };
 
+  /**
+   * The roof truss nearest `x` on a board's shelter. Off-centre boards hang in a truss's own plane
+   * on drop rods to its bottom chord, as on Indian Railways platforms, never mid-bay where there is
+   * no steel to hang from; a truss carrying a CCTV camera near `z` passes the board to a neighbour.
+   */
+  const onTruss = (bd, x, z) => {
+    const at = (k) => bd.x0 + TRUSS_START + k * TRUSS_SPACING;
+    const ok = (tx) => tx >= bd.x0 + TRUSS_START && tx <= bd.x1 - 2 && !nearCamera(tx, z / ZS, 1.5);
+    const n = Math.round((x - bd.x0 - TRUSS_START) / TRUSS_SPACING);
+    return [n, n + 1, n - 1, n + 2, n - 2].map(at).find(ok) ?? at(n);
+  };
+
   const COACH_CODES = ['B1  B2', 'S1  S2', 'A1  B1', 'GEN', 'S3  S4'];
   for (const bd of boards) {
     const nums = labelFor[bd.band];
@@ -428,45 +443,48 @@ export function buildStationDetail({ groups, materials, humans = null, lifelike 
 
     // 2) Platform Number Boards (blue/white) & Wide Train Status LED Boards on alternating bays
     if (bd.idx % 2 === 0) {
+      const bx = onTruss(bd, bd.x + 5, bd.z);
       nums.forEach((n, k) => {
         boardMats[n] = boardMats[n] ?? materials.standard(0xffffff, { map: boardTex(n), roughness: 0.6 });
         const off = nums.length > 1 ? (k ? 3.2 : -3.2) : 2.2;
         const m = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.64, 0.64), boardMats[n]);
         const top = underSteel(bd.pr, bd.z + off) - 0.28;
-        m.position.set(bd.x + 5, top - 0.32, bd.z + off);
+        m.position.set(bx, top - 0.32, bd.z + off);
         groups.struct.add(m);
-        for (const dz of [-0.22, 0.22]) hang(bd.pr, bd.x + 5, bd.z + off + dz, top);
+        for (const dz of [-0.22, 0.22]) hang(bd.pr, bx, bd.z + off + dz, top);
       });
     } else {
+      const tx = onTruss(bd, bd.x + 7, bd.z);
       const tLedTop = Math.min(underSteel(bd.pr, bd.z - 1.2), underSteel(bd.pr, bd.z + 1.2), underSteel(bd.pr, bd.z)) - 0.3;
       const tCab = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.58, 2.55), housingMat);
-      tCab.position.set(bd.x + 7, tLedTop - 0.29, bd.z);
+      tCab.position.set(tx, tLedTop - 0.29, bd.z);
       groups.struct.add(tCab);
       const tMat = trainLedMatFor(`PF-${nums[0]}`);
       for (const sx of [-1, 1]) {
         const tf = new THREE.Mesh(new THREE.PlaneGeometry(2.42, 0.48), tMat);
-        tf.position.set(bd.x + 7 + sx * 0.075, tLedTop - 0.29, bd.z);
+        tf.position.set(tx + sx * 0.075, tLedTop - 0.29, bd.z);
         tf.rotation.y = (sx * Math.PI) / 2;
         groups.struct.add(tf);
       }
-      for (const dz of [-1.0, 1.0]) hang(bd.pr, bd.x + 7, bd.z + dz, tLedTop);
+      for (const dz of [-1.0, 1.0]) hang(bd.pr, tx, bd.z + dz, tLedTop);
     }
 
     // 3) Interior Yellow Station Naming Board hung inside the platform walkway
     if (bd.idx % 2 === 0) {
       const nameOff = nums.length > 1 ? (bd.idx % 4 === 0 ? 4.2 : -4.2) : (bd.band === 'PF1' ? -2.4 : 2.4);
       const nz = bd.z + nameOff;
-      const nTop = underSteel(bd.pr, nz) - 0.32;
+      const nx = onTruss(bd, bd.x - 8, nz);
+      const nTop = Math.min(underSteel(bd.pr, nz - 1.05), underSteel(bd.pr, nz + 1.05)) - 0.32;
       const nCab = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.92, 2.1), housingMat);
-      nCab.position.set(bd.x - 8, nTop - 0.46, nz);
+      nCab.position.set(nx, nTop - 0.46, nz);
       groups.struct.add(nCab);
       for (const sx of [-1, 1]) {
         const nf = new THREE.Mesh(new THREE.PlaneGeometry(2.04, 0.86), insideNameMat);
-        nf.position.set(bd.x - 8 + sx * 0.03, nTop - 0.46, nz);
+        nf.position.set(nx + sx * 0.03, nTop - 0.46, nz);
         nf.rotation.y = (sx * Math.PI) / 2;
         groups.struct.add(nf);
       }
-      for (const dz of [-0.75, 0.75]) hang(bd.pr, bd.x - 8, nz + dz, nTop);
+      for (const dz of [-0.75, 0.75]) hang(bd.pr, nx, nz + dz, nTop);
     }
   }
 

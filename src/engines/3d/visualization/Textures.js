@@ -35,7 +35,33 @@ export function createTextures(materials) {
   };
 
   /** Surface relief from a photographed texture set (see MaterialManager.registerPbr). */
-  const relief = (t, dir, k, scale) => materials.registerPbr(t, dir, k, scale);
+  const relief = (t, dir, k, scale, weather = 0, sheets = 0) => materials.registerPbr(t, dir, k, scale, weather, sheets);
+
+  /**
+   * A photographed paving / surface photo re-coloured to a clean neutral `base` (sRGB 0–255),
+   * keeping its joints and stone-to-stone light and dark.
+   */
+  const neutral = (base, contrast) => (img) => {
+    const c = document.createElement('canvas');
+    c.width = img.width;
+    c.height = img.height;
+    const g = c.getContext('2d', { willReadFrequently: true });
+    if (!g) return c;
+    g.drawImage(img, 0, 0);
+    const d = g.getImageData(0, 0, c.width, c.height);
+    const px = d.data;
+    let mean = 0;
+    for (let i = 0; i < px.length; i += 4) mean += 0.299 * px[i] + 0.587 * px[i + 1] + 0.114 * px[i + 2];
+    mean /= px.length / 4;
+    for (let i = 0; i < px.length; i += 4) {
+      const l = (0.299 * px[i] + 0.587 * px[i + 1] + 0.114 * px[i + 2] - mean) * contrast;
+      px[i] = Math.max(0, Math.min(255, base[0] + l));
+      px[i + 1] = Math.max(0, Math.min(255, base[1] + l));
+      px[i + 2] = Math.max(0, Math.min(255, base[2] + l));
+    }
+    g.putImageData(d, 0, 0);
+    return c;
+  };
 
   /** Speckle noise helper. */
   const speckle = (g, w, h, n, colors, rMin, rMax, seed) => {
@@ -112,7 +138,7 @@ export function createTextures(materials) {
           g.lineTo(w, y);
           g.stroke();
         }
-      }), 'concrete_floor_02', 2, 0.55),
+      }), 'concrete_floor_02', 2, 0.55, 0.035),
 
     /** Road asphalt. */
     asphalt: () =>
@@ -120,13 +146,43 @@ export function createTextures(materials) {
         g.fillStyle = '#5b5e63';
         g.fillRect(0, 0, w, h);
         speckle(g, w, h, 3000, ['#4c4f53', '#6a6d72', '#55585c', '#787b80'], 0.5, 1.6, 23);
-      }), 'asphalt_02', 2, 0.7),
+      }), 'asphalt_02', 2, 0.7, 0.05),
 
     /** Compacted grey railway-yard gravel (photographed; one repeat ≈ 2 m). */
     gravel: () => {
-      if (!cache.has('gravel')) cache.set('gravel', relief(materials.imageTexture('/textures/pbr/gravel_floor_02/diff.jpg'), 'gravel_floor_02', 1, 0.9));
+      if (!cache.has('gravel')) cache.set('gravel', relief(materials.imageTexture('/textures/pbr/gravel_floor_02/diff.jpg'), 'gravel_floor_02', 1, 0.9, 0.05));
       return cache.get('gravel');
     },
+
+    /**
+     * Interlocking concrete paving for forecourts and pavements (photographed, re-coloured a clean
+     * light grey; one repeat ≈ 1.8 m).
+     */
+    pavers: () => {
+      if (!cache.has('pavers')) {
+        const t = materials.imageTexture('/textures/pbr/interlocking_concrete_pavers/diff.jpg', neutral([180, 178, 174], 1.8));
+        cache.set('pavers', relief(t, 'interlocking_concrete_pavers', 1, 1.2, 0.035));
+      }
+      return cache.get('pavers');
+    },
+
+    /**
+     * Flat RCC roof slab of the station buildings, light grey waterproofing finish with faint
+     * patching (relief from weathered plaster; rain-washed patches by large-scale weathering).
+     */
+    roofSlab: () =>
+      relief(make('roofSlab', 256, 256, (g, w, h) => {
+        g.fillStyle = '#d6d2ca';
+        g.fillRect(0, 0, w, h);
+        speckle(g, w, h, 900, ['#cbc6bd', '#dedad3', '#c4bfb6', '#e2ded8'], 0.8, 3.2, 31);
+        const r = rng(37);
+        g.fillStyle = 'rgba(150,144,134,0.10)';
+        for (let i = 0; i < 9; i++) {
+          g.beginPath();
+          g.ellipse(r() * w, r() * h, 14 + r() * 30, 8 + r() * 18, r() * Math.PI, 0, Math.PI * 2);
+          g.fill();
+        }
+      }), 'white_plaster_rough_02', 3, 0.75, 0.09),
 
     /** Corrugated steel roof sheet (neutral galvanized ribs running across the width). */
     corrugated: () =>
@@ -143,7 +199,7 @@ export function createTextures(materials) {
           g.restore();
         }
         // Photographed sheet: 31 ribs per repeat, scaled to these 4
-      }), 'corrugated_iron_02', 4 / 31, 0.8),
+      }), 'corrugated_iron_02', 4 / 31, 0.8, 0.03, 0.06),
 
     /**
      * Indian Railways blue profiled roof sheet, in its own colour (the material stays white so the
@@ -151,23 +207,25 @@ export function createTextures(materials) {
      * sheet laps. Ribs run down the slope; one texture repeat ≈ 0.9 m across.
      */
     blueSheet: () =>
-      make('blueSheet', 64, 64, (g, w, h) => {
+      relief(make('blueSheet', 64, 64, (g, w, h) => {
         const rib = w / 4;
         for (let x = 0; x < w; x += rib) {
           const gr = g.createLinearGradient(x, 0, x + rib, 0);
-          gr.addColorStop(0, '#1a63b4');
-          gr.addColorStop(0.14, '#2c86da');
-          gr.addColorStop(0.42, '#3b97e6');
-          gr.addColorStop(0.5, '#9ccdf5');
-          gr.addColorStop(0.58, '#3a94e4');
-          gr.addColorStop(0.86, '#2a80d3');
-          gr.addColorStop(1, '#1a63b4');
+          // Painted-steel blue, a little muted from pure sign blue as sheets weather in the sun
+          gr.addColorStop(0, '#22609f');
+          gr.addColorStop(0.14, '#3180c6');
+          gr.addColorStop(0.42, '#3e8fd2');
+          gr.addColorStop(0.5, '#a3c8e6');
+          gr.addColorStop(0.58, '#3d8cd0');
+          gr.addColorStop(0.86, '#307bc0');
+          gr.addColorStop(1, '#22609f');
           g.fillStyle = gr;
           g.fillRect(x, 0, rib, h);
         }
         g.fillStyle = 'rgba(16,52,96,0.16)';
         g.fillRect(0, h - 2, w, 2);
-      }),
+        // Photographed trapezoidal sheet: 9 ribs per 2 m repeat, scaled to these 4
+      }), 'box_profile_metal_sheet', 4 / 9, 0.7, 0.08, 0.09),
 
     /**
      * Sawtooth eave valance used on Indian platform shelters: a painted band with a row of

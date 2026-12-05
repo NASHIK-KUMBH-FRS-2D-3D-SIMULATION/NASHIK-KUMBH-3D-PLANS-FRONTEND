@@ -1,5 +1,42 @@
 import * as THREE from 'three';
 import { createTextures } from './Textures.js';
+import { addWeathering } from './weathering.js';
+
+/** Photographed texture images, loaded before the scene is built (see preloadTextureImages). */
+const IMAGES = new Map();
+
+/** Every photographed texture file the station uses (public/textures/pbr, Poly Haven CC0). */
+const TEXTURE_FILES = [
+  ...['concrete_floor_02', 'asphalt_02', 'corrugated_iron_02', 'white_plaster_rough_02', 'box_profile_metal_sheet'].flatMap((d) => [`${d}/nor`, `${d}/rough`]),
+  ...['gravel_floor_02', 'interlocking_concrete_pavers'].flatMap((d) => [`${d}/diff`, `${d}/nor`, `${d}/rough`]),
+].map((f) => `/textures/pbr/${f}.jpg`);
+
+/**
+ * Load the photographed textures before the 3D scene is built, so every texture starts with its
+ * real image (a texture whose image is swapped after its first upload can stay stale on the GPU).
+ * Never rejects; resolves after `timeoutMs` at the latest (late images then arrive in place).
+ * @param {number} [timeoutMs]
+ * @returns {Promise<void>}
+ */
+export function preloadTextureImages(timeoutMs = 6000) {
+  if (typeof document === 'undefined') return Promise.resolve();
+  const loader = new THREE.ImageLoader();
+  const all = TEXTURE_FILES.filter((u) => !IMAGES.has(u)).map(
+    (u) =>
+      new Promise((resolve) => {
+        loader.load(
+          u,
+          (img) => {
+            IMAGES.set(u, img);
+            resolve();
+          },
+          undefined,
+          () => resolve()
+        );
+      })
+  );
+  return Promise.race([Promise.all(all).then(() => undefined), new Promise((r) => setTimeout(r, timeoutMs))]);
+}
 
 /** Cache key for material options: textures by uuid (never serialised), everything else as JSON. */
 const keyOf = (opts) =>
@@ -23,7 +60,7 @@ export class MaterialManager {
     /**
      * Surface relief for colour textures: texture source → photographed normal + roughness maps
      * (Poly Haven, CC0) and their scale relative to the colour texture's tiling.
-     * @type {Map<THREE.Source, { dir: string, k: number, scale: number, normal?: THREE.Texture, rough?: THREE.Texture }>}
+     * @type {Map<THREE.Source, { dir: string | null, k: number, scale: number, weather: number, sheets: number, normal?: THREE.Texture, rough?: THREE.Texture }>}
      */
     this.pbr = new Map();
     /** Tiled copies of the relief maps, one per distinct tiling. @type {Map<string, THREE.Texture>} */
@@ -111,10 +148,11 @@ export class MaterialManager {
   /**
    * A photographed colour texture from /public (sRGB, repeating), tracked for disposal.
    * @param {string} url
+   * @param {(img: HTMLImageElement) => HTMLCanvasElement} [process] re-colour the photo once loaded
    * @returns {THREE.Texture}
    */
-  imageTexture(url) {
-    const tex = this._loaded(url);
+  imageTexture(url, process) {
+    const tex = this._loaded(url, undefined, process);
     tex.colorSpace = THREE.SRGBColorSpace;
     tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
     tex.anisotropy = 8;
@@ -123,23 +161,32 @@ export class MaterialManager {
   }
 
   /**
-   * A texture showing a flat 1×1 placeholder until the image at `url` has loaded (its clones
-   * share the image, so they update too).
+   * A texture showing a flat placeholder until the image at `url` has loaded (its clones share the
+   * image, so they update too). The placeholder is the photo's own size (all sets are 1k): WebGL2
+   * fixes a texture's size at its first upload, so a smaller stand-in would never be replaced.
    * @param {string} url
    * @param {string} [fill] placeholder colour
+   * @param {(img: HTMLImageElement) => HTMLCanvasElement} [process]
+   * @param {number} [size] the photo's width and height (px)
    */
-  _loaded(url, fill = '#d8d6d0') {
+  _loaded(url, fill = '#d8d6d0', process, size = 1024) {
+    const ready = IMAGES.get(url);
+    if (ready) {
+      const t = new THREE.Texture(process ? process(ready) : ready);
+      t.needsUpdate = true;
+      return t;
+    }
     const c = document.createElement('canvas');
-    c.width = c.height = 1;
+    c.width = c.height = size;
     const g = c.getContext('2d');
     if (g) {
       g.fillStyle = fill;
-      g.fillRect(0, 0, 1, 1);
+      g.fillRect(0, 0, size, size);
     }
     const tex = new THREE.Texture(c);
     tex.needsUpdate = true;
     new THREE.ImageLoader().load(url, (img) => {
-      tex.image = img;
+      tex.image = process ? process(img) : img;
       tex.needsUpdate = true;
     });
     return tex;
@@ -149,12 +196,14 @@ export class MaterialManager {
    * Give every material coloured by `tex` (and its clones) surface relief from a photographed
    * texture set in /public/textures/pbr/<dir>/ (nor.jpg, rough.jpg).
    * @param {THREE.Texture} tex
-   * @param {string} dir
+   * @param {string | null} dir relief set (null: weathering only)
    * @param {number} k relief repeats per colour-texture repeat (real-world scale match)
    * @param {number} scale normal map strength
+   * @param {number} [weather] large-scale weathering strength (see weathering.js), 0 for none
+   * @param {number} [sheets] tone difference between roof sheets (one texture repeat each)
    */
-  registerPbr(tex, dir, k, scale) {
-    if (!this.pbr.has(tex.source)) this.pbr.set(tex.source, { dir, k, scale });
+  registerPbr(tex, dir, k, scale, weather = 0, sheets = 0) {
+    if (!this.pbr.has(tex.source)) this.pbr.set(tex.source, { dir, k, scale, weather, sheets });
     return tex;
   }
 
@@ -194,9 +243,11 @@ export class MaterialManager {
     root.traverse((o) => {
       if (!o.isMesh) return;
       for (const m of Array.isArray(o.material) ? o.material : [o.material]) {
-        if (!m?.isMeshStandardMaterial || !m.map || m.normalMap || m.bumpMap) continue;
+        if (!m?.isMeshStandardMaterial || !m.map) continue;
         const e = this.pbr.get(m.map.source);
         if (!e) continue;
+        if (e.weather) addWeathering(m, e.weather, 38, e.sheets ?? 0);
+        if (!e.dir || m.normalMap || m.bumpMap) continue;
         m.normalMap = this._pbrMap(e, 'normal', m.map);
         m.normalScale.set(e.scale, e.scale);
         m.roughnessMap = this._pbrMap(e, 'rough', m.map);

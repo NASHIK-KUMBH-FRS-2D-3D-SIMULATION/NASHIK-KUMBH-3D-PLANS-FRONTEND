@@ -71,7 +71,7 @@ export class LightingManager {
     if (dark || !real) return;
     this.hemi.intensity = 0.2;
     this.sun.intensity = 2.9;
-    this.sun.color.setHex(0xfff3e2);
+    this.sun.color.setHex(0xfff8f0);
   }
 
   /** @param {boolean} dark */
