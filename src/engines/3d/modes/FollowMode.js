@@ -10,6 +10,16 @@ import { avoidObstacles } from './walkAvoid.js';
 
 export const FOLLOW_SPEEDS = [0.25, 0.5, 1, 1.5, 2];
 
+/** Inside walk: field of view at eye level (as in Street View), step length and head movement. */
+const EYE_FOV = 62;
+const STEP_M = 0.74;
+const BOB_M = 0.022;
+const SWAY_M = 0.014;
+/** Free look while touring: how far the head may turn (rad) and the pause before it turns back (s). */
+const LOOK_YAW = 1.6;
+const LOOK_PITCH = 0.7;
+const LOOK_HOLD = 2.2;
+
 /**
  * Inside walk-through at eye height: main entrance → booking hall → Platform 1 → FOB-1 stairs →
  * Platform 2 / 3 → FOB-3 stairs → Platform 4 → Devlali end. Uses the real stair links of the FOBs;
@@ -266,6 +276,9 @@ function ease(u, r) {
 
 /**
  * Six-part Catmull-Rom fly-through across the station with speed, pause, and region marker sync.
+ * While it plays the viewer can look around (drag; the view turns back to the route shortly after
+ * letting go), pause / resume (Space) and jump between parts (← / →). The Inside walk is seen at
+ * eye level with a wider lens and the slight rise, fall and sway of a person walking.
  */
 export class FollowMode {
   /**
@@ -273,8 +286,38 @@ export class FollowMode {
    * @param {import('../core/CameraManager.js').CameraManager} cameraManager
    * @param {(state: { active: boolean, partName: string, partIndex: number, totalParts: number, speed: number, paused: boolean, regionId: string | null }) => void} onUpdate
    */
-  constructor(camera, cameraManager, onUpdate, links = [], obstacleRoots = () => []) {
+  constructor(camera, cameraManager, onUpdate, links = [], obstacleRoots = () => [], dom = null) {
     this.links = links;
+    this.dom = dom;
+    this.freeLook = { yaw: 0, pitch: 0, idle: 0, drag: null };
+    this._onDown = (e) => {
+      if (!this.state || e.button !== 0) return;
+      this.freeLook.drag = { x: e.clientX, y: e.clientY };
+    };
+    this._onMove = (e) => {
+      const d = this.freeLook.drag;
+      if (!this.state || !d) return;
+      const k = 0.0042 * (60 / this.camera.fov);
+      this.freeLook.yaw = THREE.MathUtils.clamp(this.freeLook.yaw - (e.clientX - d.x) * k, -LOOK_YAW, LOOK_YAW);
+      this.freeLook.pitch = THREE.MathUtils.clamp(this.freeLook.pitch - (e.clientY - d.y) * k, -LOOK_PITCH, LOOK_PITCH);
+      this.freeLook.idle = 0;
+      d.x = e.clientX;
+      d.y = e.clientY;
+    };
+    this._onUp = () => {
+      this.freeLook.drag = null;
+    };
+    this._onKey = (e) => {
+      if (!this.state || e.altKey || e.ctrlKey || e.metaKey) return;
+      const t = e.target;
+      if (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))) return;
+      if (e.code === 'Space') this.togglePause();
+      else if (e.key === 'ArrowRight') this.jump(1);
+      else if (e.key === 'ArrowLeft') this.jump(-1);
+      else return;
+      e.preventDefault();
+      e.stopPropagation();
+    };
     /** Scene groups whose objects the Inside walk keeps clear of. */
     this.obstacleRoots = obstacleRoots;
     this.camera = camera;
@@ -335,11 +378,52 @@ export class FollowMode {
       fromLook: this.camera.position.clone().addScaledVector(look, 60),
     };
     this.cameraManager.controls.enabled = false;
+    // Eye level: a wider lens, as people see; aerial keeps the camera's own
+    this.savedFov = this.camera.fov;
+    if (kind === 'inside') {
+      this.camera.fov = EYE_FOV;
+      this.camera.updateProjectionMatrix();
+    }
+    Object.assign(this.freeLook, { yaw: 0, pitch: 0, idle: 0, drag: null });
+    this.state.walked = 0;
+    this._listen(true);
+    this.emit();
+  }
+
+  /** Free look and keyboard while touring. */
+  _listen(on) {
+    const f = on ? 'addEventListener' : 'removeEventListener';
+    this.dom?.[f]('pointerdown', this._onDown);
+    window[f]('pointermove', this._onMove);
+    window[f]('pointerup', this._onUp);
+    window[f]('keydown', this._onKey, true);
+  }
+
+  /** Jump to the next (+1) or previous (−1) part, gliding there. */
+  jump(dir) {
+    const st = this.state;
+    if (!st) return;
+    const i = THREE.MathUtils.clamp(st.i + dir, 0, st.segments.length - 1);
+    if (i === st.i && dir > 0) return;
+    st.i = i;
+    st.u = 0;
+    const next = st.segments[i];
+    const hop = (st.smoothPos ?? this.camera.position).distanceTo(next.cp.getPointAt(0));
+    st.fromPos = (st.smoothPos ?? this.camera.position).clone();
+    st.fromLook = st.look.clone();
+    st.blend = 0;
+    st.blendDur = THREE.MathUtils.clamp(hop / 120, 1.2, 4);
+    st.blendLift = liftFor(hop);
     this.emit();
   }
 
   stop(flyOverview = false) {
     if (!this.state) return;
+    this._listen(false);
+    if (this.savedFov && this.camera.fov !== this.savedFov) {
+      this.camera.fov = this.savedFov;
+      this.camera.updateProjectionMatrix();
+    }
     const { i, u, speed, kind } = this.state;
     this.resume = flyOverview ? null : { kind, i, u, speed };
     this.state = null;
@@ -400,7 +484,9 @@ export class FollowMode {
     const sdt = Math.min(dt, 0.1);
 
     const s = st.segments[st.i];
-    if (!st.paused) st.u = Math.min(1, st.u + (sdt * 1000 * st.speed) / s.dur);
+    const du = st.paused ? 0 : Math.min(1 - st.u, (sdt * 1000 * st.speed) / s.dur);
+    st.u += du;
+    st.walked += du * s.len;
     const u = st.u;
     const e = ease(u, Math.min(0.12, 40 / s.len));
     const pos = s.cp.getPointAt(e);
@@ -425,7 +511,38 @@ export class FollowMode {
       st.look.lerp(look, kl);
     }
     this.camera.position.copy(st.smoothPos);
-    this.camera.lookAt(st.look);
+    // A person walking: the eye rises and falls once per step and sways a little side to side
+    if (st.kind === 'inside' && s.lookAhead && st.blend >= 1) {
+      const steps = st.walked / STEP_M;
+      const fwd = this._tmpF ?? (this._tmpF = new THREE.Vector3());
+      fwd.subVectors(st.look, st.smoothPos).setY(0).normalize();
+      const amp = st.paused ? 0 : Math.min(1, st.speed);
+      st.bob = (st.bob ?? 0) + (amp - (st.bob ?? 0)) * Math.min(1, sdt * 4);
+      this.camera.position.y += Math.sin(steps * Math.PI * 2) * BOB_M * st.bob;
+      this.camera.position.x += -fwd.z * Math.sin(steps * Math.PI) * SWAY_M * st.bob;
+      this.camera.position.z += fwd.x * Math.sin(steps * Math.PI) * SWAY_M * st.bob;
+    }
+    // Free look: turn the head from the route's view; it eases back after a short pause
+    const fl = this.freeLook;
+    if (!fl.drag) {
+      fl.idle += sdt;
+      if (fl.idle > LOOK_HOLD) {
+        const k = 1 - Math.exp(-sdt * 1.8);
+        fl.yaw -= fl.yaw * k;
+        fl.pitch -= fl.pitch * k;
+      }
+    }
+    if (Math.abs(fl.yaw) > 1e-4 || Math.abs(fl.pitch) > 1e-4) {
+      const dir = (this._tmpD ?? (this._tmpD = new THREE.Vector3())).subVectors(st.look, this.camera.position);
+      const dist = dir.length();
+      dir.normalize();
+      dir.applyAxisAngle(this._up ?? (this._up = new THREE.Vector3(0, 1, 0)), fl.yaw);
+      const right = (this._tmpR ?? (this._tmpR = new THREE.Vector3())).crossVectors(dir, this._up).normalize();
+      dir.applyAxisAngle(right, fl.pitch);
+      this.camera.lookAt(this.camera.position.clone().addScaledVector(dir, dist));
+    } else {
+      this.camera.lookAt(st.look);
+    }
 
     if (u >= 1) {
       st.i++;

@@ -50,6 +50,7 @@ function FollowStrip() {
             {ZONE_NAME[st.regionId]}
           </span>
         ) : null}
+        <span className="ff-hint">Drag to look around · Space pause · ← → part</span>
       </span>
     </div>
   );
