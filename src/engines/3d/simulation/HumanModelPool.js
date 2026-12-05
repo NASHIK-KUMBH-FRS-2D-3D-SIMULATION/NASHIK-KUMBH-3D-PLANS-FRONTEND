@@ -145,10 +145,38 @@ export const cycleScale = (dress) =>
   dress?.walk?.cycleDist ? 1.45 / dress.walk.cycleDist : 0.44 / Math.max(0.2, dress?.walk?.stride ?? 0.44);
 
 /** The outfit, luggage and walk for a passenger. */
+/** Muted sarees of older women: body and border. */
+const SAREE_ELDER = [
+  [0xefe6d2, 0x8b1e2d],
+  [0x7a5c3e, 0xd4a017],
+  [0x5b6b4a, 0xc9a227],
+  [0xe8e2d0, 0x2e5b8a],
+];
+/** Plain kurtis and leggings of young women / students. */
+const KURTI = [0xfafafa, 0xfde68a, 0xbfdbfe, 0xfbcfe8, 0xc7f9cc, 0xe9d5ff];
+const LEGGINGS = [0x1f2937, 0x374151, 0x111827, 0x7f1d1d, 0x1e3a8a];
+/** Cloth shoulder bag (jhola) of pilgrims. */
+const JHOLA = [0xd9822b, 0xc2410c, 0xe7d7b5];
+
+/**
+ * The ten kinds of passenger at a Kumbh station (SIMULATED), each dressed, built, walking and
+ * carrying luggage as a whole — never mixed at random:
+ *  1 commuter — shirt and trousers, sometimes a sling bag
+ *  2 traveller — shirt and trousers with a suitcase in the right hand
+ *  3 man in kurta-pyjama, sometimes a sling bag
+ *  4 Kumbh pilgrim — saffron kurta, cream pyjama, cloth jhola bag over the shoulder
+ *  5 elderly man — white kurta-pyjama, slow walk with a stoop, no luggage
+ *  6 young man in everyday casual clothes (Rocketbox people, see HumanModelPool rbMan)
+ *  7 woman in a bright saree with the pallu over the shoulder, sometimes a handbag
+ *  8 elderly woman in a muted saree, slow walk with a stoop, no luggage
+ *  9 woman in salwar kameez with dupatta, sometimes a handbag
+ * 10 young woman / student — plain kurti, dark leggings, backpack
+ * @param {'man' | 'saree' | 'kurta'} kind
+ * @param {number} seed stable per passenger
+ */
 export function dressFor(kind, seed) {
   const u = frac(seed, 11);
-  const carryRoll = frac(seed, 23);
-  const carry = carryRoll < 0.22 ? 'backpack' : carryRoll < 0.4 ? 'sling' : carryRoll < 0.55 ? 'suitcase' : null;
+  const bagRoll = frac(seed, 23);
   const walk = {
     arm: 0.22 + frac(seed, 31) * 0.2,
     stride: 0.36 + frac(seed, 37) * 0.12,
@@ -158,33 +186,45 @@ export function dressFor(kind, seed) {
     clip: 'm',
     take: (seed >>> 5) % 7,
   };
-  const d = { skin: pickOf(seed, SKIN, 3), carry, bag: pickOf(seed, BAGS, 5), walk, braid: false };
+  const d = { skin: pickOf(seed, SKIN, 3), carry: null, bag: pickOf(seed, BAGS, 5), walk, braid: false };
   if (kind === 'man') {
-    if (u < 0.5) Object.assign(d, { style: 'shirt', top: pickOf(seed, SHIRT, 7), bottom: pickOf(seed, TROUSER, 13) });
-    else if (u < 0.8) Object.assign(d, { style: 'kurta', top: [pickOf(seed, KURTA_M, 17), 'plain'], bottom: pickOf(seed, PYJAMA, 19) });
-    else if (u < 0.9) Object.assign(d, { style: 'kurta', top: [SAFFRON, 'plain'], bottom: SAFFRON, carry: carry ?? 'sling' });
-    else {
-      // Elderly passenger: white kurta-pyjama, a slight stoop and a slower walk
-      Object.assign(d, { style: 'kurta', top: [0xf4f2ea, 'plain'], bottom: 0xf4f2ea });
+    if (u < 0.3) {
+      Object.assign(d, { type: 'commuter', style: 'shirt', top: pickOf(seed, SHIRT, 7), bottom: pickOf(seed, TROUSER, 13), carry: bagRoll < 0.3 ? 'sling' : bagRoll < 0.45 ? 'backpack' : null });
+    } else if (u < 0.42) {
+      Object.assign(d, { type: 'traveller', style: 'shirt', top: pickOf(seed, SHIRT, 7), bottom: pickOf(seed, TROUSER, 13), carry: 'suitcase' });
+    } else if (u < 0.66) {
+      Object.assign(d, { type: 'kurta', style: 'kurta', top: [pickOf(seed, KURTA_M, 17), 'plain'], bottom: pickOf(seed, PYJAMA, 19), carry: bagRoll < 0.35 ? 'sling' : null });
+    } else if (u < 0.84) {
+      Object.assign(d, { type: 'pilgrim', style: 'kurta', top: [SAFFRON, 'plain'], bottom: pickOf(seed, PYJAMA, 19), carry: 'sling', bag: pickOf(seed, JHOLA, 5) });
+    } else {
+      Object.assign(d, { type: 'elderMan', style: 'kurta', top: [0xf4f2ea, 'plain'], bottom: 0xf4f2ea });
       Object.assign(walk, { stoop: 0.13, stride: 0.3, arm: 0.16, clip: 'mSlow' });
     }
   } else if (kind === 'saree') {
-    const [body, border] = pickOf(seed, SAREE, 29);
-    Object.assign(d, { style: 'saree', top: [border, 'plain'], bottom: body, saree: [body, border], braid: frac(seed, 43) < 0.7 });
-    // A saree shortens the step; hips sway a little more
-    // A saree shortens the step: half walk a little slower
-    Object.assign(walk, { stride: 0.26 + frac(seed, 37) * 0.06, sway: walk.sway + 0.006, clip: frac(seed, 79) < 0.5 ? 'fSlow' : 'f' });
-    if (frac(seed, 47) < 0.12) Object.assign(walk, { stoop: 0.11, arm: 0.15, clip: 'fSlow' });
-  } else {
+    if (u < 0.76) {
+      const [body, border] = pickOf(seed, SAREE, 29);
+      Object.assign(d, { type: 'saree', style: 'saree', top: [border, 'plain'], bottom: body, saree: [body, border], braid: frac(seed, 43) < 0.7, carry: bagRoll < 0.25 ? 'sling' : null });
+      // A saree shortens the step: about half walk a little slower
+      Object.assign(walk, { stride: 0.26 + frac(seed, 37) * 0.06, sway: walk.sway + 0.006, clip: frac(seed, 79) < 0.5 ? 'fSlow' : 'f' });
+    } else {
+      const [body, border] = pickOf(seed, SAREE_ELDER, 29);
+      Object.assign(d, { type: 'elderWoman', style: 'saree', top: [border, 'plain'], bottom: body, saree: [body, border] });
+      Object.assign(walk, { stride: 0.26, stoop: 0.11, arm: 0.15, clip: 'fSlow' });
+    }
+  } else if (u < 0.62) {
     Object.assign(d, {
+      type: 'salwar',
       style: 'salwar',
       top: [pickOf(seed, KAMEEZ, 53), 'print'],
       bottom: pickOf(seed, SALWAR, 59),
       dupatta: pickOf(seed, DUPATTA, 61),
       braid: frac(seed, 67) < 0.4,
+      carry: bagRoll < 0.3 ? 'sling' : null,
     });
-    walk.stride = 0.32 + frac(seed, 37) * 0.08;
-    walk.clip = 'f';
+    Object.assign(walk, { stride: 0.32 + frac(seed, 37) * 0.08, clip: 'f' });
+  } else {
+    Object.assign(d, { type: 'student', style: 'salwar', top: [pickOf(seed, KURTI, 53), 'plain'], bottom: pickOf(seed, LEGGINGS, 59), dupatta: null, braid: frac(seed, 67) < 0.5, carry: 'backpack' });
+    Object.assign(walk, { stride: 0.36 + frac(seed, 37) * 0.06, clip: 'f' });
   }
   // A suitcase is carried in the right hand: that arm hangs still
   if (d.carry === 'suitcase') walk.arm *= 0.8;
@@ -293,6 +333,19 @@ function ribbon(path, width, side) {
   g.setIndex(idx);
   g.computeVertexNormals();
   return g;
+}
+
+/** A garment profile [[radius, y]] resampled to `rows` evenly spaced rows (so it can bend). */
+function densify(profile, rows) {
+  const out = [];
+  const segs = profile.length - 1;
+  for (let k = 0; k <= rows; k++) {
+    const t = (k / rows) * segs;
+    const i = Math.min(segs - 1, Math.floor(t));
+    const f = t - i;
+    out.push([profile[i][0] + (profile[i + 1][0] - profile[i][0]) * f, profile[i][1] + (profile[i + 1][1] - profile[i][1]) * f]);
+  }
+  return out;
 }
 
 /** Smooth path through control points (Catmull-Rom), `n` samples. */
@@ -619,31 +672,35 @@ export class HumanModelPool {
     const acc = {};
     const accMat = {};
 
-    // Long garments below the waist, rigid with the hips
+    // Long garments below the waist (saree skirt; kurta / kameez / kurti skirt), skinned so the
+    // cloth moves with the legs instead of standing as a rigid bell the legs poke through
+    const garment = (profile, mat, name, legK, kneeK) => this._garment(clone, skirt(densify(profile, 12), B.hipsZ, 0.8), mat, name, B, legK, kneeK);
     accMat.lower = fabric();
-    const sareeG = skirt(
+    acc.saree = garment(
       [
-        [0.255, 0.05],
-        [0.24, 0.3],
+        [0.25, 0.05],
+        [0.235, 0.3],
         [0.2, B.kneeY],
         [0.175, B.hipsY - 0.05],
         [0.155, B.waistY],
       ],
-      B.hipsZ,
-      0.82
+      accMat.lower,
+      'Garment_Saree',
+      0.62,
+      0.45
     );
-    acc.saree = attach('Hips', new THREE.Mesh(sareeG, accMat.lower));
-    const kameezG = skirt(
+    accMat.long = fabric();
+    acc.long = garment(
       [
-        [0.22, B.kneeY - 0.04],
+        [0.215, B.kneeY - 0.04],
         [0.19, B.hipsY - 0.1],
         [0.165, B.waistY],
       ],
-      B.hipsZ,
-      0.8
+      accMat.long,
+      'Garment_Long',
+      0.85,
+      0
     );
-    accMat.long = fabric();
-    acc.long = attach('Hips', new THREE.Mesh(kameezG, accMat.long));
 
     // Pallu: from the right of the waist, up across the chest, over the left shoulder, down the back
     if (female) {
@@ -722,6 +779,72 @@ export class HumanModelPool {
     return { key, root: clone, bones, allBones, cycle: null, restMeta, armTuck, mats, orig, acc, accMat, blinks, female, ownerId: null, dress: null, seed: 0 };
   }
 
+  /**
+   * A skirt-like garment (model-space geometry) as a skinned mesh on the figure's own skeleton:
+   * the waistband stays with the hips; lower down each side follows its thigh (the centre front
+   * and back shared by both legs, like a kurta's slit panels), and below the knee by `kneeK`
+   * also the shin.
+   * @returns {THREE.SkinnedMesh | THREE.Object3D}
+   */
+  _garment(clone, geo, mat, name, B, legK, kneeK) {
+    let body = null;
+    clone.traverse((o) => {
+      if (!body && o.isSkinnedMesh && o.skeleton) body = o;
+    });
+    const sk = body?.skeleton;
+    const ix = (n) => sk?.bones.findIndex((b) => b.name === n) ?? -1;
+    const iH = ix('Hips');
+    const legs = ['LeftUpLeg', 'RightUpLeg', 'LeftLeg', 'RightLeg'].map(ix);
+    if (!sk || iH < 0 || legs.some((i) => i < 0)) return new THREE.Object3D();
+    clone.updateMatrixWorld(true);
+    // Rest skinning transform (shared by every bone at rest): model space → skin space
+    const C = new THREE.Matrix4().multiplyMatrices(sk.bones[iH].matrixWorld, sk.boneInverses[iH]);
+    const toSkin = C.clone().invert();
+    const hipX = sk.bones[iH].getWorldPosition(new THREE.Vector3()).x;
+    const leftSign = Math.sign(sk.bones[legs[0]].getWorldPosition(new THREE.Vector3()).x - hipX) || 1;
+    const P = geo.attributes.position;
+    let hemY = Infinity;
+    for (let i = 0; i < P.count; i++) hemY = Math.min(hemY, P.getY(i));
+    const n = P.count;
+    const idx = new Uint16Array(n * 4);
+    const wts = new Float32Array(n * 4);
+    const v = new THREE.Vector3();
+    for (let i = 0; i < n; i++) {
+      v.fromBufferAttribute(P, i);
+      const h = THREE.MathUtils.clamp((B.waistY - v.y) / Math.max(0.05, B.waistY - hemY), 0, 1);
+      const left = THREE.MathUtils.smoothstep((v.x - hipX) * leftSign, -0.05, 0.05);
+      const leg = legK * h * h * (3 - 2 * h);
+      const knee = v.y < B.kneeY ? kneeK * THREE.MathUtils.clamp((B.kneeY - v.y) / Math.max(0.05, B.kneeY - hemY), 0, 1) : 0;
+      const w = [
+        [iH, 1 - leg],
+        [legs[0], leg * (1 - knee) * left],
+        [legs[1], leg * (1 - knee) * (1 - left)],
+        [legs[2], leg * knee * left],
+        [legs[3], leg * knee * (1 - left)],
+      ]
+        .sort((a, b) => b[1] - a[1])
+        .slice(0, 4);
+      const sum = w.reduce((a, q) => a + q[1], 0) || 1;
+      w.forEach(([b, x], k) => {
+        idx[i * 4 + k] = b;
+        wts[i * 4 + k] = x / sum;
+      });
+      v.applyMatrix4(toSkin);
+      P.setXYZ(i, v.x, v.y, v.z);
+    }
+    geo.computeVertexNormals();
+    geo.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(idx, 4));
+    geo.setAttribute('skinWeight', new THREE.Float32BufferAttribute(wts, 4));
+    const m = new THREE.SkinnedMesh(geo, mat);
+    m.name = name;
+    m.frustumCulled = false;
+    m.castShadow = true;
+    m.visible = false;
+    clone.add(m);
+    m.bind(sk, new THREE.Matrix4());
+    return m;
+  }
+
   /** Re-dress a figure for its new passenger. */
   _dress(slot, d) {
     const { mats, orig, acc, accMat } = slot;
@@ -784,7 +907,7 @@ export class HumanModelPool {
         acc.pallu.visible = true;
       }
     }
-    if (d.style === 'salwar' && acc.dupatta) {
+    if (d.style === 'salwar' && d.dupatta && acc.dupatta) {
       accMat.dupatta.color.setHex(d.dupatta);
       acc.dupatta.visible = true;
     }

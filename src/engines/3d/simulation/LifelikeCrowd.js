@@ -139,18 +139,23 @@ function cluster(geo, cell) {
 /** The wardrobe: distinct dressed passengers, found among the dress generator's outcomes. */
 function wardrobe() {
   const want = [
-    // [kind, rig, style filter, how many]
-    ['man', 'man', (d) => d.style === 'shirt', 6],
-    ['man', 'man', (d) => d.style === 'kurta' && d.top[0] !== 0xe0782a && !d.walk.stoop, 4],
-    ['man', 'man', (d) => d.top[0] === 0xe0782a, 2],
-    ['man', 'man', (d) => d.walk.stoop > 0, 2],
-    ['saree', 'womanA', (d) => d.style === 'saree', 4],
-    ['saree', 'womanB', (d) => d.style === 'saree', 4],
-    ['kurta', 'womanA', (d) => d.style === 'salwar', 3],
-    ['kurta', 'womanB', (d) => d.style === 'salwar', 3],
+    // [kind, rig, passenger type, how many] — the ten passenger types (HumanModelPool.dressFor)
+    ['man', 'man', (d) => d.type === 'commuter', 4],
+    ['man', 'man', (d) => d.type === 'traveller', 2],
+    ['man', 'man', (d) => d.type === 'kurta', 3],
+    ['man', 'man', (d) => d.type === 'pilgrim', 3],
+    ['man', 'man', (d) => d.type === 'elderMan', 2],
+    ['saree', 'womanA', (d) => d.type === 'saree', 3],
+    ['saree', 'womanB', (d) => d.type === 'saree', 3],
+    ['saree', 'womanA', (d) => d.type === 'elderWoman', 1],
+    ['saree', 'womanB', (d) => d.type === 'elderWoman', 1],
+    ['kurta', 'womanA', (d) => d.type === 'salwar', 2],
+    ['kurta', 'womanB', (d) => d.type === 'salwar', 2],
+    ['kurta', 'womanA', (d) => d.type === 'student', 1],
+    ['kurta', 'womanB', (d) => d.type === 'student', 1],
   ];
-  // Rocketbox men in their own everyday clothes, one variant per avatar (they never sit)
-  for (let a = 0; a < 6; a++) want.push(['man', `rbMan#${a}`, (d) => d.style === 'shirt' && !d.walk.stoop, 1]);
+  // Young men in everyday casual clothes (Rocketbox people), one variant per avatar (never seated)
+  for (let a = 0; a < 6; a++) want.push(['man', `rbMan#${a}`, (d) => d.type === 'commuter', 1]);
   const out = [];
   const used = new Set();
   for (const [kind, rig, ok, n] of want) {
@@ -158,7 +163,7 @@ function wardrobe() {
     for (let seed = 1; seed < 4000 && got < n; seed++) {
       const d = dressFor(kind, Math.imul(seed, 2654435761) >>> 0);
       if (!ok(d)) continue;
-      const sig = `${rig}:${kind}:${d.style}:${JSON.stringify(d.top)}:${d.bottom}:${d.carry}`;
+      const sig = `${rig}:${kind}:${d.type}:${JSON.stringify(d.top)}:${d.bottom}:${d.carry}`;
       if (used.has(sig)) continue;
       used.add(sig);
       out.push({ kind, rig, dress: d });

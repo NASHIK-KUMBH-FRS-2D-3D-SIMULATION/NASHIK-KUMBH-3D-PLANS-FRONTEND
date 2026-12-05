@@ -1,6 +1,5 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { AREAS } from '../../../data/site.js';
 import { PF1_BLOCKS, shelterSegments } from '../../../data/structures.js';
 import { PH, ZS } from '../builders/helpers3d.js';
 import { buildStationJourneys, sampleJourney } from './PedestrianSimulation.js';
@@ -8,9 +7,14 @@ import { FACES, LANES, WAITING } from './platformLanes.js';
 import { HAIR, KURTA, SAREE, SHIRT, SHOE, SKIN, TROUSER } from './peoplePalette.js';
 
 /**
- * Walking passengers (SIMULATED, not camera data). Every person walks a station route: two-way
- * platform lanes under the shelters, FOB decks and stairs, forecourts, the exit walkway and the
- * pilgrim holding areas.
+ * Walking passengers (SIMULATED, not camera data). People move through a connected network of
+ * one-way routes, as passengers do: along the platform lanes under the shelters (keeping to their
+ * side, turning round in an arc onto the other side at the platform ends), up the FOB stairs,
+ * across the deck and down onto another platform where they carry on along it; in through the
+ * main entrance doorway and out again; pilgrims queue slowly through the holding areas and go
+ * along the exit walkway onto Platform 1. Walking past the foot of a stair a passenger may take
+ * it; at the end of a route they carry on along whatever route starts there, blending smoothly
+ * onto it — nobody paces back and forth on the spot.
  *
  * Everyone is drawn with one InstancedMesh per body part (torso, head, thighs, shins, arms…), so
  * the whole crowd costs about a dozen draw calls. Each frame every person's joints are posed
@@ -98,33 +102,95 @@ export function buildCrowd({ groups, materials, fobJourneys, humans = null, life
   const r = rng(2026);
   const pick = (arr) => arr[Math.floor(r() * arr.length)];
 
-  // ---- Routes and how many people walk each ----
-  /** @type {Array<{ rt: ReturnType<typeof route>, n: number, width: number, area: string }>} */
+  // ---- One-way route network and how many people walk each route ----
+  /** @type {Array<{ rt: ReturnType<typeof route> & Record<string, any>, n: number }>} */
   const routes = [];
+  /** A one-way route; a two-way way is a pair of them (twins). */
+  const add = (pts, { n, width, area, pace = 1, uturn = false, terminal = false }) => {
+    const rt = Object.assign(route(pts, false), { width, area, pace, uturn, terminal, junctions: [], next: [], twin: null });
+    routes.push({ rt, n });
+    return rt;
+  };
+  const both = (pts, opts) => {
+    const a = add(pts, opts);
+    const b = add([...pts].reverse(), opts);
+    a.twin = b;
+    b.twin = a;
+  };
   for (const j of buildStationJourneys(fobJourneys)) {
     const onFob = j.col === 0x7c3aed;
-    routes.push({ rt: j, n: Math.max(2, Math.round(j.totalLen / (onFob ? 6 : 8))), width: onFob ? 2.2 : 2.6, area: onFob ? 'FOB' : 'HALL' });
+    const len = j.totalLen / (j.back ? 2 : 1);
+    // Forecourt ways end at a door or the road: walkers start over there, out of sight
+    const opts = { n: Math.max(1, Math.round(len / (onFob ? 7 : 9) * (j.n ?? 1) * 0.6)), width: onFob ? 2.2 : 2.6, area: onFob ? 'FOB' : j.col === 0xd97706 ? 'HOLD' : 'HALL', pace: j.pace ?? 1, terminal: j.col === 0xdb2777 };
+    if (j.back) both(j.pts, opts);
+    else add(j.pts, opts);
   }
-  // Two-way lanes under every shelter segment, turning back at the stairs and platform ends
+  // Lanes under every shelter segment, one each way
   for (const seg of shelterSegments()) {
     for (const [a, b] of LANES[seg.band] ?? []) {
-      const rt = route(
+      const y = (a + b) / 2;
+      const len = seg.x1 - seg.x0 - 4;
+      both(
         [
-          [seg.x0 + 2, (a + b) / 2, PH],
-          [seg.x1 - 2, (a + b) / 2, PH],
+          [seg.x0 + 2, y, PH],
+          [seg.x1 - 2, y, PH],
         ],
-        true
+        { n: Math.max(1, Math.round(len / 20)), width: (b - a) * ZS - 0.6, area: BAND_AREA[seg.band], uturn: true }
       );
-      routes.push({ rt, n: Math.max(2, Math.round(rt.totalLen / 10)), width: (b - a) * ZS - 0.6, area: BAND_AREA[seg.band] });
     }
   }
-  // Pilgrims circulating in the holding areas; people crossing the forecourts
-  for (const [id, x0, y0, x1, y1] of AREAS) {
-    const loops = id.startsWith('HA') ? 8 : id.startsWith('ENT') ? 4 : 0;
-    for (let k = 0; k < loops; k++) {
-      const pts = Array.from({ length: 5 }, () => [x0 + 6 + r() * (x1 - x0 - 12), y0 + 10 + r() * (y1 - y0 - 20), 0.1]);
-      const rt = route([...pts, pts[0]], false);
-      routes.push({ rt, n: Math.max(2, Math.round(rt.totalLen / 10)), width: 3, area: id.startsWith('HA') ? 'HOLD' : 'HALL' });
+  // Link the network: where each route can carry on at its end, and side turnings along it
+  {
+    const flat = new THREE.Vector2();
+    /** Nearest point of a route to P (xz distance, height difference, arc length there). */
+    const nearestOn = (rt, P) => {
+      let best = { d: Infinity, dy: 0, s: 0 };
+      for (let i = 1; i < rt.vectors.length; i++) {
+        const a = rt.vectors[i - 1];
+        const b = rt.vectors[i];
+        const abx = b.x - a.x;
+        const abz = b.z - a.z;
+        const L2 = abx * abx + abz * abz || 1e-6;
+        const t = THREE.MathUtils.clamp(((P.x - a.x) * abx + (P.z - a.z) * abz) / L2, 0, 1);
+        const d = flat.set(a.x + abx * t - P.x, a.z + abz * t - P.z).length();
+        if (d < best.d) best = { d, dy: Math.abs(a.y + (b.y - a.y) * t - P.y), s: rt.cumLen[i - 1] + (rt.cumLen[i] - rt.cumLen[i - 1]) * t };
+      }
+      return best;
+    };
+    const all = routes.map((q) => q.rt);
+    for (const R of all) {
+      const end = R.vectors[R.vectors.length - 1];
+      for (const S of all) {
+        if (S === R) continue;
+        // Turning straight back the way one came only at a platform end (a lane's U-turn)
+        if (S === R.twin && !R.uturn) continue;
+        const h = nearestOn(S, end);
+        if (!R.terminal && h.d < 3.5 && h.dy < 0.6 && h.s < S.totalLen - 4) R.next.push({ to: S, at: h.s, w: S === R.twin ? 0.35 : 1 });
+        if (S === R.twin) continue;
+        const j = nearestOn(R, S.vectors[0]);
+        if (j.d < 2.2 && j.dy < 0.6 && j.s > 3 && j.s < R.totalLen - 4) R.junctions.push({ s: j.s, to: S, p: 0.3 });
+      }
+    }
+    // A way that ends short of any other (e.g. the exit walkway at the open end of Platform 1,
+    // a stair foot beside the lanes) gets a short walk on to the nearest route on its level
+    for (const R of all) {
+      if (R.next.length || R.terminal) continue;
+      const end = R.vectors[R.vectors.length - 1];
+      let best = null;
+      for (const S of all) {
+        if (S === R || S === R.twin) continue;
+        const h = nearestOn(S, end);
+        if (h.dy < 0.6 && h.d < 45 && h.s < S.totalLen - 4 && (!best || h.d < best.d)) best = { ...h, S };
+      }
+      if (!best) continue;
+      const to = sampleJourney(best.S, best.s).pos;
+      const d = end.distanceTo(to);
+      if (d < 0.5) {
+        R.next.push({ to: best.S, at: best.s, w: 1 });
+        continue;
+      }
+      const C = { vectors: [end.clone(), to], cumLen: [0, d], totalLen: d, width: R.width, area: best.S.area, pace: 1, uturn: false, terminal: false, junctions: [], next: [{ to: best.S, at: best.s, w: 1 }], twin: null };
+      R.next.push({ to: C, at: 0, w: 1 });
     }
   }
 
@@ -136,7 +202,8 @@ export function buildCrowd({ groups, materials, fobJourneys, humans = null, life
     const lower = kind === 'man' ? pick(TROUSER) : kind === 'saree' ? top : pick(SAREE);
     return { kind, top, lower };
   };
-  for (const { rt, n, width, area } of routes) {
+  for (const { rt, n } of routes) {
+    const { area } = rt;
     for (let k = 0; k < n; k++) {
       const { kind, top, lower } = dress();
       const speed = (kind === 'man' ? 1.2 : 1.1) + r() * 0.3;
@@ -151,7 +218,10 @@ export function buildCrowd({ groups, materials, fobJourneys, humans = null, life
         skin: pick(SKIN),
         speed,
         arc: (rt.totalLen * (k + r() * 0.7)) / n,
-        offset: (r() - 0.5) * width,
+        offU: r() - 0.5,
+        offset: 0,
+        blend: 0,
+        blendFrom: new THREE.Vector3(),
         scale: kind === 'man' ? 0.95 + r() * 0.1 : 0.92 + r() * 0.07,
         phase: r() * Math.PI * 2,
         yaw: null,
@@ -280,6 +350,49 @@ export function buildCrowd({ groups, materials, fobJourneys, humans = null, life
   const nearCandidates = [];
   // A stable seed per passenger: picks the same lifelike outfit every frame
   people.forEach((p, i) => (p.seed = Math.imul(i + 1, 2654435761) >>> 0));
+  for (const p of people) if (p.rt) p.offset = p.offU * p.rt.width;
+
+  /** Carry on along route S from arc length `at`, blending over from where the person is. */
+  const switchTo = (p, S, at) => {
+    p.rt = S;
+    p.arc = Math.min(Math.max(0, at), S.totalLen - 0.01);
+    p.offset = p.offU * S.width;
+    p.area = S.area;
+    p.blendFrom.copy(p.pos);
+    p.blend = 1;
+  };
+  /**
+   * Walk `ds` metres on: maybe take a side turning passed on the way; at the end of the route
+   * carry on along a route starting there (or, where none does, start the route again).
+   */
+  const move = (p, ds) => {
+    const R = p.rt;
+    const a0 = p.arc;
+    const a1 = a0 + ds * R.pace;
+    for (const j of R.junctions) {
+      if (j.s > a0 && j.s <= a1 && r() < j.p) return switchTo(p, j.to, a1 - j.s);
+    }
+    if (a1 < R.totalLen) {
+      p.arc = a1;
+      return;
+    }
+    if (R.next.length) {
+      let w = r() * R.next.reduce((a, o) => a + o.w, 0);
+      const o = R.next.find((q) => (w -= q.w) <= 0) ?? R.next[0];
+      return switchTo(p, o.to, o.at + (a1 - R.totalLen));
+    }
+    // Nowhere to go on (into the concourse, out to the road): set off again from the start
+    p.arc = (a1 - R.totalLen) % R.totalLen;
+    p.yaw = null;
+    p.blend = 0;
+  };
+  /** Ease from the old spot onto the new route over about a second. */
+  const blendIn = (p, pos, dt) => {
+    if (p.blend <= 0) return pos;
+    p.blend = Math.max(0, p.blend - dt / 1.1);
+    const k = 1 - p.blend;
+    return pos.lerpVectors(p.blendFrom, pos, k * k * (3 - 2 * k));
+  };
 
   /**
    * @param {number} dt
@@ -321,9 +434,10 @@ export function buildCrowd({ groups, materials, fobJourneys, humans = null, life
           p.drawn = false; // re-pose the full body when the camera comes back down
           continue;
         }
-        p.arc += p.speed * pace[p.area] * walkK * step;
+        move(p, p.speed * pace[p.area] * walkK * step);
         if ((frame + i) % 2) continue;
         const { pos, dir } = sampleJourney(p.rt, p.arc);
+        p.blend = 0;
         p.yaw = Math.atan2(dir.x, dir.z);
         pos.x += Math.cos(p.yaw) * p.offset;
         pos.z -= Math.sin(p.yaw) * p.offset;
@@ -359,8 +473,8 @@ export function buildCrowd({ groups, materials, fobJourneys, humans = null, life
         }
         continue;
       }
-      const v = p.speed * pace[p.area] * walkK;
-      p.arc += v * step;
+      const v = p.speed * pace[p.area] * walkK * (p.rt.pace ?? 1);
+      move(p, p.speed * pace[p.area] * walkK * step);
       const d2 = p.pos.distanceToSquared(camPos);
       // People far from the camera are posed every 4th frame (they are a few pixels tall)
       const isFar = d2 > 250 * 250;
@@ -373,13 +487,15 @@ export function buildCrowd({ groups, materials, fobJourneys, humans = null, life
       const { pos, dir } = sampleJourney(p.rt, p.arc);
       const target = Math.atan2(dir.x, dir.z);
       if (p.yaw == null) p.yaw = target;
-      // Turn smoothly at corners and turnarounds instead of snapping
+      // Turn smoothly at corners and turnarounds, at a person's natural rate (≈ 180° a second)
+      // whatever the frame rate, never snapping round
       let d = target - p.yaw;
       d = Math.atan2(Math.sin(d), Math.cos(d));
-      p.yaw += d * Math.min(1, step * k * 5);
+      const turn = Math.min(Math.abs(d) * (1 - Math.exp(-step * k * 6)), 3.2 * step * k);
+      p.yaw += Math.sign(d) * turn;
       pos.x += Math.cos(p.yaw) * p.offset;
       pos.z -= Math.sin(p.yaw) * p.offset;
-      p.pos.copy(pos);
+      p.pos.copy(blendIn(p, pos, step * k));
 
       // Gait: one full cycle per stride, so steps match the ground speed
       p.phase += ((step * k * v) / STRIDE) * Math.PI * 2;

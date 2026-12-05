@@ -78,24 +78,38 @@ function nashikJourneys(journeys) {
       n: 2,
       back: 0,
     });
+    // Pilgrims held here move up slowly in a snaking queue to the exit, then along the exit
+    // walkway onto Platform 1 (one way, as the holding areas are run)
     journeys.push({
       pts: [
-        [x0 + 8, 360, 0.1],
-        [x1 - 8, 370, 0.1],
-        [x1 - 10, 430, 0.1],
-        [x0 + 10, 425, 0.1],
-        [x0 + 8, 360, 0.1],
+        [x1 - 8, 440, 0.1],
+        [x0 + 8, 440, 0.1],
+        [x0 + 8, 420, 0.1],
+        [x1 - 8, 420, 0.1],
+        [x1 - 8, 400, 0.1],
+        [x0 + 8, 400, 0.1],
+        [x0 + 8, 382, 0.1],
+        [xx, 370, 0.1],
+        [xx, 360, 0.1],
+        [xx, 348, 0.12],
+        [xx, 341, 0.16],
+        ...exitPts.slice(2).map(([x, y]) => /** @type {[number, number, number]} */ ([x, y, 0.16])),
+        [204, 250, PH],
+        [160, 250, PH],
       ],
       col: AREA_COLORS.HA,
-      n: 3,
+      n: 10,
       back: 0,
+      pace: 0.5,
     });
   }
 
-  for (const [x, a, b] of [
-    [-20, 452, 332],
-    [-100, 452, 332],
-    [127, 346, 286],
+  // Forecourt: in from Station Road through the main entrance doorway into the concourse (and
+  // out again), in to the second entry, and between the back-side parking and the PF-1 exit
+  for (const [x, a, b, n] of [
+    [-13, 452, 318, 8],
+    [-100, 452, 336, 4],
+    [127, 346, 286, 2],
   ]) {
     journeys.push({
       pts: [
@@ -103,28 +117,8 @@ function nashikJourneys(journeys) {
         [x, b, 0.1],
       ],
       col: AREA_COLORS.FRONT,
-      n: 1,
+      n,
       back: 1,
-    });
-  }
-
-  for (const [x0, y0, x1, y1] of [
-    [-52, 348, 40, 440],
-    [-125, 348, -60, 440],
-    [96, 348, 158, 440],
-    [164, 348, 208, 440],
-  ]) {
-    journeys.push({
-      pts: [
-        [x0 + 6, y0 + 8, 0.1],
-        [x1 - 6, y0 + 20, 0.1],
-        [x1 - 8, y1 - 8, 0.1],
-        [x0 + 8, y1 - 12, 0.1],
-        [x0 + 6, y0 + 8, 0.1],
-      ],
-      col: AREA_COLORS.FRONT,
-      n: 1,
-      back: 0,
     });
   }
 }

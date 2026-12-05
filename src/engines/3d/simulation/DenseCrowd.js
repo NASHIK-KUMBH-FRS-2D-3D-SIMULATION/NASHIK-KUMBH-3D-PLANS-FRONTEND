@@ -15,11 +15,50 @@ import { HAIR, KURTA, SAREE, SHIRT, SHOE, SKIN, TROUSER } from './peoplePalette.
  *
  * Everyone is a proper human figure (head, hair, torso, arms, legs, shoes; men in shirt and
  * trousers, women in saree or kurta) animated on the GPU: walkers swing their legs and arms and
- * really move — streaming both ways across the FOB decks, pacing on the platforms, milling in the
- * forecourts and holding areas — while those waiting shift their weight and look around. One
- * instanced mesh per figure type; full figures near the camera, light stand-ins further off and
- * from high above, so tens of thousands stay cheap.
+ * really move — streaming across the FOB decks, each side of the deck its own way; walking long
+ * lanes along the platforms between the bench line and the platform edge; strolling to and from
+ * the station in the forecourts and holding areas — and at the end of a lane turn round in a
+ * smooth half-circle onto the next lane over, never flipping on the spot. Those waiting shift
+ * their weight and look around. One instanced mesh per figure type; full figures near the camera,
+ * light stand-ins further off and from high above, so tens of thousands stay cheap.
  */
+
+/** Radius of the half-circle in which a walker turns round at the end of a lane (m). */
+const TURN_R = 0.7;
+
+/**
+ * Where a walker is on their lane loop at walking distance `d` (m): along / lateral offsets in
+ * the person's own frame and the heading turned from it. `walk` = [speed, lane length, mode]:
+ * mode 0 / 1 out along the lane and back on the lane to the left / right of it (half-circle turns
+ * at both ends), 2 a one-way stream that starts again at the lane's beginning.
+ * @param {number[]} walk
+ * @param {number} d
+ * @param {{ along: number, lat: number, hd: number }} out
+ */
+export function laneAt(walk, d, out) {
+  const L = Math.max(0.5, walk[1]);
+  if (walk[2] > 1.5) {
+    const u = ((d / L) % 1 + 1) % 1;
+    return Object.assign(out, { along: (u - 0.5) * L, lat: 0, hd: 0 });
+  }
+  const R = TURN_R;
+  const P = 2 * L + 2 * Math.PI * R;
+  const sl = ((d % P) + P) % P;
+  let along;
+  let lat;
+  let hd;
+  if (sl < L) [along, lat, hd] = [sl - L / 2, 0, 0];
+  else if (sl < L + Math.PI * R) {
+    const th = (sl - L) / R;
+    [along, lat, hd] = [L / 2 + R * Math.sin(th), R * (1 - Math.cos(th)), th];
+  } else if (sl < 2 * L + Math.PI * R) [along, lat, hd] = [L / 2 - (sl - L - Math.PI * R), 2 * R, Math.PI];
+  else {
+    const th = (sl - 2 * L - Math.PI * R) / R;
+    [along, lat, hd] = [-L / 2 - R * Math.sin(th), R * (1 + Math.cos(th)), Math.PI + th];
+  }
+  const sg = walk[2] > 0.5 ? -1 : 1;
+  return Object.assign(out, { along, lat: (lat - R) * sg, hd: hd * sg });
+}
 
 const STEP = 0.9; // metres between people at full packing
 /** Stride: one full gait cycle (two steps) per metre and a half. */
@@ -107,7 +146,7 @@ const POSE_GLSL = /* glsl */ `
 attribute float aSeg;
 attribute float aMat;
 attribute float aPhase;
-attribute vec2 aWalk;   // speed m/s (0 = standing), pacing range m
+attribute vec3 aWalk;   // speed m/s (0 = standing), lane length m, lane mode (see laneAt)
 attribute vec3 aTop;
 attribute vec3 aBottom;
 attribute vec3 aSkin;
@@ -127,10 +166,32 @@ vec3 dcPose(vec3 p, float w) {
   float walking = step(0.01, spd);
   float still = 1.0 - walking;
   float t = uTime;
-  // Walkers pace to and fro over their range, turning round at each end
-  float u = fract(t * spd / max(aWalk.y * 2.0, 0.1) + aPhase);
-  float back = step(0.5, u);
-  float along = ((u < 0.5 ? u * 2.0 : (1.0 - u) * 2.0) - 0.5) * aWalk.y;
+  // Walkers follow their lane loop (see laneAt): out, a half-circle turn, back on the next lane
+  float L = max(0.5, aWalk.y);
+  float dist = t * spd + aPhase * (2.0 * L + 6.2832 * ${TURN_R.toFixed(2)});
+  float along = 0.0;
+  float lat = 0.0;
+  float hd = 0.0;
+  if (aWalk.z > 1.5) {
+    along = (fract(dist / L) - 0.5) * L;
+  } else {
+    float R = ${TURN_R.toFixed(2)};
+    float P = 2.0 * L + 6.2832 * R;
+    float sl = mod(dist, P);
+    if (sl < L) {
+      along = sl - 0.5 * L;
+    } else if (sl < L + 3.1416 * R) {
+      float th = (sl - L) / R;
+      along = 0.5 * L + R * sin(th); lat = R * (1.0 - cos(th)); hd = th;
+    } else if (sl < 2.0 * L + 3.1416 * R) {
+      along = 0.5 * L - (sl - L - 3.1416 * R); lat = 2.0 * R; hd = 3.1416;
+    } else {
+      float th = (sl - 2.0 * L - 3.1416 * R) / R;
+      along = -0.5 * L - R * sin(th); lat = R * (1.0 + cos(th)); hd = 3.1416 + th;
+    }
+    float sg = aWalk.z > 0.5 ? -1.0 : 1.0;
+    lat = (lat - R) * sg; hd *= sg;
+  }
   float ph = t * spd / ${STRIDE_M.toFixed(2)} * 6.2832 + aPhase * 6.2832;
   // Gait: legs swing, knees bend on the swing-through, arms swing opposite
   float sw = walking * sin(ph);
@@ -154,9 +215,10 @@ vec3 dcPose(vec3 p, float w) {
   if (seg > 4.5) q = dcRotZ(-side * (0.06 + still * 0.04)) * (dcRotX(-legSw * 0.34) * (q - sh * w)) + sh * w;
   // Body: hip sway and bob while walking, weight shift and looking around while waiting
   q = dcRotZ(lean) * dcRotY(sw * 0.05 + look) * q + vec3(sw * 0.015, bob, 0.0) * w;
-  // Pacing back: turned round
-  if (back > 0.5) q.xz = -q.xz;
-  q.z += along * w;
+  // Heading on the lane loop, then the place on it
+  q = dcRotY(walking * hd) * q;
+  q.x += walking * lat * w;
+  q.z += walking * along * w;
   return q;
 }
 `;
@@ -171,7 +233,6 @@ export function buildDenseCrowd({ groups, materials, lifelike = null }) {
   const band = { PF1: 'PF1', ISL: 'PF23', PF4: 'PF4' };
   const jitter = () => (r() - 0.5) * STEP * 0.45;
   const stepY = STEP / ZS;
-  const along = (r() < 0.5 ? 1 : -1) * Math.PI / 2;
 
   // Platforms: most wait facing the nearest track; some pace up and down the platform
   const faces = FACES;
@@ -181,13 +242,17 @@ export function buildDenseCrowd({ groups, materials, lifelike = null }) {
         if (Math.abs(y - seg.yc) < 1.4) continue;
         if (seg.band === 'PF1' && PF1_BLOCKS.some((b) => x > b.x0 - 1.5 && x < b.x1 + 1.5 && y > b.y0 - 1.5)) continue;
         const face = faces[seg.band].reduce((a, b) => (Math.abs(b - y) < Math.abs(a - y) ? b : a));
-        const walks = r() < 0.2;
+        // Walkers keep to the band between the bench / column line and the yellow line, on a
+        // long lane along the platform within their shelter section
+        const clear = Math.abs(y - seg.yc) * ZS > 2.6 && Math.abs(face - y) * ZS > 2.4;
+        const room = Math.min(x - seg.x0, seg.x1 - x) * 2 - 3;
+        const walks = clear && room > 8 && r() < 0.28;
         cells[band[seg.band]].push({
           x: x + jitter(),
           h: PH,
           z: (y + jitter() / ZS) * ZS,
           yaw: walks ? (r() < 0.5 ? 1 : -1) * Math.PI / 2 : (face < y ? Math.PI : 0) + (r() - 0.5) * 1.4,
-          walk: walks ? [0.65 + r() * 0.4, 2 + r() * 4] : [0, 0],
+          walk: walks ? [0.65 + r() * 0.4, Math.min(90, room), r() < 0.5 ? 0 : 1] : [0, 0, 0],
         });
       }
     }
@@ -199,12 +264,13 @@ export function buildDenseCrowd({ groups, materials, lifelike = null }) {
       for (let y = f.top + 4; y <= f.bot - 4; y += stepY) {
         const towards = x < f.x ? 0 : Math.PI;
         const walks = r() < 0.9;
+        // Walkers stream across the whole deck (placed by their phase along it); a few stand
         cells.FOB.push({
           x: x + jitter() * 0.5,
           h: DT,
-          z: (y + jitter() / ZS) * ZS,
-          yaw: towards + (r() - 0.5) * 0.15,
-          walk: walks ? [1.0 + r() * 0.45, Math.min(len, 10 + r() * 14)] : [0, 0],
+          z: walks ? ((f.top + f.bot) / 2) * ZS : (y + jitter() / ZS) * ZS,
+          yaw: towards,
+          walk: walks ? [1.0 + r() * 0.45, len, 2] : [0, 0, 0],
         });
       }
     }
@@ -214,14 +280,18 @@ export function buildDenseCrowd({ groups, materials, lifelike = null }) {
     if (!['ENT1', 'ENT2', 'HA1', 'HA2'].includes(id)) continue;
     for (let x = x0 + 3; x <= x1 - 3; x += STEP) {
       for (let y = y0 + 6; y <= y1 - 6; y += stepY) {
-        const walks = r() < 0.35;
+        const hold = id.startsWith('HA');
+        // Strolling to and from the station (forecourts) or along the rows (holding areas) on a
+        // long lane that fits inside the area; most people in a holding area wait
+        const room = hold ? Math.min(x - x0 - 3, x1 - 3 - x) * 2 : Math.min(y - y0 - 6, y1 - 6 - y) * ZS * 2;
+        const walks = room > 6 && r() < (hold ? 0.2 : 0.35);
         // The holding areas fill with the people held there (their own scenario area)
-        cells[id.startsWith('HA') ? 'HOLD' : 'HALL'].push({
+        cells[hold ? 'HOLD' : 'HALL'].push({
           x: x + jitter(),
           h: 0.1,
           z: (y + jitter() / ZS) * ZS,
-          yaw: walks ? along + Math.floor(r() * 4) * (Math.PI / 2) + (r() - 0.5) * 0.4 : r() * Math.PI * 2,
-          walk: walks ? [0.8 + r() * 0.5, 3 + r() * 6] : [0, 0],
+          yaw: walks ? (hold ? Math.PI / 2 : 0) + (r() < 0.5 ? 0 : Math.PI) : r() * Math.PI * 2,
+          walk: walks ? [hold ? 0.55 + r() * 0.25 : 0.8 + r() * 0.45, Math.min(40, room), r() < 0.5 ? 0 : 1] : [0, 0, 0],
         });
       }
     }
@@ -279,7 +349,7 @@ export function buildDenseCrowd({ groups, materials, lifelike = null }) {
   const figures = (geo, n) => {
     const m = new THREE.InstancedMesh(geo, figureMat, Math.max(1, n));
     const attr = (size) => new THREE.InstancedBufferAttribute(new Float32Array(Math.max(1, n) * size), size).setUsage(THREE.DynamicDrawUsage);
-    m.userData.attrs = { aPhase: attr(1), aWalk: attr(2), aTop: attr(3), aBottom: attr(3), aSkin: attr(3) };
+    m.userData.attrs = { aPhase: attr(1), aWalk: attr(3), aTop: attr(3), aBottom: attr(3), aSkin: attr(3) };
     for (const [k, a] of Object.entries(m.userData.attrs)) geo.setAttribute(k, a);
     return m;
   };
@@ -316,13 +386,14 @@ export function buildDenseCrowd({ groups, materials, lifelike = null }) {
   let lastElapsed = 0;
   let walkK = 1;
   let lifeShown = false;
+  const laneOut = { along: 0, lat: 0, hd: 0 };
 
   /** Put one person in the next slot of a figure mesh. */
   const place = (m, slot, c) => {
     m.setMatrixAt(slot, mat);
     const a = m.userData.attrs;
     a.aPhase.setX(slot, c.phase);
-    a.aWalk.setXY(slot, ...c.walk);
+    a.aWalk.setXYZ(slot, ...c.walk);
     a.aTop.setXYZ(slot, ...c.top);
     a.aBottom.setXYZ(slot, ...c.bottom);
     a.aSkin.setXYZ(slot, ...c.skin);
@@ -396,11 +467,14 @@ export function buildDenseCrowd({ groups, materials, lifelike = null }) {
         let yaw = c.yaw;
         let ph = 0;
         if (spd > 0.01) {
-          const u = (((clock * spd) / Math.max(range * 2, 0.1) + c.phase) % 1 + 1) % 1;
-          const along = ((u < 0.5 ? u * 2 : (1 - u) * 2) - 0.5) * range;
-          x += Math.sin(c.yaw) * along;
-          z += Math.cos(c.yaw) * along;
-          if (u >= 0.5) yaw += Math.PI;
+          // Same lane loop as the GPU figures (laneAt): along the lane, half-circle turns
+          const L = Math.max(0.5, range);
+          const lane = laneAt(c.walk, clock * spd + c.phase * (2 * L + 2 * Math.PI * TURN_R), laneOut);
+          const s = Math.sin(c.yaw);
+          const co = Math.cos(c.yaw);
+          x += co * lane.lat + s * lane.along;
+          z += -s * lane.lat + co * lane.along;
+          yaw += lane.hd;
           ph = ((clock * spd) / STRIDE_M) * Math.PI * 2 + c.phase * Math.PI * 2;
         }
         const dx = x - camPos.x;
