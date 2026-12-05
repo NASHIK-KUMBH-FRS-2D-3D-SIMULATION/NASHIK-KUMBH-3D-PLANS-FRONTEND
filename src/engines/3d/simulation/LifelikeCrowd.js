@@ -6,24 +6,72 @@ import { cycleScale, dressFor } from './HumanModelPool.js';
  *
  * Once the rigged Ready Player Me humans have loaded, a wardrobe of Indian passengers (men in shirt
  * and trousers, kurta-pyjama, saffron pilgrim wear, an elderly man with a stoop; women in sarees
- * of different colours and in salwar kameez; with and without luggage) is posed through a walk
- * cycle, standing and seated, and each pose is baked into a static figure — the same faces, skin,
- * hair and clothes as the rigged ones. Figures are drawn instanced at three detail levels (vertex
- * clustering), so thousands of passengers stay lifelike: the walking crowd, the dense scenario crowd,
- * seated and waiting passengers and people at the vehicles all use them; the nearest few dozen are
- * the fully rigged figures (HumanModelPool).
+ * of different colours and in salwar kameez; with and without luggage), each with their own way
+ * of walking, is prepared in two forms:
+ *  - near (up to ~42 m): the figure itself — faces, eyes, hair, fold normal maps and fabric
+ *    textures untouched — skinned on the GPU and drawn instanced. Every passenger plays a 24-pose
+ *    walk cycle blended smoothly between poses at their own step, a slow 16-pose idle (weight
+ *    shift, looking around) while standing, or sits.
+ *  - far: each pose baked into a static vertex-coloured figure at two detail levels (vertex
+ *    clustering), so thousands of distant passengers stay cheap.
+ * The walking crowd, the dense scenario crowd, seated and waiting passengers and people at the
+ * vehicles all use them; the nearest few dozen are the fully rigged figures (HumanModelPool).
  */
 
-const WALK_FRAMES = 12; // enough frames for heel strike, knee give and push-off to read
-const POSES = [...Array.from({ length: WALK_FRAMES }, (_, k) => ({ mode: 'walk', ph: (k / WALK_FRAMES) * Math.PI * 2 })), { mode: 'stand', ph: 0 }, { mode: 'sit', ph: 0 }];
+const TAU = Math.PI * 2;
+const WALK_FRAMES = 12; // far figures: enough frames for heel strike, knee give and push-off to read
+const POSES = [...Array.from({ length: WALK_FRAMES }, (_, k) => ({ mode: 'walk', ph: (k / WALK_FRAMES) * TAU })), { mode: 'stand', ph: 0 }, { mode: 'sit', ph: 0 }];
 const STAND = WALK_FRAMES;
 const SIT = WALK_FRAMES + 1;
-/** Detail levels: vertex-cluster cell (m) and the distance (m) up to which each is used. */
+/** Far detail levels: vertex-cluster cell (m) and the distance (m) up to which each is used. */
 const LODS = [
-  { cell: 0.03, upTo: 45 },
   { cell: 0.07, upTo: 140 },
   { cell: 0.14, upTo: Infinity },
 ];
+
+/** Near figures: GPU-skinned poses (bone-matrix texture rows). */
+const SKIN_WALK = 24;
+const SKIN_IDLE = 16;
+/** One idle loop (s): the standing pose's slow sways all repeat within it. */
+const IDLE_T = TAU / 0.2;
+const SKIN_SIT = SKIN_WALK + SKIN_IDLE;
+const SKIN_POSES = [
+  ...Array.from({ length: SKIN_WALK }, (_, k) => ({ mode: 'walk', ph: (k / SKIN_WALK) * TAU })),
+  ...Array.from({ length: SKIN_IDLE }, (_, k) => ({ mode: 'stand', ph: 0, t: (k / SKIN_IDLE) * IDLE_T })),
+  { mode: 'sit', ph: 0 },
+];
+const SKIN_RANGE = 42;
+const SKIN_RANGE_REDUCED = 24;
+
+const SKIN_PARS = /* glsl */ `
+attribute vec4 aSkinIdx;
+attribute vec4 aSkinW;
+attribute vec3 aFrame; // pose a, pose b, blend
+uniform highp sampler2D uAnim;
+uniform mat4 uPost;
+mat4 animBone(float f, float b) {
+  int x = int(b + 0.5) * 4;
+  int y = int(f + 0.5);
+  return mat4(texelFetch(uAnim, ivec2(x, y), 0), texelFetch(uAnim, ivec2(x + 1, y), 0), texelFetch(uAnim, ivec2(x + 2, y), 0), texelFetch(uAnim, ivec2(x + 3, y), 0));
+}
+mat4 animSkin(float f) {
+  return aSkinW.x * animBone(f, aSkinIdx.x) + aSkinW.y * animBone(f, aSkinIdx.y) + aSkinW.z * animBone(f, aSkinIdx.z) + aSkinW.w * animBone(f, aSkinIdx.w);
+}`;
+
+/** Skin `material` on the GPU from the bone-matrix texture `anim`, per instance pose (aFrame). */
+function skinOnGpu(material, anim, post) {
+  material.onBeforeCompile = (sh) => {
+    sh.uniforms.uAnim = { value: anim };
+    sh.uniforms.uPost = { value: post };
+    sh.vertexShader = sh.vertexShader
+      .replace('#include <common>', `#include <common>\n${SKIN_PARS}`)
+      .replace('#include <skinbase_vertex>', 'mat4 lifeSkin = uPost * (animSkin(aFrame.x) * (1.0 - aFrame.z) + animSkin(aFrame.y) * aFrame.z);')
+      .replace('#include <skinnormal_vertex>', 'objectNormal = (lifeSkin * vec4(objectNormal, 0.0)).xyz;')
+      .replace('#include <skinning_vertex>', 'transformed = (lifeSkin * vec4(transformed, 1.0)).xyz;');
+  };
+  material.customProgramCacheKey = () => 'lifeskin';
+  return material;
+}
 
 /**
  * Simplify a geometry by vertex clustering (cells of `cell` m): one vertex per occupied cell
@@ -92,14 +140,14 @@ function cluster(geo, cell) {
 function wardrobe() {
   const want = [
     // [kind, rig, style filter, how many]
-    ['man', 'man', (d) => d.style === 'shirt', 5],
-    ['man', 'man', (d) => d.style === 'kurta' && d.top[0] !== 0xe0782a && !d.walk.stoop, 3],
-    ['man', 'man', (d) => d.top[0] === 0xe0782a, 1],
-    ['man', 'man', (d) => d.walk.stoop > 0, 1],
-    ['saree', 'womanA', (d) => d.style === 'saree', 3],
-    ['saree', 'womanB', (d) => d.style === 'saree', 3],
-    ['kurta', 'womanA', (d) => d.style === 'salwar', 2],
-    ['kurta', 'womanB', (d) => d.style === 'salwar', 2],
+    ['man', 'man', (d) => d.style === 'shirt', 6],
+    ['man', 'man', (d) => d.style === 'kurta' && d.top[0] !== 0xe0782a && !d.walk.stoop, 4],
+    ['man', 'man', (d) => d.top[0] === 0xe0782a, 2],
+    ['man', 'man', (d) => d.walk.stoop > 0, 2],
+    ['saree', 'womanA', (d) => d.style === 'saree', 4],
+    ['saree', 'womanB', (d) => d.style === 'saree', 4],
+    ['kurta', 'womanA', (d) => d.style === 'salwar', 3],
+    ['kurta', 'womanB', (d) => d.style === 'salwar', 3],
   ];
   const out = [];
   const used = new Set();
@@ -137,6 +185,9 @@ export class LifelikeCrowd {
     this.byKind = { man: [], saree: [], kurta: [] };
     /** Instanced buckets by `${variant}:${pose}:${lod}`. */
     this.buckets = new Map();
+    this.skinRange = SKIN_RANGE;
+    this.time = 0;
+    this._f = new THREE.Vector3();
     this._m = new THREE.Matrix4();
     this._q = new THREE.Quaternion();
     this._p = new THREE.Vector3();
@@ -156,11 +207,71 @@ export class LifelikeCrowd {
       if (!full.length) continue;
       const lods = LODS.map((l) => full.map((g) => cluster(g, l.cell)));
       full.forEach((g) => g.dispose());
+      let skin = null;
+      try {
+        skin = this._skinVariant(this.pool.bakeSkinned(v.rig, v.dress, SKIN_POSES));
+      } catch {
+        skin = null; // far figures stand in near the camera as well
+      }
       this.byKind[v.kind].push(this.variants.length);
-      this.variants.push({ kind: v.kind, lods, cycle: cycleScale(v.dress) });
+      this.variants.push({ kind: v.kind, lods, skin, cycle: cycleScale(v.dress) });
       await wait(0);
     }
     this.ready = this.byKind.man.length > 0 && this.byKind.saree.length > 0 && this.byKind.kurta.length > 0;
+  }
+
+  /** A baked skinned figure ready to draw: GPU-skinned materials (and shadow materials) per part. */
+  _skinVariant(baked) {
+    if (!baked?.parts.length) return null;
+    const parts = baked.parts.map(({ geometry, material, post, own }) => ({
+      geometry,
+      own,
+      material: skinOnGpu(material, baked.anim, post),
+      depth: skinOnGpu(new THREE.MeshDepthMaterial(), baked.anim, post),
+    }));
+    return { parts, anim: baked.anim, meshes: [], matrix: null, frame: null, cap: 0, n: 0 };
+  }
+
+  /** Room for one more near passenger of a variant (instance buffers shared by all its parts). */
+  _skinRoom(sk) {
+    if (sk.n < sk.cap) return;
+    const cap = Math.max(32, sk.cap * 2);
+    const matrix = new THREE.InstancedBufferAttribute(new Float32Array(cap * 16), 16);
+    const frame = new THREE.InstancedBufferAttribute(new Float32Array(cap * 3), 3);
+    matrix.setUsage(THREE.DynamicDrawUsage);
+    frame.setUsage(THREE.DynamicDrawUsage);
+    if (sk.matrix) {
+      matrix.array.set(sk.matrix.array.subarray(0, sk.n * 16));
+      frame.array.set(sk.frame.array.subarray(0, sk.n * 3));
+    }
+    if (!sk.meshes.length) {
+      for (const part of sk.parts) {
+        // Own geometry object (for the instance attribute) over the shared vertex buffers
+        const geo = new THREE.BufferGeometry();
+        for (const [name, attr] of Object.entries(part.geometry.attributes)) geo.setAttribute(name, attr);
+        geo.setIndex(part.geometry.index);
+        const mesh = new THREE.InstancedMesh(geo, part.material, 1);
+        mesh.customDepthMaterial = part.depth;
+        mesh.frustumCulled = false;
+        mesh.castShadow = true;
+        mesh.receiveShadow = true;
+        mesh.count = 0;
+        this.root.add(mesh);
+        sk.meshes.push(mesh);
+      }
+    }
+    for (const mesh of sk.meshes) {
+      mesh.instanceMatrix = matrix;
+      mesh.geometry.setAttribute('aFrame', frame);
+    }
+    sk.matrix = matrix;
+    sk.frame = frame;
+    sk.cap = cap;
+  }
+
+  /** Near figures only up to `reduced ? 24 : 42` m on slower GPUs. */
+  setQuality(reduced) {
+    this.skinRange = reduced ? SKIN_RANGE_REDUCED : SKIN_RANGE;
   }
 
   /** Bucket mesh, grown as needed. */
@@ -193,6 +304,8 @@ export class LifelikeCrowd {
   /** Start a frame (before the crowds add their passengers). */
   begin() {
     for (const b of this.buckets.values()) b.n = 0;
+    for (const v of this.variants) if (v.skin) v.skin.n = 0;
+    this.time = typeof performance !== 'undefined' ? performance.now() / 1000 : 0;
   }
 
   /**
@@ -210,6 +323,31 @@ export class LifelikeCrowd {
     const list = this.byKind[kind] ?? this.byKind.man;
     if (!list.length) return;
     const v = list[(seed >>> 0) % list.length];
+    const variant = this.variants[v];
+    this._q.setFromAxisAngle(this._up, yaw);
+    this._m.compose(this._p.set(x, y, z), this._q, this._s.setScalar(scale));
+    if (variant.skin && d2 < this.skinRange * this.skinRange) {
+      // Near: GPU-skinned figure, pose blended between the two nearest baked poses
+      const f = this._f.set(SKIN_SIT, SKIN_SIT, 0);
+      if (mode === 'walk') {
+        const u = ((((phase * variant.cycle) / TAU) % 1) + 1) % 1;
+        const k = u * SKIN_WALK;
+        const a = Math.floor(k) % SKIN_WALK;
+        f.set(a, (a + 1) % SKIN_WALK, k - Math.floor(k));
+      } else if (mode === 'stand') {
+        // Each passenger at their own point of the idle loop
+        const u = (this.time / IDLE_T + ((seed >>> 0) % 1000) / 1000) % 1;
+        const k = u * SKIN_IDLE;
+        const a = Math.floor(k) % SKIN_IDLE;
+        f.set(SKIN_WALK + a, SKIN_WALK + ((a + 1) % SKIN_IDLE), k - Math.floor(k));
+      }
+      const sk = variant.skin;
+      this._skinRoom(sk);
+      this._m.toArray(sk.matrix.array, sk.n * 16);
+      f.toArray(sk.frame.array, sk.n * 3);
+      sk.n++;
+      return;
+    }
     let pose = STAND;
     if (mode === 'sit') pose = SIT;
     else if (mode === 'walk') {
@@ -220,8 +358,6 @@ export class LifelikeCrowd {
     let lod = 0;
     while (lod < LODS.length - 1 && d2 > LODS[lod].upTo * LODS[lod].upTo) lod++;
     const b = this._bucket(v, pose, lod);
-    this._q.setFromAxisAngle(this._up, yaw);
-    this._m.compose(this._p.set(x, y, z), this._q, this._s.setScalar(scale));
     this._m.toArray(b.mesh.instanceMatrix.array, b.n * 16);
     b.n++;
   }
@@ -234,12 +370,37 @@ export class LifelikeCrowd {
       b.mesh.visible = b.n > 0;
       if (b.n) b.mesh.instanceMatrix.needsUpdate = true;
     }
+    for (const v of this.variants) {
+      const sk = v.skin;
+      if (!sk) continue;
+      for (const mesh of sk.meshes) {
+        mesh.count = sk.n;
+        mesh.visible = sk.n > 0;
+      }
+      if (sk.n) {
+        sk.matrix.needsUpdate = true;
+        sk.frame.needsUpdate = true;
+      }
+    }
   }
 
   dispose() {
     this.disposed = true;
     for (const b of this.buckets.values()) b.mesh?.dispose();
-    for (const v of this.variants) for (const lod of v.lods) for (const g of lod) g.dispose();
+    for (const v of this.variants) {
+      for (const lod of v.lods) for (const g of lod) g.dispose();
+      if (!v.skin) continue;
+      for (const mesh of v.skin.meshes) {
+        mesh.geometry.dispose();
+        mesh.dispose();
+      }
+      for (const part of v.skin.parts) {
+        if (part.own) part.geometry.dispose();
+        part.material.dispose();
+        part.depth.dispose();
+      }
+      v.skin.anim.dispose();
+    }
     this.material.dispose();
     this.root.removeFromParent();
   }

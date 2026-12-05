@@ -208,6 +208,7 @@ export class Engine {
     if (avg < 0.045) return;
     this.quality = 'reduced';
     this.humans.setQualityBudget(true);
+    this.lifelike.setQuality(true);
     this.renderer.setPixelRatio(Math.max(0.6, this.renderer.getPixelRatio() * 0.75));
     this.resize();
     const sh = this.lighting.sun.shadow;

@@ -4,6 +4,8 @@ import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js';
 import { KTX2Loader } from 'three/addons/loaders/KTX2Loader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { getAssetEntry } from '../assets/AssetRegistry.js';
 
 /**
@@ -522,25 +524,43 @@ export class HumanModelPool {
       acc.braid = attach('Head', braid);
     }
 
-    // Luggage
+    // Luggage: soft-cornered bags with straps (nothing on the head)
     accMat.bag = new THREE.MeshStandardMaterial({ color: 0x1f2937, roughness: 0.75 });
-    const pack = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.42, 0.15), accMat.bag);
-    pack.position.set(0, B.chestY - 0.08, B.hipsZ - 0.19);
-    acc.backpack = attach('Spine2', pack);
+    accMat.trim = new THREE.MeshStandardMaterial({ color: 0x151515, roughness: 0.6 });
+    const backpack = new THREE.Group();
+    const packBody = new THREE.Mesh(new RoundedBoxGeometry(0.28, 0.4, 0.13, 3, 0.05), accMat.bag);
+    packBody.position.set(0, B.chestY - 0.1, B.hipsZ - 0.17);
+    const pocket = new THREE.Mesh(new RoundedBoxGeometry(0.2, 0.16, 0.05, 2, 0.02), accMat.bag);
+    pocket.position.set(0, B.chestY - 0.2, B.hipsZ - 0.245);
+    backpack.add(packBody, pocket);
+    for (const sx of [-1, 1]) {
+      // Shoulder straps: over the shoulder and down the front of the chest
+      const sp = smoothPath([V(sx * 0.08, B.chestY - 0.24, B.hipsZ - 0.11), V(sx * 0.09, B.shoulderY + 0.03, B.hipsZ - 0.06), V(sx * 0.1, B.shoulderY + 0.02, B.hipsZ + 0.06), V(sx * 0.11, B.chestY - 0.06, B.hipsZ + 0.12), V(sx * 0.12, B.chestY - 0.2, B.hipsZ + 0.1)], 14);
+      backpack.add(new THREE.Mesh(ribbon(sp, 0.045, (i) => out(i, sp)), accMat.trim));
+    }
+    acc.backpack = attach('Spine2', backpack);
     const sling = new THREE.Group();
-    const slingBag = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.22, 0.09), accMat.bag);
+    const slingBag = new THREE.Mesh(new RoundedBoxGeometry(0.26, 0.21, 0.08, 2, 0.03), accMat.bag);
     slingBag.position.set(0.2, B.hipsY + 0.02, B.hipsZ + 0.02);
+    const flap = new THREE.Mesh(new RoundedBoxGeometry(0.265, 0.09, 0.085, 2, 0.02), accMat.trim);
+    flap.position.set(0.2, B.hipsY + 0.085, B.hipsZ + 0.022);
     const strapPath = smoothPath([V(0.2, B.hipsY + 0.12, B.hipsZ + 0.06), V(0.02, B.chestY, B.hipsZ + 0.13), V(-0.12, B.shoulderY + 0.03, B.hipsZ), V(-0.02, B.chestY, B.hipsZ - 0.13), V(0.2, B.hipsY + 0.12, B.hipsZ - 0.03)], 20);
-    const strap = new THREE.Mesh(ribbon(strapPath, 0.035, (i) => out(i, strapPath)), accMat.bag);
-    sling.add(slingBag, strap);
+    const strap = new THREE.Mesh(ribbon(strapPath, 0.035, (i) => out(i, strapPath)), accMat.trim);
+    sling.add(slingBag, flap, strap);
     acc.sling = attach('Spine2', sling);
     // Suitcase: placed at the right hand every frame (upright, whatever the arm does)
     const suitcase = new THREE.Group();
-    const caseBody = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.5, 0.38), accMat.bag);
+    const caseBody = new THREE.Mesh(new RoundedBoxGeometry(0.2, 0.5, 0.38, 3, 0.035), accMat.bag);
     caseBody.position.y = -0.31;
-    const handle = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.03, 0.14), new THREE.MeshStandardMaterial({ color: 0x111111 }));
+    const handle = new THREE.Mesh(new RoundedBoxGeometry(0.03, 0.03, 0.14, 2, 0.01), accMat.trim);
     handle.position.y = -0.04;
     suitcase.add(caseBody, handle);
+    for (const sz of [-0.15, 0.15]) {
+      const wheel = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 0.03, 10), accMat.trim);
+      wheel.rotation.z = Math.PI / 2;
+      wheel.position.set(0, -0.565, sz);
+      suitcase.add(wheel);
+    }
     suitcase.traverse((o) => {
       if (o.isMesh) o.castShadow = true;
     });
@@ -623,25 +643,9 @@ export class HumanModelPool {
    * @returns {THREE.BufferGeometry[]} one geometry per pose (position, normal, color), feet at y = 0
    */
   bakeVariant(key, dress, poses) {
-    const list = this.slots[key];
-    const slot = list[list.length - 1];
+    const slot = this._borrow(key, dress);
     if (!slot) return [];
-    // Borrow the last figure; it is re-dressed when a passenger claims it again
-    if (slot.ownerId && this.sticky.get(slot.ownerId) === slot) this.sticky.delete(slot.ownerId);
-    slot.ownerId = null;
-    slot.dress = dress;
-    this._dress(slot, dress);
     const root = slot.root;
-    const pos0 = root.position.clone();
-    const rot0 = root.rotation.y;
-    const sc0 = root.scale.x;
-    root.position.set(0, 0, 0);
-    root.rotation.set(0, 0, 0);
-    root.scale.setScalar(1);
-    for (const [mesh, l, r, sm] of slot.blinks) {
-      const inf = mesh.morphTargetInfluences;
-      if (inf) for (const i of [l, r, sm]) if (i != null) inf[i] = 0;
-    }
     const out = [];
     for (const pose of poses) {
       this._poseSlot(slot, pose.ph, pose.mode, 0, 7);
@@ -652,11 +656,169 @@ export class HumanModelPool {
       }
       out.push(this._bakeGeometry(slot));
     }
-    root.position.copy(pos0);
-    root.rotation.y = rot0;
-    root.scale.setScalar(sc0);
-    slot.dress = null;
+    this._giveBack(slot);
     return out;
+  }
+
+  /**
+   * Borrow the last figure of a rig, dressed and at the origin (eyes open, no smile); it is
+   * re-dressed when a passenger claims it again. Hand it back with `_giveBack`.
+   */
+  _borrow(key, dress) {
+    const list = this.slots[key];
+    const slot = list[list.length - 1];
+    if (!slot) return null;
+    if (slot.ownerId && this.sticky.get(slot.ownerId) === slot) this.sticky.delete(slot.ownerId);
+    slot.ownerId = null;
+    slot.dress = dress;
+    this._dress(slot, dress);
+    const root = slot.root;
+    slot.saved = { pos: root.position.clone(), rot: root.rotation.y, sc: root.scale.x };
+    root.position.set(0, 0, 0);
+    root.rotation.set(0, 0, 0);
+    root.scale.setScalar(1);
+    for (const [mesh, l, r, sm] of slot.blinks) {
+      const inf = mesh.morphTargetInfluences;
+      if (inf) for (const i of [l, r, sm]) if (i != null) inf[i] = 0;
+    }
+    return slot;
+  }
+
+  _giveBack(slot) {
+    const { pos, rot, sc } = slot.saved;
+    slot.root.position.copy(pos);
+    slot.root.rotation.y = rot;
+    slot.root.scale.setScalar(sc);
+    slot.dress = null;
+    slot.saved = null;
+  }
+
+  /**
+   * One dressed figure for the GPU-skinned instanced crowd: its visible meshes as they are (faces,
+   * hair, fold normal maps and fabric textures intact) with skin weights, plus a bone-matrix
+   * texture holding the figure in every pose (one row per pose, 4 texels per bone). Garments and
+   * luggage worn on a bone are weighted fully to that bone.
+   * @param {'man' | 'womanA' | 'womanB'} key
+   * @param {ReturnType<typeof dressFor>} dress
+   * @param {Array<{ mode: 'walk' | 'stand' | 'sit', ph: number, t?: number }>} poses
+   * @returns {{ parts: Array<{ geometry: THREE.BufferGeometry, material: THREE.Material, post: THREE.Matrix4, own?: boolean }>, anim: THREE.DataTexture } | null} `own`: geometry made for this figure (the caller disposes it); the rest are shared per rig
+   */
+  bakeSkinned(key, dress, poses) {
+    let skinned = null;
+    const slot0 = this.slots[key][this.slots[key].length - 1];
+    slot0?.root.traverse((o) => {
+      if (!skinned && o.isSkinnedMesh && o.skeleton) skinned = o;
+    });
+    if (!skinned) return null;
+    const slot = this._borrow(key, dress);
+    const root = slot.root;
+    const { bones, boneInverses } = skinned.skeleton;
+    const R = new THREE.Matrix4();
+    const Rinv = new THREE.Matrix4();
+    const m = new THREE.Matrix4();
+    const pose = (p) => {
+      this._poseSlot(slot, p.ph, p.mode, p.t ?? 0, 7);
+      if (slot.acc.suitcase.visible) this._placeSuitcase(slot);
+      root.updateMatrixWorld(true);
+      Rinv.copy(root.matrixWorld);
+      R.copy(Rinv).invert();
+    };
+    /** Bone j's skinning matrix in figure space for the current pose. */
+    const boneMat = (j, into) => into.multiplyMatrices(R, bones[j].matrixWorld).multiply(boneInverses[j]);
+
+    // The meshes, taken in the first pose (rigid pieces keep their place on their bone)
+    pose(poses[0]);
+    const shown = (o) => {
+      for (let p = o; p && p !== root; p = p.parent) if (!p.visible) return false;
+      return true;
+    };
+    const parts = [];
+    /** Rigid pieces by material (a bag's body, pocket and straps draw as one). */
+    const rigid = new Map();
+    root.traverse((o) => {
+      if (!o.isMesh || !shown(o) || o.name === 'Wolf3D_Teeth') return;
+      const src = Array.isArray(o.material) ? o.material[0] : o.material;
+      const material = src.clone();
+      if (o.isSkinnedMesh) {
+        const post = new THREE.Matrix4().multiplyMatrices(R, o.matrixWorld).multiply(o.bindMatrixInverse).multiply(Rinv);
+        parts.push({ geometry: this._skinGeometry(key, o, bones), material, post });
+        return;
+      }
+      let bone = null;
+      for (let p = o.parent; p && p !== root && !bone; p = p.parent) if (p.isBone && bones.includes(p)) bone = p;
+      bone ??= slot.bones.RightHand; // the suitcase hangs from the right hand
+      const j = bones.indexOf(bone);
+      if (j < 0) return;
+      const X = boneMat(j, new THREE.Matrix4()).invert().multiply(R).multiply(o.matrixWorld);
+      const g = o.geometry.clone();
+      g.morphAttributes = {};
+      for (const name of Object.keys(g.attributes)) if (!['position', 'normal', 'uv'].includes(name)) g.deleteAttribute(name);
+      g.applyMatrix4(X);
+      const n = g.attributes.position.count;
+      g.setAttribute('aSkinIdx', new THREE.Float32BufferAttribute(new Float32Array(n * 4).fill(j), 4));
+      const w = new Float32Array(n * 4);
+      for (let i = 0; i < n; i++) w[i * 4] = 1;
+      g.setAttribute('aSkinW', new THREE.Float32BufferAttribute(w, 4));
+      if (!rigid.has(src)) rigid.set(src, { material, geos: [] });
+      rigid.get(src).geos.push(g.index ? g.toNonIndexed() : g);
+    });
+    for (const { material, geos } of rigid.values()) {
+      const geometry = geos.length > 1 ? mergeGeometries(geos) : geos[0];
+      if (!geometry) continue;
+      if (geos.length > 1) geos.forEach((g) => g.dispose());
+      parts.push({ geometry, material, post: new THREE.Matrix4(), own: true });
+    }
+
+    // Bone matrices for every pose
+    const width = bones.length * 4;
+    const data = new Float32Array(width * poses.length * 4);
+    poses.forEach((p, row) => {
+      pose(p);
+      for (let j = 0; j < bones.length; j++) data.set(boneMat(j, m).elements, (row * width + j * 4) * 4);
+    });
+    const anim = new THREE.DataTexture(data, width, poses.length, THREE.RGBAFormat, THREE.FloatType);
+    anim.minFilter = anim.magFilter = THREE.NearestFilter;
+    anim.needsUpdate = true;
+    this._giveBack(slot);
+    return { parts, anim };
+  }
+
+  /** A skinned mesh's geometry in bind space with weights on the shared bone list (cached per rig). */
+  _skinGeometry(key, mesh, bones) {
+    this.skinGeos ??= new Map();
+    const ck = `${key}:${mesh.name}`;
+    if (this.skinGeos.has(ck)) return this.skinGeos.get(ck);
+    const src = mesh.geometry;
+    const g = new THREE.BufferGeometry();
+    /** Own (de-interleaved) copy of an attribute. */
+    const copy = (a) => {
+      const out = new THREE.BufferAttribute(new Float32Array(a.count * a.itemSize), a.itemSize);
+      for (let i = 0; i < a.count; i++) for (let c = 0; c < a.itemSize; c++) out.setComponent(i, c, a.getComponent(i, c));
+      return out;
+    };
+    const pos = copy(src.attributes.position);
+    pos.applyMatrix4(mesh.bindMatrix);
+    g.setAttribute('position', pos);
+    if (src.attributes.normal) {
+      const nrm = copy(src.attributes.normal);
+      nrm.applyNormalMatrix(new THREE.Matrix3().getNormalMatrix(mesh.bindMatrix));
+      g.setAttribute('normal', nrm);
+    }
+    if (src.attributes.uv) g.setAttribute('uv', src.attributes.uv);
+    if (src.index) g.setIndex(src.index);
+    const map = mesh.skeleton.bones.map((b) => Math.max(0, bones.indexOf(b)));
+    const si = src.attributes.skinIndex;
+    const idx = new Float32Array(si.count * 4);
+    for (let i = 0; i < si.count; i++) {
+      idx[i * 4] = map[si.getX(i)] ?? 0;
+      idx[i * 4 + 1] = map[si.getY(i)] ?? 0;
+      idx[i * 4 + 2] = map[si.getZ(i)] ?? 0;
+      idx[i * 4 + 3] = map[si.getW(i)] ?? 0;
+    }
+    g.setAttribute('aSkinIdx', new THREE.Float32BufferAttribute(idx, 4));
+    g.setAttribute('aSkinW', copy(src.attributes.skinWeight));
+    this.skinGeos.set(ck, g);
+    return g;
   }
 
   /** The visible meshes of a posed figure as one geometry (world = figure space). */
@@ -888,7 +1050,7 @@ export class HumanModelPool {
       this._rot(slot, 'Hips', 0, 0, sway * 0.6);
       this._rot(slot, 'Spine', W.stoop * 0.8, look * 0.2, -sway * 0.4);
       this._rot(slot, 'Spine1', W.stoop * 0.4, 0, 0);
-      this._rot(slot, 'Head', 0.02 * Math.sin(t * 0.7 + hash) - W.stoop * 0.6, look, 0);
+      this._rot(slot, 'Head', 0.02 * Math.sin(t * 0.6 + hash) - W.stoop * 0.6, look, 0);
       this._rot(slot, 'LeftUpLeg', 0, 0, 0.02);
       this._rot(slot, 'RightUpLeg', 0, 0, -0.02);
       this._rot(slot, 'LeftLeg', 0.04, 0, 0);
@@ -961,6 +1123,8 @@ export class HumanModelPool {
       }
       group.length = 0;
     }
+    for (const g of this.skinGeos?.values() ?? []) g.dispose();
+    this.skinGeos?.clear();
     for (const t of this.textures.values()) t?.dispose();
     this.textures.clear();
     this.sticky.clear();
