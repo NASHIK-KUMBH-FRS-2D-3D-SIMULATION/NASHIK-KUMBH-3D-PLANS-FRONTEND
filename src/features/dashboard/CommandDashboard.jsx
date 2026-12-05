@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef } from 'react';
 import { STATION_ID } from '../../data/station.js';
 import { useAppStore } from '../../store/useAppStore.js';
 import { Icon } from '../../ui/icons.jsx';
+import { dashboardFullscreen } from '../navigation/fullscreen.js';
 import { useStations } from '../network/useStations.js';
 import { fmt, LEVEL_WORD, needs } from '../network/words.js';
 import { printReport } from '../scenario/report.js';
@@ -37,6 +38,11 @@ export function CommandDashboard() {
     document.addEventListener('keydown', onKey);
     return () => document.removeEventListener('keydown', onKey);
   }, [open, setDashboard]);
+
+  // However it closes (button, ×, Esc, simulation stopped), full screen goes back as it was
+  useEffect(() => {
+    if (!open) dashboardFullscreen(false);
+  }, [open]);
 
   // Stopping the simulation closes the strip (there is nothing left to show)
   useEffect(() => {

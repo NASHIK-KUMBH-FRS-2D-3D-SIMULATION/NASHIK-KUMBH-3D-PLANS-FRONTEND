@@ -1,9 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Icon } from '../../ui/icons.jsx';
-
-const doc = () => globalThis.document;
-const fsElement = () => doc()?.fullscreenElement ?? doc()?.webkitFullscreenElement ?? null;
-const fsEnabled = () => !!(doc()?.fullscreenEnabled ?? doc()?.webkitFullscreenEnabled);
+import { enterFullscreen, exitFullscreen, fsElement, fsEnabled } from './fullscreen.js';
 
 /** Header button: full screen on / off for the whole app (Esc also leaves full screen). */
 export function FullscreenButton() {
@@ -21,18 +18,7 @@ export function FullscreenButton() {
 
   if (!fsEnabled()) return null;
 
-  const toggle = () => {
-    const d = document;
-    if (fsElement()) {
-      (d.exitFullscreen ?? d.webkitExitFullscreen)?.call(d);
-    } else {
-      const el = d.documentElement;
-      const req = el.requestFullscreen ?? el.webkitRequestFullscreen;
-      Promise.resolve(req?.call(el)).catch(() => {
-        // refused by the browser (e.g. not from a click): nothing to undo
-      });
-    }
-  };
+  const toggle = () => (fsElement() ? exitFullscreen() : enterFullscreen());
 
   const label = on ? 'Exit full screen' : 'Full screen';
   return (

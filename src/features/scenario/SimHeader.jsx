@@ -5,6 +5,7 @@ import { ZM } from '../../data/zones.js';
 import { ASSUMPTIONS, defaultCapacity, PRESETS, TRAIN_PLATFORMS } from '../../domain/crowdScenario.js';
 import { useAppStore } from '../../store/useAppStore.js';
 import { Icon } from '../../ui/icons.jsx';
+import { dashboardFullscreen } from '../navigation/fullscreen.js';
 import { HoldingCard } from './HoldingCard.jsx';
 import { AiCard } from './AiAlerts.jsx';
 import { EvacuateCard } from './Evacuation.jsx';
@@ -55,13 +56,15 @@ export function SimStats() {
   );
 }
 
-/** Opens the command-centre dashboard (all stations, everything to act on), starting a run if none is going. */
+/** Opens the command-centre dashboard (all stations, everything to act on) full screen, starting a run if none is going. */
 function DashboardButton() {
   const open = useAppStore((s) => s.dashboard);
   const setDashboard = useAppStore((s) => s.setDashboard);
   const toggle = () => {
     // Opens straight onto the figures: with no simulation running, a Kumbh day starts first
     if (!open && !useAppStore.getState().scenario.running) scenarioRunner.start('moderate');
+    // The whole screen while it is open (from this click: browsers allow full screen only then)
+    if (!open) dashboardFullscreen(true);
     setDashboard(!open);
   };
   return (
