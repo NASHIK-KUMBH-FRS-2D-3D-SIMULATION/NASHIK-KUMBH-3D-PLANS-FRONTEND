@@ -2506,6 +2506,8 @@ table.t-mat .unit {
   align-items: center;
   gap: 6px;
   min-width: 0;
+  flex: 1 1 auto;
+  overflow: hidden;
 }
 
 .ff-btn,
@@ -2544,9 +2546,11 @@ table.t-mat .unit {
 
 .ff-text {
   display: flex;
+  flex: 1 1 auto;
   align-items: center;
   gap: 10px;
   min-width: 0;
+  overflow: hidden;
   margin-left: 8px;
   font-size: 12.5px;
   white-space: nowrap;
@@ -2565,13 +2569,78 @@ table.t-mat .unit {
   text-overflow: ellipsis;
 }
 
+.ff-parts {
+  flex: 1 1 220px;
+  min-width: 150px;
+  max-width: 380px;
+  font: 600 12.5px var(--font-sans);
+  color: var(--ink);
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  padding: 3px 24px 3px 8px;
+  cursor: pointer;
+  text-overflow: ellipsis;
+}
+
+.ff-parts:hover,
+.ff-parts:focus-visible {
+  border-color: var(--accent);
+  outline: none;
+}
+
+.ff-btn:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+/* Follow: clean cut between distant parts — the view fades to the dashboard's header colour with
+   a card naming the part, then fades in on the new place (over the 3D view, under the controls) */
+.fol-cut {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  background: var(--hdr);
+  color: #fff;
+  opacity: 0;
+  pointer-events: none;
+  text-align: center;
+  padding: 0 24px;
+}
+
+.fol-cut small {
+  font: 700 11px/1 var(--font-sans);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #93c5fd;
+}
+
+.fol-cut b {
+  font: 700 22px/1.25 var(--font-sans);
+  max-width: 720px;
+}
+
+.fol-cut span {
+  font: 600 12.5px/1 var(--font-sans);
+  color: #cbd5e1;
+}
+
+.fol-cut.show b {
+  animation: pinLabelIn 0.45s ease-out both;
+}
+
 .ff-hint {
   font-size: 11px;
   color: var(--muted);
   white-space: nowrap;
 }
 
-@media (max-width: 1100px) {
+@media (max-width: 1500px) {
   .ff-hint {
     display: none;
   }

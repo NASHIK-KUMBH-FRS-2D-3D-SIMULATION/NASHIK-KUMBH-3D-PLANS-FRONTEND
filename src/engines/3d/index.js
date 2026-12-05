@@ -728,6 +728,16 @@ export class Engine {
     this.follow.faster();
   }
 
+  /** Step back (−1; restarts the current part first) or on (+1) in the tour. */
+  followStep(dir) {
+    this.follow.jump(dir);
+  }
+
+  /** Go straight to part `i` (0-based) of the tour. */
+  followGoto(i) {
+    this.follow.goTo(i);
+  }
+
   /** Standard orientation: Manmad left, Devlali right. */
   standard() {
     this.cameraMgr.standard();

@@ -19,6 +19,13 @@ const SWAY_M = 0.014;
 const LOOK_YAW = 1.6;
 const LOOK_PITCH = 0.7;
 const LOOK_HOLD = 2.2;
+/**
+ * Moves longer than this (m) are not flown: the view fades out, a card names the next part, and
+ * it fades in on the new place (no sweep across empty sky). Shorter moves glide as before.
+ */
+const CUT_OVER_M = 30;
+/** Fade out, title card, fade in (s). */
+const FADE = { out: 0.35, hold: 0.85, in: 0.5 };
 
 /**
  * Inside walk-through at eye height: main entrance → booking hall → Platform 1 → FOB-1 stairs →
@@ -277,8 +284,10 @@ function ease(u, r) {
 /**
  * Six-part Catmull-Rom fly-through across the station with speed, pause, and region marker sync.
  * While it plays the viewer can look around (drag; the view turns back to the route shortly after
- * letting go), pause / resume (Space) and jump between parts (← / →). The Inside walk is seen at
- * eye level with a wider lens and the slight rise, fall and sway of a person walking.
+ * letting go), pause / resume (Space), step back / on (← / →) or go straight to any part. Moving to
+ * a distant part is a clean cut — fade, a card naming the part, fade in — instead of a long sweep.
+ * The Inside walk is seen at eye level with a wider lens and the slight rise, fall and sway of a
+ * person walking.
  */
 export class FollowMode {
   /**
@@ -289,6 +298,16 @@ export class FollowMode {
   constructor(camera, cameraManager, onUpdate, links = [], obstacleRoots = () => [], dom = null) {
     this.links = links;
     this.dom = dom;
+    // Cut card over the 3D view (under the controls)
+    this.card = null;
+    if (dom && typeof document !== 'undefined') {
+      const c = document.createElement('div');
+      c.className = 'fol-cut';
+      c.setAttribute('aria-hidden', 'true');
+      c.innerHTML = '<small></small><b></b><span></span>';
+      (dom.parentElement ?? document.body).appendChild(c);
+      this.card = c;
+    }
     this.freeLook = { yaw: 0, pitch: 0, idle: 0, drag: null };
     this._onDown = (e) => {
       if (!this.state || e.button !== 0) return;
@@ -376,7 +395,10 @@ export class FollowMode {
       blendLift: liftFor(hop),
       fromPos: this.camera.position.clone(),
       fromLook: this.camera.position.clone().addScaledVector(look, 60),
+      fade: null,
     };
+    // From far away: fade into the first part instead of flying a long arc to it
+    if (hop > CUT_OVER_M) this._cut(this.state.i, this.state.u);
     this.cameraManager.controls.enabled = false;
     // Eye level: a wider lens, as people see; aerial keeps the camera's own
     this.savedFov = this.camera.fov;
@@ -399,27 +421,99 @@ export class FollowMode {
     window[f]('keydown', this._onKey, true);
   }
 
-  /** Jump to the next (+1) or previous (−1) part, gliding there. */
+  /**
+   * Step on (+1) or back (−1), like a media player: back restarts the current part unless it has
+   * only just begun.
+   */
   jump(dir) {
     const st = this.state;
     if (!st) return;
-    const i = THREE.MathUtils.clamp(st.i + dir, 0, st.segments.length - 1);
-    if (i === st.i && dir > 0) return;
+    if (dir < 0 && st.u > 0.12) return this.goTo(st.i);
+    this.goTo(st.i + dir);
+  }
+
+  /** Go to the start of part `i` (a glide when close by, otherwise a cut). */
+  goTo(i) {
+    const st = this.state;
+    if (!st) return;
+    i = THREE.MathUtils.clamp(Math.round(i), 0, st.segments.length - 1);
+    const from = st.smoothPos ?? this.camera.position;
+    const hop = from.distanceTo(st.segments[i].cp.getPointAt(0));
+    if (hop > CUT_OVER_M || i === st.i) {
+      this._cut(i, 0);
+      return;
+    }
     st.i = i;
     st.u = 0;
-    const next = st.segments[i];
-    const hop = (st.smoothPos ?? this.camera.position).distanceTo(next.cp.getPointAt(0));
-    st.fromPos = (st.smoothPos ?? this.camera.position).clone();
+    st.fromPos = from.clone();
     st.fromLook = st.look.clone();
     st.blend = 0;
-    st.blendDur = THREE.MathUtils.clamp(hop / 120, 1.2, 4);
-    st.blendLift = liftFor(hop);
+    st.blendDur = THREE.MathUtils.clamp(hop / 12, 0.8, 2.2);
+    st.blendLift = 0;
     this.emit();
+  }
+
+  /** Fade out here, show the card for part `i`, then fade in at its point `u`. */
+  _cut(i, u) {
+    const st = this.state;
+    st.fade = { phase: 'out', t: 0, to: i, u };
+    this.emit();
+  }
+
+  /** Card text for part `i`. */
+  _title(i) {
+    if (!this.card) return;
+    const st = this.state;
+    const [small, b, span] = this.card.children;
+    small.textContent = st.kind === 'inside' ? 'Follow · Inside walk' : 'Follow · Outside fly-through';
+    b.textContent = st.segments[i].n;
+    span.textContent = `Part ${i + 1} of ${st.segments.length}`;
+  }
+
+  /** Advance a cut; returns true while the camera should hold still. */
+  _fadeStep(sdt) {
+    const st = this.state;
+    const f = st.fade;
+    if (!f) return false;
+    f.t += sdt;
+    if (f.phase === 'out') {
+      this._opacity(Math.min(1, f.t / FADE.out));
+      if (f.t >= FADE.out) {
+        // Under cover: move to the new part at once, facing along it
+        st.i = f.to;
+        st.u = f.u;
+        st.blend = 1;
+        st.smoothed = false;
+        this._title(f.to);
+        this.card?.classList.add('show');
+        Object.assign(f, { phase: 'hold', t: 0 });
+        this.emit();
+      }
+      return true;
+    }
+    if (f.phase === 'hold') {
+      this._opacity(1);
+      if (f.t >= FADE.hold) Object.assign(f, { phase: 'in', t: 0 });
+      return false; // place the camera (it does not advance while held)
+    }
+    this._opacity(1 - Math.min(1, f.t / FADE.in));
+    if (f.t >= FADE.in) {
+      st.fade = null;
+      this.card?.classList.remove('show');
+      this._opacity(0);
+    }
+    return false;
+  }
+
+  _opacity(v) {
+    if (this.card) this.card.style.opacity = String(v);
   }
 
   stop(flyOverview = false) {
     if (!this.state) return;
     this._listen(false);
+    this._opacity(0);
+    this.card?.classList.remove('show');
     if (this.savedFov && this.camera.fov !== this.savedFov) {
       this.camera.fov = this.savedFov;
       this.camera.updateProjectionMatrix();
@@ -483,8 +577,11 @@ export class FollowMode {
     // Real frame time keeps on-screen speed steady; a stalled frame is capped so it can't leap
     const sdt = Math.min(dt, 0.1);
 
+    // A cut in progress: hold still while fading out; no progress while its card shows
+    if (this._fadeStep(sdt)) return;
+    const holding = st.fade?.phase === 'hold';
     const s = st.segments[st.i];
-    const du = st.paused ? 0 : Math.min(1 - st.u, (sdt * 1000 * st.speed) / s.dur);
+    const du = st.paused || holding ? 0 : Math.min(1 - st.u, (sdt * 1000 * st.speed) / s.dur);
     st.u += du;
     st.walked += du * s.len;
     const u = st.u;
@@ -544,20 +641,25 @@ export class FollowMode {
       this.camera.lookAt(st.look);
     }
 
-    if (u >= 1) {
-      st.i++;
-      st.u = 0;
-      if (st.i >= st.segments.length) {
+    if (u >= 1 && !st.fade) {
+      if (st.i + 1 >= st.segments.length) {
         this.stop(true);
+        return;
+      }
+      const next = st.segments[st.i + 1];
+      const hop = st.smoothPos.distanceTo(next.cp.getPointAt(0));
+      if (hop > CUT_OVER_M) {
+        // A different place: cut to it rather than sweeping across the sky
+        this._cut(st.i + 1, 0);
       } else {
-        // Glide from here to the start of the next part (longer hops take longer)
-        const next = st.segments[st.i];
-        const hop = st.smoothPos.distanceTo(next.cp.getPointAt(0));
+        // Carry straight on (a continuous walk)
+        st.i++;
+        st.u = 0;
         st.fromPos = st.smoothPos.clone();
         st.fromLook = st.look.clone();
         st.blend = 0;
-        st.blendDur = THREE.MathUtils.clamp(hop / 120, 1.4, 4.5);
-        st.blendLift = liftFor(hop);
+        st.blendDur = THREE.MathUtils.clamp(hop / 12, 0.8, 2.2);
+        st.blendLift = 0;
         this.emit();
       }
     }
@@ -584,6 +686,7 @@ export class FollowMode {
         paused: false,
         regionId: null,
         kind: null,
+        parts: [],
       });
       return;
     }
@@ -597,6 +700,7 @@ export class FollowMode {
       paused: this.state.paused,
       regionId: this.state.curRegion,
       kind: this.state.kind,
+      parts: this.state.segments.map((x) => x.n),
     });
   }
 }

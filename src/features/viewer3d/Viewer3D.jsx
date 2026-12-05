@@ -179,6 +179,9 @@ export function Viewer3D() {
     if (followCommand.action === 'pause') e.followPause();
     else if (followCommand.action === 'slower') e.followSlower();
     else if (followCommand.action === 'faster') e.followFaster();
+    else if (followCommand.action === 'prev') e.followStep(-1);
+    else if (followCommand.action === 'next') e.followStep(1);
+    else if (followCommand.action === 'goto') e.followGoto(followCommand.arg);
   }, [followCommand]);
 
   return (

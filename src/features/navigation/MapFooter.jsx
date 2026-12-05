@@ -12,6 +12,9 @@ function FollowStrip() {
 
   return (
     <div className="ft-follow" role="group" aria-label="Follow fly-through" aria-live="polite">
+      <button type="button" className="ff-btn" title="Back: restart this part, or the previous part (←)" aria-label="Previous part" onClick={() => send('prev')}>
+        <Icon name="prev" size="sm" />
+      </button>
       <button
         type="button"
         className="ff-btn"
@@ -20,6 +23,16 @@ function FollowStrip() {
         onClick={() => send('pause')}
       >
         <Icon name={st.paused ? 'play' : 'pause'} size="sm" />
+      </button>
+      <button
+        type="button"
+        className="ff-btn"
+        title="Next part (→)"
+        aria-label="Next part"
+        disabled={st.partIndex >= st.totalParts}
+        onClick={() => send('next')}
+      >
+        <Icon name="next" size="sm" />
       </button>
       <span className="ff-speed">
         <button type="button" title="Slower" aria-label="Slower" onClick={() => send('slower')}>
@@ -43,14 +56,30 @@ function FollowStrip() {
         <small>
           {st.partIndex}/{st.totalParts}
         </small>
-        <span className="ff-part">{st.partName}</span>
+        {st.parts?.length ? (
+          <select
+            className="ff-parts"
+            aria-label="Go to part"
+            title="Go straight to any part of the tour"
+            value={st.partIndex - 1}
+            onChange={(e) => send('goto', Number(e.target.value))}
+          >
+            {st.parts.map((n, i) => (
+              <option key={n + i} value={i}>
+                {i + 1}. {n}
+              </option>
+            ))}
+          </select>
+        ) : (
+          <span className="ff-part">{st.partName}</span>
+        )}
         {st.regionId ? (
           <span className="ff-region">
             <Icon name="pin" size="sm" />
             {ZONE_NAME[st.regionId]}
           </span>
         ) : null}
-        <span className="ff-hint">Drag to look around · Space pause · ← → part</span>
+        <span className="ff-hint">Drag to look around · Space pause · ← → parts</span>
       </span>
     </div>
   );

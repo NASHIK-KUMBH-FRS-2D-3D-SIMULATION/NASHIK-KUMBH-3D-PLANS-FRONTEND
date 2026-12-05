@@ -94,7 +94,7 @@ export const useAppStore = create((set) => ({
   /** Follow route: 'outside' aerial fly-through or 'inside' eye-level walk from the main entrance. */
   followKind: 'outside',
   /** Live fly-through status reported by the 3D engine. */
-  followState: { partName: '', partIndex: 0, totalParts: 6, speed: 1, paused: false, regionId: null },
+  followState: { partName: '', partIndex: 0, totalParts: 6, speed: 1, paused: false, regionId: null, parts: [] },
   realism: readRealism(),
   /** Whether the 3D view is drawing the realistic look right now (reported by the engine). */
   realismOn: false,
@@ -218,9 +218,9 @@ export const useAppStore = create((set) => ({
   },
   setFollowState: (followState) => set({ followState }),
   /** Fly-through command from the footer controls, consumed by the 3D viewer. */
-  followCommand: { action: '', seq: 0 },
+  followCommand: { action: '', seq: 0, arg: 0 },
   /** @param {'pause' | 'slower' | 'faster'} action */
-  sendFollowCommand: (action) => set((s) => ({ followCommand: { action, seq: s.followCommand.seq + 1 } })),
+  sendFollowCommand: (action, arg = 0) => set((s) => ({ followCommand: { action, seq: s.followCommand.seq + 1, arg } })),
   /** @param {'auto' | 'on' | 'off'} realism */
   setRealism: (realism) => {
     try {
