@@ -333,7 +333,10 @@ function sareeTexture(body, border, edges) {
   });
 }
 
-/** A ribbon (cloth strip) along `path` in model space; `side(i)` gives the across direction. */
+/**
+ * A ribbon (cloth strip) along `path` in model space; `side(i)` gives the across direction and
+ * `width` is fixed or `(t) => width` along the strip (t 0 … 1).
+ */
 function ribbon(path, width, side) {
   const pos = [];
   const uv = [];
@@ -341,7 +344,7 @@ function ribbon(path, width, side) {
   let len = 0;
   for (let i = 0; i < path.length; i++) {
     if (i) len += path[i].distanceTo(path[i - 1]);
-    const s = side(i).multiplyScalar(width / 2);
+    const s = side(i).multiplyScalar((typeof width === 'function' ? width(i / (path.length - 1)) : width) / 2);
     const a = path[i].clone().sub(s);
     const b = path[i].clone().add(s);
     pos.push(a.x, a.y, a.z, b.x, b.y, b.z);
@@ -485,6 +488,34 @@ function buildHandMeta(root) {
   return meta;
 }
 
+/**
+ * Draw the model's trousers in a little (along their normals) where a saree, kameez or kurta
+ * hangs over them, so the legs never poke through the cloth as ragged patches.
+ * @param {THREE.Object3D} root template at rest (feet at y = 0)
+ * @param {{ kneeY: number, waistY: number }} B body measurements
+ * @param {number} inset metres above the knee (half as much below)
+ */
+function fitUnderGarments(root, B, inset) {
+  root.updateMatrixWorld(true);
+  root.traverse((o) => {
+    if (!o.isMesh || o.name !== 'Wolf3D_Outfit_Bottom' || o.userData.fitted) return;
+    o.userData.fitted = true;
+    const P = o.geometry.attributes.position;
+    const N = o.geometry.attributes.normal;
+    if (!P || !N) return;
+    const k = inset / (o.matrixWorld.getMaxScaleOnAxis() || 1);
+    const v = new THREE.Vector3();
+    for (let i = 0; i < P.count; i++) {
+      v.fromBufferAttribute(P, i).applyMatrix4(o.matrixWorld);
+      const w = (0.5 + 0.5 * THREE.MathUtils.smoothstep(v.y, B.kneeY - 0.1, B.kneeY + 0.08)) * (1 - THREE.MathUtils.smoothstep(v.y, B.waistY - 0.02, B.waistY + 0.06));
+      if (w <= 0) continue;
+      P.setXYZ(i, P.getX(i) - N.getX(i) * k * w, P.getY(i) - N.getY(i) * k * w, P.getZ(i) - N.getZ(i) * k * w);
+    }
+    P.needsUpdate = true;
+    o.geometry.computeBoundingSphere();
+  });
+}
+
 /** A stable small number from an outfit (each baked crowd figure stands its own way). */
 function dressHash(dress) {
   const s = JSON.stringify(dress ?? '');
@@ -580,6 +611,7 @@ export class HumanModelPool {
         const restMeta = buildRestMeta(template);
         this.handMeta[key] = buildHandMeta(template);
         const body = measure(template);
+        fitUnderGarments(template, body, key === 'man' ? 0.008 : 0.02);
         const armTuck = key === 'man' ? -0.44 : -0.5;
         const count = POOL_COUNTS[key];
 
@@ -749,11 +781,14 @@ export class HumanModelPool {
     const B = body;
     const V = (x, y, z) => new THREE.Vector3(x, y, z);
     const out = (i, path) => {
-      // Across direction for a cloth strip lying on the body: tangent × outward normal
+      // Across direction for a cloth strip lying on the body: tangent × outward normal. The
+      // normal turns upwards over the shoulder, so the strip lies flat across it instead of
+      // standing up on edge
       const a = path[Math.max(0, i - 1)];
       const b = path[Math.min(path.length - 1, i + 1)];
       const t = b.clone().sub(a).normalize();
-      const n = V(path[i].x, 0, path[i].z - B.hipsZ).normalize();
+      const p = path[i];
+      const n = V(p.x * 1.4, Math.max(0, p.y - (B.shoulderY - 0.16)) * 1.6, p.z - B.hipsZ).normalize();
       return t.cross(n).normalize();
     };
     const female = key !== 'man';
@@ -797,11 +832,13 @@ export class HumanModelPool {
     if (female) {
       const sy = B.shoulderY;
       const pallu = smoothPath(
-        [V(0.13, B.waistY, B.hipsZ + 0.11), V(0.02, B.chestY, B.hipsZ + 0.14), V(-0.12, sy + 0.04, B.hipsZ + 0.03), V(-0.11, sy - 0.25, B.hipsZ - 0.13), V(-0.05, B.hipsY + 0.05, B.hipsZ - 0.15)],
-        24
+        [V(0.1, B.waistY, B.hipsZ + 0.135), V(0.01, B.chestY, B.hipsZ + 0.145), V(-0.11, sy + 0.035, B.hipsZ + 0.02), V(-0.11, sy - 0.25, B.hipsZ - 0.125), V(-0.06, B.hipsY + 0.05, B.hipsZ - 0.14)],
+        32
       );
       accMat.pallu = fabric();
-      acc.pallu = attach('Spine2', new THREE.Mesh(ribbon(pallu, 0.24, (i) => out(i, pallu)), accMat.pallu));
+      // Gathered narrow where it is tucked at the waist, pleated over the shoulder, open behind
+      const palluW = (t) => 0.09 + 0.11 * THREE.MathUtils.smoothstep(t, 0, 0.45) + 0.04 * THREE.MathUtils.smoothstep(t, 0.55, 1);
+      acc.pallu = attach('Spine2', new THREE.Mesh(ribbon(pallu, palluW, (i) => out(i, pallu)), accMat.pallu));
       // Dupatta worn as a stole over the left shoulder, hanging close to the body front and back
       const dup = smoothPath(
         [
@@ -814,7 +851,7 @@ export class HumanModelPool {
         24
       );
       accMat.dupatta = fabric();
-      acc.dupatta = attach('Spine2', new THREE.Mesh(ribbon(dup, 0.15, (i) => out(i, dup)), accMat.dupatta));
+      acc.dupatta = attach('Spine2', new THREE.Mesh(ribbon(dup, (t) => 0.12 + 0.04 * Math.sin(Math.PI * t), (i) => out(i, dup)), accMat.dupatta));
       // Braid down the back from the head
       const braid = new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.018, 0.42, 8), new THREE.MeshStandardMaterial({ color: 0x17110d, roughness: 0.7 }));
       braid.position.set(0, B.headY - 0.22, B.headZ - 0.1);
