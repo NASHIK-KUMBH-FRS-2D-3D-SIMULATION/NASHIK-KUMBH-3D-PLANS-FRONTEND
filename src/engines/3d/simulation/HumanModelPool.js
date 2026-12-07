@@ -157,6 +157,7 @@ export const WALK_SPEED = Object.freeze({
   pilgrim: 1.1,
   elderMan: 0.82,
   elderWoman: 0.78,
+  staff: 1.1,
 });
 
 /** This passenger's own walking speed (m/s). */
@@ -192,7 +193,7 @@ const JHOLA = [0xd9822b, 0xc2410c, 0xe7d7b5];
  *  8 elderly woman in a muted saree, slow walk with a stoop, no luggage
  *  9 woman in salwar kameez with dupatta, sometimes a handbag
  * 10 young woman / student — plain kurti, dark leggings, backpack
- * @param {'man' | 'saree' | 'kurta'} kind
+ * @param {'man' | 'saree' | 'kurta' | 'staff'} kind ('staff': railway track staff in a high-visibility vest)
  * @param {number} seed stable per passenger
  */
 export function dressFor(kind, seed) {
@@ -208,7 +209,10 @@ export function dressFor(kind, seed) {
     take: (seed >>> 5) % 7,
   };
   const d = { skin: pickOf(seed, SKIN, 3), carry: null, bag: pickOf(seed, BAGS, 5), walk, braid: false };
-  if (kind === 'man') {
+  if (kind === 'staff') {
+    // Railway track maintenance / patrol staff: fluorescent orange high-visibility vest, work trousers
+    Object.assign(d, { type: 'staff', style: 'shirt', top: [0xff6a13, 'plain'], bottom: u < 0.5 ? 0x1f2a44 : 0x3b3f46 });
+  } else if (kind === 'man') {
     if (u < 0.3) {
       Object.assign(d, { type: 'commuter', style: 'shirt', top: pickOf(seed, SHIRT, 7), bottom: pickOf(seed, TROUSER, 13), carry: bagRoll < 0.3 ? 'sling' : bagRoll < 0.45 ? 'backpack' : null });
     } else if (u < 0.42) {

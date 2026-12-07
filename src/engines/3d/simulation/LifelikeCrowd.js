@@ -153,6 +153,8 @@ function wardrobe() {
     ['kurta', 'womanB', (d) => d.type === 'salwar', 2],
     ['kurta', 'womanA', (d) => d.type === 'student', 1],
     ['kurta', 'womanB', (d) => d.type === 'student', 1],
+    // Railway track staff (high-visibility vests), out on the formation during the simulation
+    ['staff', 'man', (d) => d.type === 'staff', 2],
   ];
   // Young men in everyday casual clothes (Rocketbox people), one variant per avatar (never seated)
   for (let a = 0; a < 6; a++) want.push(['man', `rbMan#${a}`, (d) => d.type === 'commuter', 1]);
@@ -191,9 +193,9 @@ export class LifelikeCrowd {
     this.material = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.82, metalness: 0, side: THREE.DoubleSide });
     /** variants[i] = { kind, lods: [[geometry per pose], …] } */
     this.variants = [];
-    this.byKind = { man: [], saree: [], kurta: [] };
+    this.byKind = { man: [], saree: [], kurta: [], staff: [] };
     /** Variants that can be seated (the Rocketbox people only walk and stand). */
-    this.sitters = { man: [], saree: [], kurta: [] };
+    this.sitters = { man: [], saree: [], kurta: [], staff: [] };
     /** Instanced buckets by `${variant}:${pose}:${lod}`. */
     this.buckets = new Map();
     this.skinRange = SKIN_RANGE;
@@ -290,7 +292,7 @@ export class LifelikeCrowd {
    */
   lookOf(kind, seed, mode = 'walk') {
     if (!this.ready) return null;
-    const list = mode === 'sit' ? (this.sitters[kind] ?? this.sitters.man) : (this.byKind[kind] ?? this.byKind.man);
+    const list = mode === 'sit' ? (this.sitters[kind]?.length ? this.sitters[kind] : this.sitters.man) : this.byKind[kind]?.length ? this.byKind[kind] : this.byKind.man;
     if (!list.length) return null;
     const v = this.variants[list[(seed >>> 0) % list.length]];
     return { rig: v.rig, dress: v.dress };
@@ -347,7 +349,7 @@ export class LifelikeCrowd {
    * @param {number} d2 squared distance to the camera
    */
   add(kind, seed, x, y, z, yaw, scale, mode, phase, d2) {
-    const list = mode === 'sit' ? (this.sitters[kind] ?? this.sitters.man) : (this.byKind[kind] ?? this.byKind.man);
+    const list = mode === 'sit' ? (this.sitters[kind]?.length ? this.sitters[kind] : this.sitters.man) : this.byKind[kind]?.length ? this.byKind[kind] : this.byKind.man;
     if (!list.length) return;
     const v = list[(seed >>> 0) % list.length];
     const variant = this.variants[v];
