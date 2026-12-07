@@ -809,8 +809,8 @@ export class HumanModelPool {
       ],
       accMat.lower,
       'Garment_Saree',
-      0.62,
-      0.45
+      0.72,
+      0.5
     );
     accMat.long = fabric();
     // Kurta / kameez / kurti skirt: straight and close-fitting to just above the knee (a gentle
@@ -1423,6 +1423,15 @@ export class HumanModelPool {
     if (aZ) bone.quaternion.multiply(this._q1.setFromAxisAngle(m.axZ, aZ));
   }
 
+  /** Bring bone `name` back towards its rest rotation so it is turned at most `max` radians. */
+  _limitBend(slot, name, max) {
+    const bone = slot.bones[name];
+    const m = slot.restMeta[name];
+    if (!bone || !m) return;
+    const ang = bone.quaternion.angleTo(m.restQ);
+    if (ang > max) bone.quaternion.slerp(m.restQ, 1 - max / ang);
+  }
+
   /** Rotate bone `name` relative to rest pose by `aX` around body +X, `aY` around +Y, `aZ` around +Z. */
   _rot(slot, name, aX, aY, aZ) {
     const bone = slot.bones[name];
@@ -1554,8 +1563,8 @@ export class HumanModelPool {
       // Stance leg straight under the shifted hip; free leg a touch forward and out, knee soft
       const stanceL = w > 0;
       const free = Math.abs(w);
-      this._rot(slot, 'LeftUpLeg', stanceL ? 0 : -0.1 * free, stanceL ? 0 : 0.06, stanceL ? 0.045 * free : 0.07 * free);
-      this._rot(slot, 'RightUpLeg', stanceL ? -0.1 * free : 0, stanceL ? -0.06 : 0, stanceL ? -0.07 * free : -0.045 * free);
+      this._rot(slot, 'LeftUpLeg', stanceL ? 0 : -0.1 * free, stanceL ? 0 : 0.06, stanceL ? 0.02 * free : 0.03 * free);
+      this._rot(slot, 'RightUpLeg', stanceL ? -0.1 * free : 0, stanceL ? -0.06 : 0, stanceL ? -0.03 * free : -0.02 * free);
       this._rot(slot, 'LeftLeg', stanceL ? 0.02 : 0.2 * free, 0, 0);
       this._rot(slot, 'RightLeg', stanceL ? 0.2 * free : 0.02, 0, 0);
       this._rot(slot, 'LeftFoot', stanceL ? 0 : -0.06 * free, stanceL ? 0 : 0.12, 0);
@@ -1586,13 +1595,14 @@ export class HumanModelPool {
     if (slot.cycle && Hips && hMeta) {
       // Captured walk (heel strike at u = 0), then this passenger's own stoop and luggage arm
       applyCycle(slot.allBones, Hips, hMeta.restPos, slot.cycle, u);
-      // Women in saree or kameez carry their arms a little away from the body with a relaxed
-      // elbow, so the hands swing clear of the cloth instead of sinking into it
+      // Women in saree or kameez carry their arms a little away from the body, so the hands
+      // swing clear of the cloth instead of sinking into it
+      // The captured female walks hold the elbows well bent (a catwalk swing); everyday walkers
+      // keep a soft elbow, so the bend is limited to about 30 degrees
+      if (slot.female) for (const n of ['LeftForeArm', 'RightForeArm']) this._limitBend(slot, n, 0.52);
       if (slot.female && (slot.dress?.style === 'saree' || slot.dress?.style === 'salwar')) {
-        this._turn(slot, 'LeftArm', 0, 0.11);
-        this._turn(slot, 'RightArm', 0, -0.11);
-        this._turn(slot, 'LeftForeArm', -0.2);
-        this._turn(slot, 'RightForeArm', -0.2);
+        this._turn(slot, 'LeftArm', 0, 0.09);
+        this._turn(slot, 'RightArm', 0, -0.09);
       }
       if (W.stoop) {
         this._turn(slot, 'Spine', W.stoop);
