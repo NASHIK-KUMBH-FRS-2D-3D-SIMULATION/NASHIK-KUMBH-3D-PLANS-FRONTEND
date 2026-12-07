@@ -10,11 +10,8 @@ import { avoidObstacles } from './walkAvoid.js';
 
 export const FOLLOW_SPEEDS = [0.25, 0.5, 1, 1.5, 2];
 
-/** Inside walk: field of view at eye level (as in Street View), step length and head movement. */
+/** Inside walk: field of view at eye level (as in Street View). */
 const EYE_FOV = 62;
-const STEP_M = 0.74;
-const BOB_M = 0.022;
-const SWAY_M = 0.014;
 /** Free look while touring: how far the head may turn (rad) and the pause before it turns back (s). */
 const LOOK_YAW = 1.6;
 const LOOK_PITCH = 0.7;
@@ -286,8 +283,7 @@ function ease(u, r) {
  * While it plays the viewer can look around (drag; the view turns back to the route shortly after
  * letting go), pause / resume (Space), step back / on (← / →) or go straight to any part. Moving to
  * a distant part is a clean cut — fade, a card naming the part, fade in — instead of a long sweep.
- * The Inside walk is seen at eye level with a wider lens and the slight rise, fall and sway of a
- * person walking.
+ * The Inside walk is seen at eye level with a wider lens and a steady, level view.
  */
 export class FollowMode {
   /**
@@ -371,6 +367,10 @@ export class FollowMode {
     const segments = route.map((s) => {
       const cp = new THREE.CatmullRomCurve3(s.p, false, s.curve ?? 'catmullrom', 0.5);
       const ct = s.t ? new THREE.CatmullRomCurve3(s.t) : null;
+      // Fine arc-length table (~10 cm) so the speed along a long, bent part does not ripple
+      const chord = s.p.reduce((a, q, k) => (k ? a + q.distanceTo(s.p[k - 1]) : 0), 0);
+      cp.arcLengthDivisions = Math.max(200, Math.ceil(chord * 10));
+      if (ct) ct.arcLengthDivisions = cp.arcLengthDivisions;
       const len = cp.getLength();
       return { ...s, cp, ct, len, dur: (len / s.sp) * 1000 };
     });
@@ -407,7 +407,6 @@ export class FollowMode {
       this.camera.updateProjectionMatrix();
     }
     Object.assign(this.freeLook, { yaw: 0, pitch: 0, idle: 0, drag: null });
-    this.state.walked = 0;
     this._listen(true);
     this.emit();
   }
@@ -583,7 +582,6 @@ export class FollowMode {
     const s = st.segments[st.i];
     const du = st.paused || holding ? 0 : Math.min(1 - st.u, (sdt * 1000 * st.speed) / s.dur);
     st.u += du;
-    st.walked += du * s.len;
     const u = st.u;
     const e = ease(u, Math.min(0.12, 40 / s.len));
     const pos = s.cp.getPointAt(e);
@@ -607,18 +605,8 @@ export class FollowMode {
       st.smoothPos.lerp(pos, kp);
       st.look.lerp(look, kl);
     }
+    // Steady eye: no step bob or sway (at eye level it reads as the view shaking)
     this.camera.position.copy(st.smoothPos);
-    // A person walking: the eye rises and falls once per step and sways a little side to side
-    if (st.kind === 'inside' && s.lookAhead && st.blend >= 1) {
-      const steps = st.walked / STEP_M;
-      const fwd = this._tmpF ?? (this._tmpF = new THREE.Vector3());
-      fwd.subVectors(st.look, st.smoothPos).setY(0).normalize();
-      const amp = st.paused ? 0 : Math.min(1, st.speed);
-      st.bob = (st.bob ?? 0) + (amp - (st.bob ?? 0)) * Math.min(1, sdt * 4);
-      this.camera.position.y += Math.sin(steps * Math.PI * 2) * BOB_M * st.bob;
-      this.camera.position.x += -fwd.z * Math.sin(steps * Math.PI) * SWAY_M * st.bob;
-      this.camera.position.z += fwd.x * Math.sin(steps * Math.PI) * SWAY_M * st.bob;
-    }
     // Free look: turn the head from the route's view; it eases back after a short pause
     const fl = this.freeLook;
     if (!fl.drag) {
