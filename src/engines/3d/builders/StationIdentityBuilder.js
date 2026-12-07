@@ -14,7 +14,7 @@ import { buildEntrance } from './EntranceBuilder.js';
  *   CR emblem, vaulted navy canopy lettered "मध्य रेल · CENTRAL RAILWAY / नासिक रोड NASIK ROAD",
  *   rooftop board "नाशिक रोड नासिक रोड NASIK ROAD", Indian Railways roundel and Central Railway board
  * - platform-end canopies: blue corrugated pitched roof on one column, yellow name board on the fascia
- * - diamond "मध्य रेल / CENTRAL RAILWAY" roundel boards on shelter columns, on a granite plinth
+ * - yellow station name boards (black text, three languages) on shelter columns, on a granite plinth
  * - yellow name boards hung from the shelter eaves on the track side
  * - RPF post and India Post Transit Mail Office on Platform 1 (Devlali end); the SSE / signal /
  *   relay offices stay outside the platform, towards the yards
@@ -613,41 +613,24 @@ export function buildStationIdentity({ groups, materials, labels }) {
     labels.add(g.name, g.x, g.y, 4.2, g.use === 'out' ? 'lx' : 'le', g.zone, groups.walk);
   }
 
-  // ---------------- Diamond roundel boards on shelter columns ----------------
-  const diamondTex = tex(512, 512, (g, w, h) => {
-    g.clearRect(0, 0, w, h);
-    g.save();
-    g.translate(w / 2, h / 2);
-    g.rotate(Math.PI / 4);
-    g.fillStyle = '#b8bcc2';
-    g.fillRect(-176, -176, 352, 352);
-    g.fillStyle = '#f7f7f5';
-    g.fillRect(-168, -168, 336, 336);
-    g.restore();
-    g.strokeStyle = '#d32f2f';
-    g.lineWidth = 26;
-    g.beginPath();
-    g.arc(w / 2, h / 2, 98, 0, Math.PI * 2);
-    g.stroke();
-    g.fillStyle = '#1f4fa3';
-    g.fillRect(96, h / 2 - 34, 320, 68);
-    g.fillStyle = '#ffffff';
+  // ---------------- Station name boards on shelter columns ----------------
+  // Indian Railways standard: station name in Marathi, Hindi and English, black on yellow
+  const diamondTex = tex(512, 240, (g, w, h) => {
+    g.fillStyle = '#f5c400';
+    g.fillRect(0, 0, w, h);
+    g.strokeStyle = '#111111';
+    g.lineWidth = 6;
+    g.strokeRect(5, 5, w - 10, h - 10);
+    g.fillStyle = '#111111';
     g.textAlign = 'center';
     g.textBaseline = 'middle';
-    g.font = `bold 50px ${DEV}`;
-    g.fillText(BOARD.hi, w / 2, h / 2 + 4, w - 40);
-    g.fillStyle = '#1f2937';
-    g.font = `bold 24px ${DEV}`;
-    g.fillText('मध्य रेल', w / 2, h / 2 - 64);
-    g.font = `bold 15px ${LAT}`;
-    g.fillText('CENTRAL RAILWAY', w / 2, h / 2 + 62);
-    g.fillStyle = '#1f4fa3';
-    g.font = `bold 34px ${DEV}`;
-    g.fillText(BOARD.mr, w / 2, 112, w - 40);
-    g.font = `800 32px ${LAT}`;
-    g.fillText(BOARD.en, w / 2, 404, w - 40);
+    g.font = `bold 58px ${DEV}`;
+    g.fillText(BOARD.mr, w / 2, 56, w - 40);
+    g.fillText(BOARD.hi, w / 2, 122, w - 40);
+    g.font = `800 52px ${LAT}`;
+    g.fillText(BOARD.enAlt, w / 2, 192, w - 40);
   });
-  const diamondMat = materials.standard(0xffffff, { map: diamondTex, transparent: true, alphaTest: 0.4, roughness: 0.6 });
+  const diamondMat = materials.standard(0xffffff, { map: diamondTex, roughness: 0.6 });
   const plinthMat = materials.standard(0xd9d6cf, { roughness: 0.9 });
   const graniteMat = materials.standard(0x8a3b2e, { roughness: 0.45 });
   for (const seg of shelterSegments()) {
@@ -661,7 +644,7 @@ export function buildStationIdentity({ groups, materials, labels }) {
       const gr = new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.06, 1.6), graniteMat);
       gr.position.set(X, PH + 0.48, Z);
       root.add(gr);
-      for (const s of [1, -1]) board(diamondMat, 1.9, 1.9, X + s * 0.2, PH + 2.7, Z, (s * Math.PI) / 2, false);
+      for (const s of [1, -1]) board(diamondMat, 1.9, 0.9, X + s * 0.2, PH + 2.55, Z, (s * Math.PI) / 2, false);
     }
   }
 

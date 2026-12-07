@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { FOBS } from '../../../data/fobs.js';
-import { AREAS } from '../../../data/site.js';
+import { FOBS, RLEN } from '../../../data/fobs.js';
+import { AREAS, PLATS } from '../../../data/site.js';
 import { PF1_BLOCKS, shelterSegments } from '../../../data/structures.js';
 import { FACES } from './platformLanes.js';
 import { DT, PH, ZS } from '../builders/helpers3d.js';
@@ -255,6 +255,48 @@ export function buildDenseCrowd({ groups, materials, lifelike = null }) {
           yaw: walks ? (r() < 0.5 ? 1 : -1) * Math.PI / 2 : (face < y ? Math.PI : 0) + (r() - 0.5) * 1.4,
           walk: walks ? [0.65 + r() * 0.4, Math.min(90, room), r() < 0.5 ? 0 : 1] : [0, 0, 0],
         });
+      }
+    }
+  }
+  // Open platform ends beyond the shelters: the same waiting crowd and walkers, so a crowded
+  // platform fills its whole length instead of stopping where the roof ends; clear of the FOB
+  // stairs, ramps and lifts, the PF-1 buildings and the edge strip by the yellow line
+  const segsAll = shelterSegments();
+  const bandOfPlat = { PF1: 'PF1', PF23: 'ISL', PF4: 'PF4' };
+  const bandOfConn = (b) => (b === 'PF4' ? 'PF4' : b === 'PF1' ? 'PF1' : 'ISL');
+  for (const p of PLATS) {
+    const bd = bandOfPlat[p.z];
+    if (!bd || !cells[p.z]) continue;
+    const blocks = segsAll.filter((g) => g.band === bd).map((g) => [g.x0 - 1, g.x1 + 1]);
+    for (const f of FOBS) {
+      blocks.push([f.x - 9, f.x + 9]);
+      for (const c of f.connectors) {
+        if (c.band === 'END' || c.kind === 'slope' || bandOfConn(c.band) !== bd) continue;
+        const len = c.kind === 'framp' ? RLEN + 4 : c.kind === 'esc' ? 28 : c.kind === 'stair' ? c.length || 24 : 8;
+        const x0 = c.side > 0 ? f.x + 4 : f.x - 4;
+        blocks.push([Math.min(x0, x0 + c.side * len) - 4, Math.max(x0, x0 + c.side * len) + 4]);
+      }
+    }
+    let open = [[p.x0 + 6, p.x1 - 6]];
+    for (const [a, b] of blocks) open = open.flatMap(([u, v]) => (b <= u || a >= v ? [[u, v]] : [[u, a], [b, v]].filter(([m, n]) => n - m > 6)));
+    const faceList = faces[bd] ?? [];
+    for (const [u, v] of open) {
+      for (let x = u + 0.5; x <= v - 0.5; x += STEP) {
+        for (let y = p.y0 + 3; y <= p.y1 - 3; y += stepY) {
+          if (p.z === 'PF1' && PF1_BLOCKS.some((b) => x > b.x0 - 1.5 && x < b.x1 + 1.5 && y > b.y0 - 1.5)) continue;
+          const face = faceList.length ? faceList.reduce((a, b) => (Math.abs(b - y) < Math.abs(a - y) ? b : a)) : p.y0;
+          // Not in the danger strip inside the yellow line
+          if (Math.abs(face - y) * ZS < 1.6) continue;
+          const room = Math.min(x - u, v - x) * 2 - 3;
+          const walks = Math.abs(face - y) * ZS > 2.4 && room > 8 && r() < 0.3;
+          cells[p.z].push({
+            x: x + jitter(),
+            h: PH,
+            z: (y + jitter() / ZS) * ZS,
+            yaw: walks ? (r() < 0.5 ? 1 : -1) * Math.PI / 2 : (face < y ? Math.PI : 0) + (r() - 0.5) * 1.4,
+            walk: walks ? [0.65 + r() * 0.4, Math.min(60, room), r() < 0.5 ? 0 : 1] : [0, 0, 0],
+          });
+        }
       }
     }
   }

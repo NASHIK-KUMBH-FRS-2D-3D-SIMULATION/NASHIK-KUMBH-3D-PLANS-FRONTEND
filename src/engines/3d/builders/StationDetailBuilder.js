@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { BAND_NAMES, LANE } from '../../../data/frame.js';
-import { BOARD, STATION } from '../../../data/station.js';
+import { BOARD } from '../../../data/station.js';
 import { PF1_BLOCKS, shelterSegments } from '../../../data/structures.js';
 import { FONT_SANS } from '../../../resources/fonts.js';
 import { PLAN } from '../../../domain/plan.js';
@@ -10,6 +10,8 @@ import { PLATS } from '../../../data/site.js';
 import { isDeckAt, PH, shelterProfile, ZS } from './helpers3d.js';
 import { buildRoofSteel, underSteel } from './roofKit.js';
 import { verandahRoofAt } from './EntranceBuilder.js';
+import { buildCoachGuidance } from './CoachGuidanceBuilder.js';
+import { RAKE, trainOn } from './displayRoster.js';
 
 /**
  * Everyday station detail that makes an Indian platform read as real (SIMULATED furniture and
@@ -301,52 +303,64 @@ export function buildStationDetail({ groups, materials, humans = null, lifelike 
       g.fillText(label, w / 2, h / 2 + 16);
     });
 
-  /** Draw a red LED dot-matrix board texture (matching Image 3: dark cabinet, glowing red pixel matrix). */
-  const ledMatrixTex = (topLine, subLine = '') =>
+  /** Platform display board (one train at a time): number and name, arrival / departure time, platform. */
+  const pdbTex = (t, pf) =>
     materials.canvasTexture(512, 224, (g, w, h) => {
       g.fillStyle = '#090b0e';
       g.fillRect(0, 0, w, h);
-      g.strokeStyle = '#1e232a';
-      g.lineWidth = 8;
-      g.strokeRect(4, 4, w - 8, h - 8);
-      // Glowing red LED text
-      g.fillStyle = '#ff2b2b';
-      g.shadowColor = '#ff1a1a';
-      g.shadowBlur = 10;
-      g.textAlign = 'center';
       g.textBaseline = 'middle';
-      if (subLine) {
-        g.font = 'bold 88px monospace';
-        g.fillText(topLine, w / 2, 76);
-        g.fillStyle = '#ff5030';
-        g.font = 'bold 54px monospace';
-        g.fillText(subLine, w / 2, 164);
-      } else {
-        g.font = 'bold 138px monospace';
-        g.fillText(topLine, w / 2, h / 2 + 4);
-      }
+      g.shadowBlur = 8;
+      g.shadowColor = '#ff8a00';
+      g.fillStyle = '#ffb020';
+      g.textAlign = 'left';
+      g.font = 'bold 62px monospace';
+      g.fillText(t.no, 18, 58);
+      g.shadowColor = '#ff1a1a';
+      g.fillStyle = '#ff3030';
+      g.font = 'bold 44px monospace';
+      g.fillText(t.name, 214, 58, w - 230);
+      g.font = 'bold 54px monospace';
+      g.fillText(`${t.ad === 'A' ? 'ARR' : 'DEP'} ${t.time}`, 18, 160);
+      g.fillStyle = '#ffb020';
+      g.textAlign = 'right';
+      g.fillText(`PF ${pf}`, w - 18, 160);
       g.shadowBlur = 0;
-      // Dot-matrix pixel mask grid so characters read as discrete LED diodes
       g.fillStyle = 'rgba(7, 9, 12, 0.72)';
       for (let x = 0; x < w; x += 6) g.fillRect(x, 0, 2, h);
       for (let y = 0; y < h; y += 6) g.fillRect(0, y, w, 2);
+      g.strokeStyle = '#1e232a';
+      g.lineWidth = 8;
+      g.strokeRect(4, 4, w - 8, h - 8);
     });
 
-  /** Wide multi-line Train Arrival/Departure LED board texture. */
-  const trainLedTex = (pfLabel) =>
-    materials.canvasTexture(512, 128, (g, w, h) => {
+  /** At-a-glance board at the platform: the due train and its coach composition from the engine. */
+  const glanceTex = (t, pf) =>
+    materials.canvasTexture(1024, 192, (g, w, h) => {
       g.fillStyle = '#090b0e';
       g.fillRect(0, 0, w, h);
-      g.strokeStyle = '#1e232a';
-      g.lineWidth = 6;
-      g.strokeRect(3, 3, w - 6, h - 6);
-      g.textAlign = 'left';
       g.textBaseline = 'middle';
-      g.fillStyle = '#ff3030';
-      g.font = 'bold 34px monospace';
-      g.fillText(`12138 PUNJAB EXP   ${pfLabel}  ON TIME`, 18, 42);
+      g.textAlign = 'left';
+      g.shadowBlur = 8;
+      g.shadowColor = '#ff8a00';
       g.fillStyle = '#ffb020';
-      g.fillText(`12110 PANCHAVATI   ${pfLabel}   10:15`, 18, 90);
+      g.font = 'bold 50px monospace';
+      g.fillText(`${t.no} ${t.name}`, 18, 48, 640);
+      g.textAlign = 'right';
+      g.fillText(`${t.ad === 'A' ? 'ARR' : 'DEP'} ${t.time}  PF ${pf}`, w - 18, 48);
+      // Coach strip: engine first, each coach in its own box
+      const n = RAKE.length + 1;
+      const cw = (w - 36) / n;
+      g.textAlign = 'center';
+      g.font = 'bold 26px monospace';
+      ['ENG', ...RAKE].forEach((c, i) => {
+        const x = 18 + i * cw;
+        g.shadowColor = c === 'SLRD' ? '#ff8a00' : '#ff1a1a';
+        g.strokeStyle = g.fillStyle = c === 'SLRD' || c === 'ENG' ? '#ffb020' : '#ff3030';
+        g.lineWidth = 3;
+        g.strokeRect(x + 3, 104, cw - 6, 62);
+        g.fillText(c, x + cw / 2, 136, cw - 10);
+      });
+      g.shadowBlur = 0;
       g.fillStyle = 'rgba(7, 9, 12, 0.65)';
       for (let x = 0; x < w; x += 5) g.fillRect(x, 0, 1.8, h);
       for (let y = 0; y < h; y += 5) g.fillRect(0, y, w, 1.8);
@@ -371,28 +385,19 @@ export function buildStationDetail({ groups, materials, humans = null, lifelike 
   const insideNameMat = materials.standard(0xffffff, { map: insideNameTex, roughness: 0.58 });
   const housingMat = materials.standard(0x14171c, { metalness: 0.45, roughness: 0.5 });
   const rodMat = materials.standard(0x6b7280, { metalness: 0.65, roughness: 0.38 });
-  const stnCode = STATION.code === 'NK' ? 'NR' : STATION.code;
 
   // Platform numbers from the station's platform names ("Platform 2" → "2")
   const num = (b) => (BAND_NAMES[b]?.en.match(/\d+/) ?? [''])[0];
   const labelFor = { PF4: [num('PF4')], ISL: [num('PF2'), num('PF3')], PF1: [num('PF1')] };
   const boardMats = {};
   const ledMats = {};
-  const ledMatFor = (top, sub = '') => {
-    const k = `${top}|${sub}`;
-    if (!ledMats[k]) {
-      const t = ledMatrixTex(top, sub);
-      ledMats[k] = materials.standard(0x111111, { map: t, emissive: 0xffffff, emissiveMap: t, emissiveIntensity: 0.85, roughness: 0.4 });
+  /** LED board material for a texture made once per key. */
+  const ledMatFor = (key, make, intensity = 0.85) => {
+    if (!ledMats[key]) {
+      const t = make();
+      ledMats[key] = materials.standard(0x111111, { map: t, emissive: 0xffffff, emissiveMap: t, emissiveIntensity: intensity, roughness: 0.4 });
     }
-    return ledMats[k];
-  };
-  const trainLedMats = {};
-  const trainLedMatFor = (pf) => {
-    if (!trainLedMats[pf]) {
-      const t = trainLedTex(pf);
-      trainLedMats[pf] = materials.standard(0x111111, { map: t, emissive: 0xffffff, emissiveMap: t, emissiveIntensity: 0.78, roughness: 0.4 });
-    }
-    return trainLedMats[pf];
+    return ledMats[key];
   };
 
   /** Drop rods from a hung item's top up to the roof underside at that point. */
@@ -416,16 +421,21 @@ export function buildStationDetail({ groups, materials, humans = null, lifelike 
     return [n, n + 1, n - 1, n + 2, n - 2].map(at).find(ok) ?? at(n);
   };
 
-  const COACH_CODES = ['B1  B2', 'S1  S2', 'A1  B1', 'GEN', 'S3  S4'];
+  // Hung platform boards keep 2.5 m clear headroom (Railway Board "Standard Signages at
+  // Stations", para 2.9); bottom edges at 2.6 m, or higher where the roof steel comes lower
+  const CLEAR = 2.6;
+  /** Top of a hung board of height `h` across z0…z1: at the standard height, under the steel. */
+  const hungTop = (pr, z0, z1, h) => Math.min(PH + CLEAR + h, Math.min(underSteel(pr, z0), underSteel(pr, z1), underSteel(pr, (z0 + z1) / 2)) - 0.3);
+
   for (const bd of boards) {
     const nums = labelFor[bd.band];
-    const pfStr = nums.length > 1 ? `PF ${nums.join('/')}` : `PF ${nums[0]}`;
+    // Island platform boards alternate between its two platforms' trains
+    const pf = nums[bd.idx % nums.length];
+    const train = trainOn(pf);
 
-    // 1) Central Red LED Dot-Matrix Board (Image 3): black cabinet + visor + central drop pipe
-    const ledTop = Math.min(underSteel(bd.pr, bd.z - 0.8), underSteel(bd.pr, bd.z + 0.8), underSteel(bd.pr, bd.z)) - 0.34;
-    const topTxt = bd.idx % 3 === 0 ? stnCode : bd.idx % 3 === 1 ? pfStr : COACH_CODES[bd.idx % COACH_CODES.length];
-    const subTxt = bd.idx % 3 === 0 ? `${pfStr}  12138` : bd.idx % 3 === 1 ? '11058 EXP' : pfStr;
-    const ledMat = ledMatFor(topTxt, bd.idx % 3 === 0 ? '' : subTxt);
+    // 1) Platform display board on the platform's centre line: the due train, double-sided
+    const ledTop = hungTop(bd.pr, bd.z - 0.8, bd.z + 0.8, 0.64);
+    const ledMat = ledMatFor(`pdb|${pf}`, () => pdbTex(train, pf));
 
     const box = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.64, 1.48), housingMat);
     box.position.set(bd.x, ledTop - 0.32, bd.z);
@@ -439,29 +449,29 @@ export function buildStationDetail({ groups, materials, humans = null, lifelike 
       face.rotation.y = (sx * Math.PI) / 2;
       groups.struct.add(face);
     }
-    hang(bd.pr, bd.x, bd.z, ledTop, 0.032);
+    for (const dz of [-0.55, 0.55]) hang(bd.pr, bd.x, bd.z + dz, ledTop);
 
-    // 2) Platform Number Boards (blue/white) & Wide Train Status LED Boards on alternating bays
+    // 2) Platform number boards (white on dark blue) & at-a-glance boards on alternating bays
     if (bd.idx % 2 === 0) {
       const bx = onTruss(bd, bd.x + 5, bd.z);
       nums.forEach((n, k) => {
         boardMats[n] = boardMats[n] ?? materials.standard(0xffffff, { map: boardTex(n), roughness: 0.6 });
         const off = nums.length > 1 ? (k ? 3.2 : -3.2) : 2.2;
         const m = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.64, 0.64), boardMats[n]);
-        const top = underSteel(bd.pr, bd.z + off) - 0.28;
+        const top = hungTop(bd.pr, bd.z + off - 0.32, bd.z + off + 0.32, 0.64);
         m.position.set(bx, top - 0.32, bd.z + off);
         groups.struct.add(m);
         for (const dz of [-0.22, 0.22]) hang(bd.pr, bx, bd.z + off + dz, top);
       });
     } else {
       const tx = onTruss(bd, bd.x + 7, bd.z);
-      const tLedTop = Math.min(underSteel(bd.pr, bd.z - 1.2), underSteel(bd.pr, bd.z + 1.2), underSteel(bd.pr, bd.z)) - 0.3;
-      const tCab = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.58, 2.55), housingMat);
+      const tLedTop = hungTop(bd.pr, bd.z - 1.3, bd.z + 1.3, 0.58);
+      const tCab = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.58, 2.75), housingMat);
       tCab.position.set(tx, tLedTop - 0.29, bd.z);
       groups.struct.add(tCab);
-      const tMat = trainLedMatFor(`PF-${nums[0]}`);
+      const tMat = ledMatFor(`glance|${pf}`, () => glanceTex(train, pf), 0.78);
       for (const sx of [-1, 1]) {
-        const tf = new THREE.Mesh(new THREE.PlaneGeometry(2.42, 0.48), tMat);
+        const tf = new THREE.Mesh(new THREE.PlaneGeometry(2.62, 0.49), tMat);
         tf.position.set(tx + sx * 0.075, tLedTop - 0.29, bd.z);
         tf.rotation.y = (sx * Math.PI) / 2;
         groups.struct.add(tf);
@@ -469,12 +479,12 @@ export function buildStationDetail({ groups, materials, humans = null, lifelike 
       for (const dz of [-1.0, 1.0]) hang(bd.pr, tx, bd.z + dz, tLedTop);
     }
 
-    // 3) Interior Yellow Station Naming Board hung inside the platform walkway
+    // 3) Station name board (black on yellow) hung across the platform walkway
     if (bd.idx % 2 === 0) {
       const nameOff = nums.length > 1 ? (bd.idx % 4 === 0 ? 4.2 : -4.2) : (bd.band === 'PF1' ? -2.4 : 2.4);
       const nz = bd.z + nameOff;
       const nx = onTruss(bd, bd.x - 8, nz);
-      const nTop = Math.min(underSteel(bd.pr, nz - 1.05), underSteel(bd.pr, nz + 1.05)) - 0.32;
+      const nTop = hungTop(bd.pr, nz - 1.05, nz + 1.05, 0.92);
       const nCab = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.92, 2.1), housingMat);
       nCab.position.set(nx, nTop - 0.46, nz);
       groups.struct.add(nCab);
@@ -487,6 +497,17 @@ export function buildStationDetail({ groups, materials, humans = null, lifelike 
       for (const dz of [-0.75, 0.75]) hang(bd.pr, nx, nz + dz, nTop);
     }
   }
+
+  // 4) Coach guidance boards along each platform edge with a track
+  buildCoachGuidance({
+    groups,
+    materials,
+    housingMat,
+    rodMat,
+    segs: segs.map((seg) => ({ ...seg, pr: shelterProfile(seg) })),
+    snap: (seg, x, z) => onTruss(seg, x, z),
+    nearCamera,
+  });
 
   // ---- Passengers seated on the benches (everyone else walks: see CrowdSimulation) ----
   const seated = Array.from({ length: 6 }, () => personGeometry(r, true));

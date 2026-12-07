@@ -440,12 +440,17 @@ function buildRestMeta(root) {
  * has every finger straight and spread, which reads as stiff and robotic.
  */
 const FINGER_CURL = {
-  Index: [0.22, 0.32, 0.22],
-  Middle: [0.3, 0.42, 0.26],
-  Ring: [0.36, 0.48, 0.28],
-  Pinky: [0.42, 0.52, 0.3],
-  Thumb: [0.08, 0.2, 0.18],
+  Index: [0.24, 0.38, 0.24],
+  Middle: [0.3, 0.48, 0.3],
+  Ring: [0.36, 0.52, 0.3],
+  Pinky: [0.42, 0.56, 0.32],
+  Thumb: [0.12, 0.24, 0.2],
 };
+/**
+ * Fingers drawn together at the knuckles (towards the middle finger; the rest pose has them
+ * spread wide) and the thumb brought in beside the index finger, as a hand hangs loosely.
+ */
+const FINGER_CLOSE = { Index: 0.1, Middle: 0, Ring: 0.06, Pinky: 0.14, Thumb: 0.38 };
 
 /**
  * Per finger bone: rest rotation and the local axis that folds it towards the palm (from the
@@ -479,9 +484,16 @@ function buildHandMeta(root) {
         const dir = tip.sub(bone.getWorldPosition(new THREE.Vector3()));
         const axis = new THREE.Vector3().crossVectors(dir, palm);
         if (axis.lengthSq() < 1e-10) continue;
-        bone.getWorldQuaternion(qW);
-        axis.normalize().applyQuaternion(qW.invert());
-        meta.fingers[bone.name] = { restQ: bone.quaternion.clone(), axis, curl: curl[k - 1], right: side === 'Right' };
+        bone.getWorldQuaternion(qW).invert();
+        axis.normalize().applyQuaternion(qW);
+        // Knuckle joint only: close the spread (towards the middle finger, the thumb towards the index)
+        let close = null;
+        if (k === 1 && FINGER_CLOSE[finger]) {
+          const to = finger === 'Thumb' ? wp(`${side}HandIndex2`).sub(wp(`${side}HandIndex1`)) : wp(`${side}HandMiddle1`).sub(bone.getWorldPosition(new THREE.Vector3()));
+          const ax = new THREE.Vector3().crossVectors(dir, to);
+          if (ax.lengthSq() > 1e-10) close = { axis: ax.normalize().applyQuaternion(qW), angle: FINGER_CLOSE[finger] };
+        }
+        meta.fingers[bone.name] = { restQ: bone.quaternion.clone(), axis, curl: curl[k - 1], close, right: side === 'Right' };
       }
     }
   }
@@ -553,7 +565,7 @@ export class HumanModelPool {
     this._q1 = new THREE.Quaternion();
     this._v1 = new THREE.Vector3();
     this._v2 = new THREE.Vector3();
-    this._hand = { fp: new THREE.Vector3(), hp: new THREE.Vector3(), axis: new THREE.Vector3(), pw: new THREE.Vector3(), want: new THREE.Vector3(), qa: new THREE.Quaternion(), qb: new THREE.Quaternion() };
+    this._hand = { fp: new THREE.Vector3(), hp: new THREE.Vector3(), axis: new THREE.Vector3(), pw: new THREE.Vector3(), want: new THREE.Vector3(), qa: new THREE.Quaternion(), qb: new THREE.Quaternion(), bx: new THREE.Vector3(), bz: new THREE.Vector3() };
     this._m1 = new THREE.Matrix4();
 
     this.loader = new GLTFLoader();
@@ -1459,7 +1471,9 @@ export class HumanModelPool {
       const bone = slot.allBones[name];
       if (!bone) continue;
       const a = m.curl * (m.right && grip ? 2.6 : mode === 'sit' ? 1.25 : k);
-      bone.quaternion.copy(m.restQ).multiply(this._q1.setFromAxisAngle(m.axis, Math.min(a, 1.4)));
+      bone.quaternion.copy(m.restQ);
+      if (m.close) bone.quaternion.multiply(this._q1.setFromAxisAngle(m.close.axis, m.close.angle));
+      bone.quaternion.multiply(this._q1.setFromAxisAngle(m.axis, Math.min(a, 1.4)));
     }
   }
 
@@ -1473,6 +1487,8 @@ export class HumanModelPool {
     if (!hips) return;
     slot.root.updateMatrixWorld(true);
     const centre = hips.getWorldPosition(this._v1);
+    const bx = this._hand.bx.set(1, 0, 0).applyQuaternion(slot.root.quaternion);
+    const bz = this._hand.bz.set(0, 0, 1).applyQuaternion(slot.root.quaternion);
     const { fp, hp, axis, pw, want, qa, qb } = this._hand;
     for (const side of ['Left', 'Right']) {
       const fore = slot.allBones[`${side}ForeArm`];
@@ -1482,7 +1498,9 @@ export class HumanModelPool {
       hand.getWorldPosition(hp);
       axis.subVectors(hp, fp).normalize();
       pw.copy(palm[side]).applyQuaternion(hand.getWorldQuaternion(qa));
-      want.set(centre.x - hp.x, 0, centre.z - hp.z);
+      // Palm towards the side of the thigh, turned a touch backwards
+      const s = Math.sign(this._v2.subVectors(hp, centre).dot(bx)) || 1;
+      want.copy(bx).multiplyScalar(-s).addScaledVector(bz, -0.2);
       // Project both on the plane across the forearm
       pw.addScaledVector(axis, -pw.dot(axis));
       want.addScaledVector(axis, -want.dot(axis));
