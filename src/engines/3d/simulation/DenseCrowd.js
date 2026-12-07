@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { FOBS, RLEN } from '../../../data/fobs.js';
+import { MAIN_LINES_Y, X_LIMITS } from '../../../data/frame.js';
 import { AREAS, PLATS } from '../../../data/site.js';
 import { PF1_BLOCKS, shelterSegments } from '../../../data/structures.js';
 import { FACES } from './platformLanes.js';
@@ -230,7 +231,7 @@ vec3 dcPose(vec3 p, float w) {
 export function buildDenseCrowd({ groups, materials, lifelike = null }) {
   const r = rng(77);
   /** @type {Record<string, Array<{ x: number, h: number, z: number, yaw: number, walk: [number, number] }>>} */
-  const cells = { PF1: [], PF23: [], PF4: [], FOB: [], HALL: [], HOLD: [] };
+  const cells = { PF1: [], PF23: [], PF4: [], FOB: [], HALL: [], HOLD: [], STAFF: [] };
   const band = { PF1: 'PF1', ISL: 'PF23', PF4: 'PF4' };
   const jitter = () => (r() - 0.5) * STEP * 0.45;
   const stepY = STEP / ZS;
@@ -300,6 +301,36 @@ export function buildDenseCrowd({ groups, materials, lifelike = null }) {
       }
     }
   }
+  // Railway staff on the track formation beyond the island platform's ends (never passengers:
+  // walking on the line is trespass): small gangs of track maintenance staff in high-visibility
+  // vests at work, and staff patrolling along the formation, all at least 3 m from a track centre
+  const isl = PLATS.find((p) => p.z === 'PF23');
+  const below = isl && MAIN_LINES_Y.filter((y) => y < isl.y0).sort((a, b) => b - a)[0];
+  const above = isl && MAIN_LINES_Y.filter((y) => y > isl.y1).sort((a, b) => a - b)[0];
+  if (isl && below != null && above != null) {
+    const ya = below + 3 / ZS;
+    const yb = above - 3 / ZS;
+    const strips = [
+      [Math.max(X_LIMITS[0] + 20, isl.x0 - 170), isl.x0 - 14],
+      [isl.x1 + 14, Math.min(X_LIMITS[1] - 20, isl.x1 + 170)],
+    ];
+    for (const [u, v] of strips) {
+      for (let x = u + 10; x < v - 10; x += 52) {
+        const yc = ya + (yb - ya) * (0.25 + r() * 0.5);
+        for (let k = 0; k < 5; k++) {
+          const walks = k >= 3;
+          const y = Math.min(yb, Math.max(ya, yc + (r() - 0.5) * 7));
+          cells.STAFF.push({
+            x: x + (r() - 0.5) * 6,
+            h: 0.02,
+            z: y * ZS,
+            yaw: walks ? (r() < 0.5 ? 1 : -1) * Math.PI / 2 : r() * Math.PI * 2,
+            walk: walks ? [0.9 + r() * 0.25, 18, r() < 0.5 ? 0 : 1] : [0, 0, 0],
+          });
+        }
+      }
+    }
+  }
   // FOB decks: people walking across both ways, keeping to their side of the deck
   for (const f of FOBS) {
     const len = (f.bot - f.top - 8) * ZS;
@@ -344,7 +375,7 @@ export function buildDenseCrowd({ groups, materials, lifelike = null }) {
   const col = new THREE.Color();
   const lin = (hex) => col.setHex(hex).toArray();
   const pick = (list) => list[Math.floor(r() * list.length)];
-  for (const list of Object.values(cells)) {
+  for (const [key, list] of Object.entries(cells)) {
     for (let i = list.length - 1; i > 0; i--) {
       const j = Math.floor(r() * (i + 1));
       [list[i], list[j]] = [list[j], list[i]];
@@ -360,6 +391,9 @@ export function buildDenseCrowd({ groups, materials, lifelike = null }) {
       // Lifelike outfit for this person (stable)
       c.kind = c.man ? 'man' : saree ? 'saree' : 'kurta';
       c.seed = Math.floor(r() * 4294967295);
+      if (key === 'STAFF') {
+        Object.assign(c, { man: true, kind: 'staff', top: lin(0xff6a13), bottom: lin(0x1f2a44), scale: 0.97 + r() * 0.08 });
+      }
     }
   }
   const total = Object.values(cells).reduce((a, l) => a + l.length, 0);
@@ -449,6 +483,8 @@ export function buildDenseCrowd({ groups, materials, lifelike = null }) {
    */
   const setCover = (cover) => {
     const want = Object.fromEntries(Object.keys(cells).map((k) => [k, Math.round(Math.max(0, Math.min(0.92, cover?.[k] ?? 0)) * cells[k].length)]));
+    // Railway staff are out on the formation whenever the simulation runs
+    want.STAFF = cover ? cells.STAFF.length : 0;
     // Rewrite only when some area changes noticeably
     if (Object.keys(want).every((k) => Math.abs((shown[k] ?? 0) - want[k]) < Math.max(20, cells[k].length * 0.02))) return;
     shown = want;
@@ -554,6 +590,7 @@ export function buildDenseCrowd({ groups, materials, lifelike = null }) {
    */
   const eachPerson = (fn) => {
     for (const [k, list] of Object.entries(cells)) {
+      if (k === 'STAFF') continue; // railway staff, not passengers
       const n = shown[k] ?? 0;
       for (let i = 0; i < n; i++) fn(list[i].x, list[i].z, k);
     }

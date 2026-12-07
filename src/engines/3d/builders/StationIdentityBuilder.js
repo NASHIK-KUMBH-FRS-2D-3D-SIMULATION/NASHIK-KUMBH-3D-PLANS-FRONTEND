@@ -69,6 +69,18 @@ function ribbon(n, edge) {
 /**
  * @param {{ groups: Record<string, THREE.Group>, materials: any, labels: any }} deps
  */
+/**
+ * Plan x of the station name boards standing at the shelter columns of a shelter segment (every
+ * fourth column, starting with the second), so hung boards elsewhere can keep clear of them.
+ * @param {{ x0: number, x1: number }} seg
+ * @returns {number[]}
+ */
+export function columnBoardXs(seg) {
+  const out = [];
+  for (let x = seg.x0 + 4, k = 0; x <= seg.x1 - 3; x += 15, k++) if (k % 4 === 1) out.push(x);
+  return out;
+}
+
 export function buildStationIdentity({ groups, materials, labels }) {
   const root = groups.struct;
   const tex = (w, h, draw) => materials.canvasTexture(w, h, draw);
@@ -634,9 +646,7 @@ export function buildStationIdentity({ groups, materials, labels }) {
   const plinthMat = materials.standard(0xd9d6cf, { roughness: 0.9 });
   const graniteMat = materials.standard(0x8a3b2e, { roughness: 0.45 });
   for (const seg of shelterSegments()) {
-    let k = 0;
-    for (let x = seg.x0 + 4; x <= seg.x1 - 3; x += 15, k++) {
-      if (k % 4 !== 1) continue;
+    for (const x of columnBoardXs(seg)) {
       const [X, Z] = toXZ(x, seg.yc);
       const pl = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.45, 1.5), plinthMat);
       pl.position.set(X, PH + 0.225, Z);

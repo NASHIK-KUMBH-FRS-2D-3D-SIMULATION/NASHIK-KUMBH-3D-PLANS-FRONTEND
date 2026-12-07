@@ -11,6 +11,7 @@ import { isDeckAt, PH, shelterProfile, ZS } from './helpers3d.js';
 import { buildRoofSteel, underSteel } from './roofKit.js';
 import { verandahRoofAt } from './EntranceBuilder.js';
 import { buildCoachGuidance } from './CoachGuidanceBuilder.js';
+import { columnBoardXs } from './StationIdentityBuilder.js';
 import { RAKE, trainOn } from './displayRoster.js';
 
 /**
@@ -176,7 +177,12 @@ export function buildStationDetail({ groups, materials, humans = null, lifelike 
         battens.push([x, underSteel(pr, z) - 0.25, z]); // hung under the roof steel
       }
     }
-    for (let x = seg.x0 + 18; x < seg.x1 - 14; x += 38) boards.push({ x, z: zc, band: seg.band, pr, idx: boards.length, x0: seg.x0, x1: seg.x1 });
+    // Centre-line boards every 38 m, kept clear of the name boards standing at the columns
+    const colBoards = columnBoardXs(seg);
+    for (let x0 = seg.x0 + 18; x0 < seg.x1 - 14; x0 += 38) {
+      const x = colBoards.some((c) => Math.abs(c - x0) < 4) ? x0 + 6 : x0;
+      boards.push({ x, z: zc, band: seg.band, pr, idx: boards.length, x0: seg.x0, x1: seg.x1 });
+    }
   }
   const frameMat = materials.standard(0xaab2bc, { metalness: 0.55, roughness: 0.4 });
   const frames = new THREE.InstancedMesh(unit, frameMat, beams.length);
