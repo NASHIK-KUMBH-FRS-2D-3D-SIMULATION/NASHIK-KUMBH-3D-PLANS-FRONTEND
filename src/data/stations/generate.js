@@ -1,6 +1,7 @@
 import { segLen } from './nashik/ofc.js';
 import { RLEN, rampGeo as nkRampGeo } from './nashik/fobs.js';
 import { turnoutCurve } from './nashik/site.js';
+import { PLATFORM_LEVEL_M } from './nashik/structures.js';
 
 /**
  * Station data generator for the stations other than Nashik Road (Devlali, Odha, Kherwadi,
@@ -33,6 +34,20 @@ const freeze = (o) => Object.freeze(o);
 const COPING = 1.675;
 
 /**
+ * Foot crossings between platforms at track level (stations without a FOB): the crossing is a
+ * rail-level deck (as at a level crossing) the width of the walkway drawn on the plan; where it
+ * meets a platform's track face a notch is cut into the platform edge — a level landing at deck
+ * level and a ramp along the face up to platform level at 1 in 6, as the platform-end ramps
+ * (IRSOD BG 2022 Ch II note (b) to items 4–6). Notch depth and the crossing's place are VISUAL
+ * PLACEMENT — confirm at site.
+ */
+const CROSS_W = 4; // walkway width (m), as drawn on the plan
+const CROSS_D = 1.5; // depth of the notch from the platform face (m)
+const CROSS_RAMP = Math.round(6 * (PLATFORM_LEVEL_M - 0.02) * 10) / 10; // 1 in 6 from deck to platform level
+/** Length of the 1 in 6 end ramps of a platform (m), as the 3D draws them (ground to platform level). */
+const END_RAMP = 6 * (PLATFORM_LEVEL_M + 0.36);
+
+/**
  * The station's main entrance, as it stands at that station (`spec.entrance.style`):
  *  - heritage: single-storey block on the platform's back, porch on the circulating area, concourse
  *    rising to platform level (Devlali, 1900)
@@ -54,7 +69,9 @@ function entranceOf(S, stn, hall, pf1) {
     const path = [[cx, stn.y1 + 50, 'g'], [cx, out + 6, 'g']];
     if (E.style === 'heritage') path.push([cx, out - 1.5, 'f'], [cx, stn.y1, 'f']);
     else path.push([cx, stn.y1, 'g']);
-    path.push([cx, mid, E.style === 'heritage' ? 'f' : 'g'], [cx, stn.y0, 'p']);
+    // The concourse floor ramps evenly from the forecourt doorway up to the platform doorway
+    // (EntranceBuilder concourseRamp), so the walk goes straight from one doorway to the other
+    path.push([cx, stn.y0, 'p']);
     if (pf1) path.push([cx, pf1.y1 - 4, 'p']);
     const cams = [
       { x: cx + 4, y: out + 2, label: E.style === 'heritage' ? 'Main entrance porch (circulating area side)' : 'Entrance porch (forecourt side)', mount: 'Porch beam' },
@@ -192,6 +209,63 @@ export function makePack(S) {
   const AREAS = S.areas.map((a) => freeze([a.id, a.x0, yv(a.v0), a.x1, yv(a.v1), a.kind, a.label ?? '']));
   const ROADS = S.roads.map((r) => freeze([r.x0, yv(r.v0), r.x1, yv(r.v1), r.name ?? '']));
   const WALKS = (S.walks ?? []).map((w) => freeze({ z: w.z, k: w.k ?? 'two', pts: w.pts.map(([x, v]) => [x, yv(v)]), lab: w.lab }));
+  // ---- foot crossings: notches in the platform faces and the walk across at rail level ----
+  /** Track faces of each platform slot (plan y), as PlatformBuilder / platformEdges have them. */
+  const faceYs = (p) => (p.slot === 'PF1' ? [p.y0] : p.slot === 'PF4' ? [p.y1] : [p.y0, p.y1]);
+  const CROSSINGS = [];
+  const CROSS_WALKS = [];
+  WALKS.forEach((w, wi) => {
+    const ends = [w.pts[0], w.pts[w.pts.length - 1]];
+    /** The platform face an end of the walk meets, with the notch cut there. */
+    const notchAt = ([x, y]) => {
+      for (const p of plats) {
+        if (x < p.x0 || x > p.x1) continue;
+        const face = faceYs(p).find((f) => Math.abs(f - y) < 0.5);
+        if (face == null) continue;
+        const dir = face === p.y0 ? 1 : -1; // into the platform
+        // Ramp along the face towards the side with room (clear of the end ramps)
+        const room = (s) => (s < 0 ? x - CROSS_W / 2 - CROSS_RAMP - (p.x0 + END_RAMP) : p.x1 - END_RAMP - (x + CROSS_W / 2 + CROSS_RAMP));
+        const side = room(-1) >= 2 ? -1 : 1;
+        const land = [x - CROSS_W / 2, x + CROSS_W / 2];
+        const ramp = side < 0 ? [land[0] - CROSS_RAMP, land[0]] : [land[1], land[1] + CROSS_RAMP];
+        return freeze({ z: p.slot, band: p.slot === 'PF23' ? 'ISL' : p.slot, x, face, dir, side, land: freeze(land), ramp: freeze(ramp), y0: Math.min(face, face + (dir * CROSS_D) / KY), y1: Math.max(face, face + (dir * CROSS_D) / KY), walk: wi });
+      }
+      return null;
+    };
+    const notches = ends.map(notchAt);
+    if (!notches.some(Boolean)) return;
+    for (const n of notches) if (n) CROSSINGS.push(n);
+    // The walk: platform → down the ramp → landing → across on the deck → (landing → up the ramp →
+    // platform) or out onto the ground. Levels: p platform, d rail-level deck, g ground.
+    const tracksOn = (ya, yb) => trackVs.map(yv).filter((t) => t > Math.min(ya, yb) && t < Math.max(ya, yb));
+    const ts = tracksOn(ends[0][1], ends[1][1]);
+    const yA = ends[0][1];
+    const yB = ends[1][1];
+    const toB = Math.sign(yB - yA);
+    const pts = [];
+    const side = (n, first) => {
+      const ym = n.face + (n.dir * CROSS_D) / 2 / KY;
+      const xr = n.side < 0 ? n.ramp[0] : n.ramp[1];
+      const run = [
+        [xr + n.side * 1.5, n.face + (n.dir * (CROSS_D + 0.9)) / KY, 'p'],
+        [xr, ym, 'p'],
+        [n.x + (n.side * CROSS_W) / 2, ym, 'd'],
+        [n.x, ym, 'd'],
+      ];
+      return first ? run : run.reverse();
+    };
+    // A ground end: the walk, a place to wait 3.5 m back from the nearest track while a train
+    // passes, and a short slope up onto the deck, which starts 1.8 m outside that track
+    const nearA = Math.min(...ts.map((t) => t * toB)) * toB;
+    const nearB = Math.max(...ts.map((t) => t * toB)) * toB;
+    if (notches[0]) pts.push(...side(notches[0], true));
+    else pts.push([ends[0][0], yA, 'g'], [ends[0][0], nearA - (toB * 3.5) / KY, 'g'], [ends[0][0], nearA - (toB * 1.8) / KY, 'd']);
+    if (notches[1]) pts.push(...side(notches[1], false));
+    else pts.push([ends[1][0], nearB + (toB * 1.8) / KY, 'd'], [ends[1][0], nearB + (toB * 3.5) / KY, 'g'], [ends[1][0], yB, 'g']);
+    // Deck across the tracks: from face to face, or from 1.8 m outside the outermost track
+    const dk = pts.filter((q) => q[2] === 'd').map((q) => q[1]);
+    CROSS_WALKS.push(freeze({ walk: wi, x: ends[0][0], pts: freeze(pts.map((q) => freeze(q))), deck: freeze([Math.min(...dk), Math.max(...dk)]), notches: freeze(notches.filter(Boolean)) }));
+  });
   const YARD_TRACKS = [...loops.map((t) => ({ ...t, z: t.z ?? 'PF1' })), ...(S.yard ?? [])].map((t) => freeze({ z: t.z, y: yv(t.v), x0: t.x0, x1: t.x1, stop0: !!t.stop0, stop1: !!t.stop1 }));
   const YARD_LINKS = (S.links ?? []).map((l) => freeze({ z: l.z, pts: l.pts ? l.pts.map(([x, v]) => [x, yv(v)]) : turnoutCurve([l.from[0], yv(l.from[1])], [l.to[0], yv(l.to[1])]) }));
   const site = {
@@ -201,6 +275,7 @@ export function makePack(S) {
     ROADS: freeze(ROADS),
     GATES: freeze([]),
     WALKS: freeze(WALKS),
+    CROSS_WALKS: freeze(CROSS_WALKS),
     YTRK: freeze({}),
     YARD_TRACKS: freeze(YARD_TRACKS),
     YARD_LINKS: freeze(YARD_LINKS),
@@ -274,6 +349,26 @@ export function makePack(S) {
   const zones = { ZONES: freeze(ZONES), ZM: freeze(ZM), regionAt, PIN: freeze(PIN) };
 
   // ---- shelters (roof segments over each platform, gapped at FOB stairs) ----
+  /**
+   * Stretches of a platform band taken up by a FOB: the deck and its piers, and every stair /
+   * ramp / lift coming down onto the band, with 3 m to spare (as Nashik Road's shelters are gapped),
+   * so no roof sheet stands over a stair and nobody walks or waits on one.
+   */
+  const fobBlocks = (band) => {
+    const out = [];
+    for (const f of fobs) {
+      out.push([f.x - 9, f.x + 9]);
+      for (const [kind, b, side] of f.connectors) {
+        const cb = b === 'PF23' || b === 'PF2' || b === 'PF3' ? 'ISL' : b;
+        if (b === 'END' || cb !== band) continue;
+        // FobBuilder: a stair leaves the deck edge (centreline ± 4 m) and runs 20 m (+x) or 24 m (−x)
+        const len = kind === 'stair' ? (side > 0 ? 20 : 24) : kind === 'esc' ? 28 : 8;
+        const xs = side > 0 ? f.x + 4 : f.x - 4;
+        out.push([Math.min(xs, xs + side * len) - 3, Math.max(xs, xs + side * len) + 3]);
+      }
+    }
+    return out;
+  };
   const shelterSegments = () => {
     const out = [];
     for (const p of plats) {
@@ -282,7 +377,7 @@ export function makePack(S) {
       // One stretch [x0, x1], or several where a building stands on the platform's back
       const sh = p.shelter ?? [p.x0 + 20, p.x1 - 20];
       let segs = Array.isArray(sh[0]) ? sh.map((q) => [...q]) : [[...sh]];
-      for (const f of fobs) segs = segs.flatMap(([s, e]) => (f.x + 9 <= s || f.x - 9 >= e ? [[s, e]] : [[s, f.x - 9], [f.x + 9, e]].filter(([a, b]) => b - a > 12)));
+      for (const [a, c] of fobBlocks(band)) segs = segs.flatMap(([s, e]) => (c <= s || a >= e ? [[s, e]] : [[s, a], [c, e]].filter(([u, v]) => v - u > 12)));
       const yc = p.slot === 'PF1' ? p.y1 - 0.27 * w : p.slot === 'PF4' ? p.y0 + 0.24 * w : (p.y0 + p.y1) / 2;
       for (const [s, e] of segs) out.push({ band, x0: s, x1: e, y0: p.y0 + 0.05 * w + 1.5, y1: p.y1 - 0.05 * w - 1.5, yc });
     }
@@ -308,6 +403,7 @@ export function makePack(S) {
     POST_PF1: null,
     PF1_BLOCKS: freeze([]),
     FRONTAGE_CANOPY: null,
+    CROSSINGS: freeze(CROSSINGS),
   };
 
   // ---- cameras (PLANNED DESIGN) ----

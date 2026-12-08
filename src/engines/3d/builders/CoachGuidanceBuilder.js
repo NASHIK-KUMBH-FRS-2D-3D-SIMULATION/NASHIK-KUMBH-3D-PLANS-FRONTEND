@@ -1,7 +1,9 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { LINE_NAMES, MAIN_LINES_Y } from '../../../data/frame.js';
+import { BAND, cy as bandMiddle, LINE_NAMES, MAIN_LINES_Y } from '../../../data/frame.js';
+import { FOBS } from '../../../data/fobs.js';
 import { PLATS } from '../../../data/site.js';
+import { STATION_ID } from '../../../data/station.js';
 import { PH, ZS } from './helpers3d.js';
 import { underSteel } from './roofKit.js';
 import { COACH_PITCH, RAKE, trainOn } from './displayRoster.js';
@@ -32,7 +34,11 @@ const CELL = { w: 256, h: 96, cols: 4 };
  *   snap: (seg: { x0: number, x1: number }, x: number, z: number) => number,
  *   nearCamera: (x: number, y: number, m: number) => boolean }} o
  */
-export function buildCoachGuidance({ groups, materials, housingMat, rodMat, segs, snap, nearCamera }) {
+/**
+ * Rows of coach-position boards: one along each platform face that serves a numbered line,
+ * IN_FROM_EDGE in from the face.
+ */
+function boardRows() {
   const rows = [];
   for (const p of PLATS) {
     if (p.ext) continue;
@@ -51,7 +57,56 @@ export function buildCoachGuidance({ groups, materials, housingMat, rodMat, segs
       rows.push({ p, pf, y: edge - out * (IN_FROM_EDGE / ZS) });
     }
   }
+  return rows;
+}
+
+/** FOB stair footprints [x0, x1, y0, y1] (generated stations): no board hangs inside a stair. */
+const stairBoxes = () =>
+  STATION_ID === 'nashik'
+    ? []
+    : FOBS.flatMap((f) =>
+        f.connectors
+          .filter((c) => c.kind === 'stair' && c.band !== 'END' && BAND[c.band])
+          .map((c) => {
+            const xs = c.side > 0 ? f.x + 4 : f.x - 4;
+            const xe = xs + c.side * (c.length || (c.side > 0 ? 20 : 24));
+            const [a0, a1] = c.y0 != null ? [c.y0, c.y1] : [bandMiddle(c.band) - 4, bandMiddle(c.band) + 4];
+            return [Math.min(xs, xe) - 1.5, Math.max(xs, xe) + 1.5, a0 - 3, a1 + 3];
+          })
+      );
+
+/**
+ * Where each coach-position board goes: plan x (before snapping to the roof steel), the row,
+ * its shelter segment (hung from the roof) or none (on a pole beside it, towards the platform's
+ * middle). Shared with the crowd's walk space, which keeps people clear of the poles.
+ * @param {Array<{ x0: number, x1: number, y0: number, y1: number }>} segs
+ * @param {(x: number, y: number, m: number) => boolean} nearCamera
+ */
+export function coachBoardSpots(segs, nearCamera) {
+  const stairs = stairBoxes();
+  return boardRows().map((row) => {
+    const mid = (row.p.x0 + row.p.x1) / 2;
+    const first = mid - (RAKE.length * COACH_PITCH) / 2 + COACH_PITCH / 2;
+    const kMin = Math.ceil((row.p.x0 + 8 - first) / COACH_PITCH);
+    const kMax = Math.floor((row.p.x1 - 8 - first) / COACH_PITCH);
+    const spots = [];
+    for (let k = kMin; k <= kMax; k++) {
+      const code = k >= 0 && k < RAKE.length ? RAKE[k] : '';
+      let x = first + k * COACH_PITCH;
+      const seg = segs.find((s) => x >= s.x0 + 2 && x <= s.x1 - 2 && row.y >= s.y0 && row.y <= s.y1) ?? null;
+      if (!seg && nearCamera(x, row.y, 1.5)) x += 3;
+      if (stairs.some(([a, b, c, d]) => x > a && x < b && row.y > c && row.y < d)) continue;
+      const side = row.y > (row.p.y0 + row.p.y1) / 2 ? -1 : 1;
+      spots.push({ x, code, seg, poleY: row.y + (side * (CAB.w / 2 + 0.18)) / ZS });
+    }
+    return { row, spots };
+  });
+}
+
+export function buildCoachGuidance({ groups, materials, housingMat, rodMat, segs, snap, nearCamera }) {
+  const rows = boardRows();
   if (!rows.length) return;
+  const spotsOf = new Map(coachBoardSpots(segs, nearCamera).map((q) => [q.row.y + ':' + q.row.p.z, q.spots]));
 
   const cabinets = [];
   const rods = [];
@@ -75,16 +130,10 @@ export function buildCoachGuidance({ groups, materials, housingMat, rodMat, segs
     const faces = [];
     const z = row.y * ZS;
     // Coach positions: the rake stands centred on the platform; boards run the platform's length
-    const mid = (row.p.x0 + row.p.x1) / 2;
-    const first = mid - (RAKE.length * COACH_PITCH) / 2 + COACH_PITCH / 2;
-    const kMin = Math.ceil((row.p.x0 + 8 - first) / COACH_PITCH);
-    const kMax = Math.floor((row.p.x1 - 8 - first) / COACH_PITCH);
-    for (let k = kMin; k <= kMax; k++) {
-      const code = k >= 0 && k < RAKE.length ? RAKE[k] : '';
-      let x = first + k * COACH_PITCH;
-      const seg = segs.find((s) => x >= s.x0 + 2 && x <= s.x1 - 2 && row.y >= s.y0 && row.y <= s.y1);
+    for (const spot of spotsOf.get(row.y + ':' + row.p.z) ?? []) {
+      const { code, seg } = spot;
+      let x = spot.x;
       if (seg) x = snap(seg, x, z);
-      else if (nearCamera(x, row.y, 1.5)) x += 3;
       const ci = code ? RAKE.indexOf(code) : codes.length - 1;
       const u0 = ((ci % CELL.cols) * CELL.w + 3) / (CELL.w * CELL.cols);
       const u1 = ((ci % CELL.cols + 1) * CELL.w - 3) / (CELL.w * CELL.cols);

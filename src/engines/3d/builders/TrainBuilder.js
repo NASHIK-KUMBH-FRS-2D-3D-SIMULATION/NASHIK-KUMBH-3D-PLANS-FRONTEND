@@ -422,7 +422,12 @@ export function buildTrains({ groups, materials }) {
     return (run.loop.y + (run.y - run.loop.y) * k) * ZS;
   };
 
+  let lastElapsed = 0;
+  /** @type {Record<string, { stage: string, u: number }> | null} */
+  let lastScripted = null;
   const update = (elapsed, scripted = null) => {
+    lastElapsed = elapsed;
+    lastScripted = scripted;
     for (const { run, g, length } of trains) {
       const d = run.dir;
       if (scripted) {
@@ -461,5 +466,69 @@ export function buildTrains({ groups, materials }) {
   };
   update(0);
 
-  return { update };
+  /**
+   * Where each train is now and will be over the next half-minute, for people at a foot
+   * crossing: per train the plan y of its track and the stretch of line its body sweeps from now
+   * until WARN_S seconds on (braking in, standing, pulling out), worked out from the same run as
+   * the model draws. Nobody starts across while a train will be there in that time; crossing takes
+   * about 20 s at a slow walk. WARN_S is an assumption, not a measured rule.
+   * @returns {Array<{ y: number, x0: number, x1: number, body: [number, number] | null }>}
+   */
+  const WARN_S = 30;
+  const DUR = { approach: APPROACH_S, dwell: DWELL_S, depart: DEPART_S };
+  const NEXT = { approach: 'dwell', dwell: 'depart', depart: null };
+  /** Head x of a run `dt` seconds after the last update (null: not in the scene then). */
+  const headLater = (run, length, dt) => {
+    if (lastScripted) {
+      const st = run.pf && lastScripted[run.pf];
+      if (!st) return null;
+      // On through the stages at the everyday run's pace (the scenario's own pace is not known here)
+      let { stage, u } = st;
+      let rem = dt;
+      while (stage && rem > 0) {
+        const left = (1 - u) * DUR[stage];
+        if (rem < left) {
+          u += rem / DUR[stage];
+          rem = 0;
+        } else {
+          rem -= left;
+          stage = NEXT[stage];
+          u = 0;
+        }
+      }
+      return stage ? headAt(run, length, stage, u) : null;
+    }
+    if (run.scenarioOnly) return null;
+    const e = lastElapsed + dt;
+    if (run.stopX == null) {
+      const travel = SPAN[1] - SPAN[0] + length;
+      const s = ((e + run.phase) * FREIGHT_SPEED) % travel;
+      return run.dir > 0 ? SPAN[0] + s : SPAN[1] - s;
+    }
+    const t = (e + run.phase) % CYCLE_S;
+    if (t < APPROACH_S) return headAt(run, length, 'approach', t / APPROACH_S);
+    if (t < APPROACH_S + DWELL_S) return headAt(run, length, 'dwell', 0);
+    if (t < APPROACH_S + DWELL_S + DEPART_S) return headAt(run, length, 'depart', (t - APPROACH_S - DWELL_S) / DEPART_S);
+    return null;
+  };
+  const spans = () => {
+    const out = [];
+    for (const { run, g, length } of trains) {
+      let x0 = Infinity;
+      let x1 = -Infinity;
+      for (let dt = 0; dt <= WARN_S; dt += 1.5) {
+        const head = headLater(run, length, dt);
+        if (head == null) continue;
+        const tail = head - run.dir * length;
+        x0 = Math.min(x0, head, tail);
+        x1 = Math.max(x1, head, tail);
+      }
+      if (x0 > x1) continue;
+      const head = g.visible ? g.position.x : null;
+      out.push({ y: run.y, x0, x1, body: head == null ? null : [Math.min(head, head - run.dir * length), Math.max(head, head - run.dir * length)] });
+    }
+    return out;
+  };
+
+  return { update, spans };
 }

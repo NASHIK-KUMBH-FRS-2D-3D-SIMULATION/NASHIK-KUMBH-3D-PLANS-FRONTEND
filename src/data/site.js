@@ -11,6 +11,8 @@ export const AREAS = P.AREAS;
 export const ROADS = P.ROADS;
 export const GATES = P.GATES;
 export const WALKS = P.WALKS;
+/** Foot crossings at track level: the walk from platform to platform (generated stations only). */
+export const CROSS_WALKS = P.CROSS_WALKS ?? [];
 export const YTRK = P.YTRK;
 export const turnoutCurve = P.turnoutCurve;
 export const STABLING_LINES = P.STABLING_LINES;

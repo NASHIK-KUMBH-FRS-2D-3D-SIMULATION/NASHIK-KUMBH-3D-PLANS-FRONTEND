@@ -981,3 +981,59 @@ Assumptions are marked ENGINEERING REFERENCE REQUIRED – NOT VERIFIED in the co
 - **Camera view and camera card, one at a time**: opening a camera view hides the camera card
   (the view now shows the pole's details itself — junction box, Cat-6E cable, and the cameras on
   the same pole with *Showing now* / **View**); closing the view brings the card back.
+
+## 2026-12-08 — People placed and moving logically at Devlali, Odha, Kherwadi and Kasbe Sukene
+
+Checked station by station, inside and outside, with the crowd simulation running (everyday crowd
+and a heavy Kumbh day): every walker and waiting passenger was traced for several minutes and
+tested against the 3D model (what they stand on, what they walk into) and against the station
+layout (yellow line, tracks, buildings). Nashik Road is unchanged (same crowd, position for
+position).
+
+- **Walk space** (`src/engines/3d/simulation/walkSpace.js`): where people can walk and stand at the
+  four stations, from the same data and placement rules the 3D model is drawn from — benches and
+  stalls beside the shelter columns, columns and name-board plinths, lamp posts, coach-board poles,
+  camera poles, FOB stairs and piers, verandah columns, end-canopy columns, the fenced platform
+  ends; on the ground the buildings, porch / steps / gate pillars / canopy and board posts, roads,
+  parking and the track formation. Bench, stall and lamp placement is shared with the 3D model
+  (`shelterFurniture`, `lampPosts`, `coachBoardSpots`), so the two cannot drift apart.
+- **Platforms**: walking lanes run the whole platform, a body's width behind the yellow line and
+  short of the benches (they used to cut through benches and stalls); waiting passengers stand
+  under the shelters / verandah behind the yellow line, clear of the furniture, facing the track
+  (they used to stand inside benches and between the yellow line and the edge). The dense crowd
+  fills only clear places, and a walker's whole to-and-fro must be clear.
+- **Past the yellow line**: nobody stands between the yellow line and the edge unless the crowd
+  model reports people there; then exactly that many are shown there (matching the *too close to
+  the edge* alert).
+- **Ways in and out**: arrivals come along the road that serves each gate (down Station Road at
+  Odha, the village road and lane at Kherwadi), through the gate, across the forecourt to the
+  entrance, through the porch and concourse (or the entry gate / booking window) onto the platform
+  lane; leaving is the same way back out to the road, where someone else arrives — no more people
+  vanishing on the platform and reappearing at the gate, or walking diagonally through the station
+  building. Car-park gates walk in along the car park's edge; a gate far from the entrance joins
+  the main gate along the road; the gate on the MDR 42 road at Kasbe Sukene comes in up Platform
+  1's end ramp. Far-side entries go from the road on that side to the FOB's end stairs (Devlali,
+  Odha) or the south foot crossing (Kherwadi), instead of pacing on the spot.
+- **FOB stairs** (Devlali, Odha): the shelter roofs are now gapped over the stairs, as at Nashik
+  Road (people on the stairs walked through the roof sheets); coach-position boards are not hung
+  inside a stair opening.
+- **Foot crossings** (Kherwadi, Kasbe Sukene): a notch is cut into the platform face where the
+  crossing meets it — a landing at rail level and a 1 in 6 ramp along the face, fenced on the
+  platform side (as the platform-end ramps) — and the crossing is a rail-level deck across the
+  tracks. People go down the ramp, across and up the other side single file (they used to walk
+  across at platform height in mid-air). Nobody starts across while a train stands at the crossing
+  or will reach it within 30 s (worked out from the trains' own runs in the model); people wait up
+  on the platform behind the yellow line, or on the ground 3.5 m back from the track. Follow ›
+  Inside takes the same way.
+- **Entrances**: the concourse walk follows the ramp from the forecourt doorway up to platform
+  level (people sank into it); a landing fills the gap between the Kasbe Sukene building and its
+  platform; the maroon dado no longer runs across the concourse doorways; where a platform runs
+  along a building wall, the window chhajja is raised by the platform height (it hung at head
+  height across the platform doorway at Devlali and Kasbe Sukene); walks step round a pole or
+  column on their line (the verandah column in front of Devlali's doorway, the camera pole in
+  Odha's entry gate). Each walk has its own width at each point (single file on ramps, wide on the
+  forecourt).
+- Tests: `crowdPlacement.test.js` — lanes and waiting places behind the yellow line and clear,
+  walkers clear of obstacles and off the tracks except on a crossing deck, every dense-crowd place
+  standable, nobody past the yellow line unless reported, everyone standing on a real floor of the
+  3D model (ray-cast), waiting at a crossing while a train is there; Nashik Road's crowd unchanged.

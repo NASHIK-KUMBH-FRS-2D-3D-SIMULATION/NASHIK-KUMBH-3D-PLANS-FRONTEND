@@ -1,10 +1,11 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { FOBS, RLEN } from '../../../data/fobs.js';
-import { MAIN_LINES_Y, X_LIMITS } from '../../../data/frame.js';
-import { AREAS, PLATS } from '../../../data/site.js';
+import { KY, LCS, MAIN_LINES_Y, X_LIMITS } from '../../../data/frame.js';
+import { AREAS, PLATS, YARD_TRACKS } from '../../../data/site.js';
 import { PF1_BLOCKS, shelterSegments } from '../../../data/structures.js';
 import { FACES } from './platformLanes.js';
+import { END_RAMP, trackFaces, WALK_SPACE } from './walkSpace.js';
 import { DT, PH, ZS } from '../builders/helpers3d.js';
 import { HAIR, KURTA, SAREE, SHIRT, SHOE, SKIN, TROUSER } from './peoplePalette.js';
 import { walkSpeedFor } from './HumanModelPool.js';
@@ -238,7 +239,36 @@ export function buildDenseCrowd({ groups, materials, lifelike = null }) {
 
   // Platforms: most wait facing the nearest track; some pace up and down the platform
   const faces = FACES;
-  for (const seg of shelterSegments()) {
+  const WS = WALK_SPACE;
+  if (WS) {
+    // Generated stations: the whole platform, every place checked against what stands there and
+    // the yellow line; a walker's whole loop (along the platform, half-circle turns 0.7 m either
+    // side) must be clear too, or they wait where they are
+    const loopClear = (x, y, L) => [-0.7, 0, 0.7].every((d) => WS.walkClear(x - L / 2, y + d / KY, x + L / 2, y + d / KY, 'p', 0.3));
+    for (const p of PLATS) {
+      if (!cells[p.z]) continue;
+      const fl = trackFaces(p);
+      for (let x = p.x0 + 1; x <= p.x1 - 1; x += STEP) {
+        for (let y0 = p.y0 + 1; y0 <= p.y1 - 1; y0 += stepY) {
+          const cx = x + jitter();
+          const y = y0 + jitter() / ZS;
+          if (!WS.standOn(cx, y)) continue;
+          const face = fl.length ? fl.reduce((a, b) => (Math.abs(b - y) < Math.abs(a - y) ? b : a)) : p.y0;
+          let L = 0;
+          if (r() < 0.28) for (L = 60; L >= 8 && !loopClear(cx, y, L); L /= 2);
+          const walks = L >= 8;
+          cells[p.z].push({
+            x: cx,
+            h: PH,
+            z: y * ZS,
+            yaw: walks ? (r() < 0.5 ? 1 : -1) * Math.PI / 2 : (face < y ? Math.PI : 0) + (r() - 0.5) * 1.4,
+            walk: walks ? [0.65 + r() * 0.4, L, r() < 0.5 ? 0 : 1] : [0, 0, 0],
+          });
+        }
+      }
+    }
+  }
+  for (const seg of WS ? [] : shelterSegments()) {
     for (let x = seg.x0 + 1; x <= seg.x1 - 1; x += STEP) {
       for (let y = seg.y0 + 1; y <= seg.y1 - 1; y += stepY) {
         if (Math.abs(y - seg.yc) < 1.4) continue;
@@ -265,7 +295,7 @@ export function buildDenseCrowd({ groups, materials, lifelike = null }) {
   const segsAll = shelterSegments();
   const bandOfPlat = { PF1: 'PF1', PF23: 'ISL', PF4: 'PF4' };
   const bandOfConn = (b) => (b === 'PF4' ? 'PF4' : b === 'PF1' ? 'PF1' : 'ISL');
-  for (const p of PLATS) {
+  for (const p of WS ? [] : PLATS) {
     const bd = bandOfPlat[p.z];
     if (!bd || !cells[p.z]) continue;
     const blocks = segsAll.filter((g) => g.band === bd).map((g) => [g.x0 - 1, g.x1 + 1]);
@@ -320,6 +350,8 @@ export function buildDenseCrowd({ groups, materials, lifelike = null }) {
         for (let k = 0; k < 5; k++) {
           const walks = k >= 3;
           const y = Math.min(yb, Math.max(ya, yc + (r() - 0.5) * 7));
+          // Clear of a level crossing's road and of any yard line between the mains
+          if (WS && (LCS.some((l) => Math.abs(x - l.x) < 16) || YARD_TRACKS.some((t) => x > t.x0 - 5 && x < t.x1 + 5 && Math.abs(y - t.y) * KY < 3))) continue;
           cells.STAFF.push({
             x: x + (r() - 0.5) * 6,
             h: 0.02,
@@ -350,24 +382,55 @@ export function buildDenseCrowd({ groups, materials, lifelike = null }) {
     }
   }
   // Entry forecourts and the pilgrim holding areas: people milling about, many waiting
-  for (const [id, x0, y0, x1, y1] of AREAS) {
-    if (!['ENT1', 'ENT2', 'HA1', 'HA2'].includes(id)) continue;
+  for (const [id, x0, y0, x1, y1, kind] of AREAS) {
+    if (WS ? kind !== 'pave' : !['ENT1', 'ENT2', 'HA1', 'HA2'].includes(id)) continue;
     for (let x = x0 + 3; x <= x1 - 3; x += STEP) {
       for (let y = y0 + 6; y <= y1 - 6; y += stepY) {
+        // Generated stations: the place (jittered first) off the buildings, the entrance
+        // structures, poles, roads and parking
+        const jx = WS ? jitter() : 0;
+        const jy = WS ? jitter() / ZS : 0;
+        if (WS && !WS.standOnGround(x + jx, y + jy)) continue;
         const hold = id.startsWith('HA');
         // Strolling to and from the station (forecourts) or along the rows (holding areas) on a
         // long lane that fits inside the area; most people in a holding area wait
-        const room = hold ? Math.min(x - x0 - 3, x1 - 3 - x) * 2 : Math.min(y - y0 - 6, y1 - 6 - y) * ZS * 2;
+        let room = hold ? Math.min(x - x0 - 3, x1 - 3 - x) * 2 : Math.min(y - y0 - 6, y1 - 6 - y) * ZS * 2;
+        // Generated stations: the stroll (to and fro, half-circle turns) must be clear as well
+        if (WS && room > 6) {
+          const L = Math.min(40, room);
+          const ok = [-0.7, 0, 0.7].every((d) => WS.walkClear(x + jx + d, y + jy - L / 2 / ZS, x + jx + d, y + jy + L / 2 / ZS, 'g', 0.3));
+          if (!ok) room = 0;
+        }
         const walks = room > 6 && r() < (hold ? 0.2 : 0.35);
         // The holding areas fill with the people held there (their own scenario area)
         cells[hold ? 'HOLD' : 'HALL'].push({
           hold,
-          x: x + jitter(),
+          x: WS ? x + jx : x + jitter(),
           h: 0.1,
-          z: (y + jitter() / ZS) * ZS,
+          z: WS ? (y + jy) * ZS : (y + jitter() / ZS) * ZS,
           yaw: walks ? (hold ? Math.PI / 2 : 0) + (r() < 0.5 ? 0 : Math.PI) : r() * Math.PI * 2,
           walk: walks ? [hold ? 0.55 + r() * 0.25 : 0.8 + r() * 0.45, Math.min(40, room), r() < 0.5 ? 0 : 1] : [0, 0, 0],
         });
+      }
+    }
+  }
+  // Generated stations: places between the yellow line and the platform edge, used only for the
+  // people the crowd model says stand there (setEdge) — none at all unless it reports some
+  /** @type {Record<string, Array<any>>} */
+  const edgeCells = {};
+  if (WS) {
+    for (const p of PLATS) {
+      const list = (edgeCells[p.z] ??= []);
+      for (const face of trackFaces(p)) {
+        const dir = face === p.y0 ? 1 : -1;
+        for (const d of [0.95, 1.45]) {
+          for (let x = p.x0 + END_RAMP + 1; x <= p.x1 - END_RAMP - 1; x += 0.8) {
+            const cx = x + (r() - 0.5) * 0.3;
+            const y = face + (dir * (d + (r() - 0.5) * 0.15)) / KY;
+            if (!WS.clearOnPlatform(cx, y, 0.25)) continue;
+            list.push({ x: cx, h: PH, z: y * ZS, yaw: (dir > 0 ? Math.PI : 0) + (r() - 0.5) * 0.8, walk: [0, 0, 0] });
+          }
+        }
       }
     }
   }
@@ -375,7 +438,7 @@ export function buildDenseCrowd({ groups, materials, lifelike = null }) {
   const col = new THREE.Color();
   const lin = (hex) => col.setHex(hex).toArray();
   const pick = (list) => list[Math.floor(r() * list.length)];
-  for (const [key, list] of Object.entries(cells)) {
+  for (const [key, list] of [...Object.entries(cells), ...Object.entries(edgeCells)]) {
     for (let i = list.length - 1; i > 0; i--) {
       const j = Math.floor(r() * (i + 1));
       [list[i], list[j]] = [list[j], list[i]];
@@ -396,8 +459,9 @@ export function buildDenseCrowd({ groups, materials, lifelike = null }) {
       }
     }
   }
-  const total = Object.values(cells).reduce((a, l) => a + l.length, 0);
-  const totalMen = Object.values(cells).reduce((a, l) => a + l.filter((c) => c.man).length, 0);
+  const allLists = [...Object.values(cells), ...Object.values(edgeCells)];
+  const total = allLists.reduce((a, l) => a + l.length, 0);
+  const totalMen = allLists.reduce((a, l) => a + l.filter((c) => c.man).length, 0);
 
   // ---- Animated figures (near) ----
   const uniforms = {
@@ -488,8 +552,25 @@ export function buildDenseCrowd({ groups, materials, lifelike = null }) {
     // Rewrite only when some area changes noticeably
     if (Object.keys(want).every((k) => Math.abs((shown[k] ?? 0) - want[k]) < Math.max(20, cells[k].length * 0.02))) return;
     shown = want;
-    active = Object.entries(cells).flatMap(([k, list]) => list.slice(0, want[k]));
+    refresh();
+  };
+  /** People shown past the yellow line per platform (generated stations). */
+  let edgeShown = {};
+  const refresh = () => {
+    active = [...Object.entries(cells).flatMap(([k, list]) => list.slice(0, shown[k] ?? 0)), ...Object.entries(edgeCells).flatMap(([k, list]) => list.slice(0, edgeShown[k] ?? 0))];
     dirty = true;
+  };
+  /**
+   * People standing between the yellow line and the platform edge, as many as the crowd model
+   * reports for each platform (generated stations; Nashik Road's crowd shows them itself).
+   * @param {Record<string, { n: number }> | null} edge
+   */
+  const setEdge = (edge) => {
+    if (!WS) return;
+    const want = Object.fromEntries(Object.entries(edgeCells).map(([k, l]) => [k, edge ? Math.min(l.length, Math.round(edge[k]?.n ?? 0)) : 0]));
+    if (Object.keys(want).every((k) => Math.abs((edgeShown[k] ?? 0) - want[k]) < Math.max(3, want[k] * 0.05))) return;
+    edgeShown = want;
+    refresh();
   };
 
   /** Write the instances: full figures near the camera (when low enough), stand-ins for the rest. */
@@ -594,7 +675,11 @@ export function buildDenseCrowd({ groups, materials, lifelike = null }) {
       const n = shown[k] ?? 0;
       for (let i = 0; i < n; i++) fn(list[i].x, list[i].z, k);
     }
+    for (const [k, list] of Object.entries(edgeCells)) for (let i = 0; i < (edgeShown[k] ?? 0); i++) fn(list[i].x, list[i].z, k);
   };
 
-  return { setCover, update, setSpeed, eachPerson, capacity: Object.fromEntries(Object.entries(cells).map(([k, l]) => [k, l.length])) };
+  /** Every place in the dense crowd by area (read-only; for checks). */
+  const cellsForAudit = () => ({ ...cells, ...Object.fromEntries(Object.entries(edgeCells).map(([k, l]) => ['EDGE_' + k, l])) });
+
+  return { setCover, setEdge, update, setSpeed, eachPerson, cellsForAudit, capacity: Object.fromEntries(Object.entries(cells).map(([k, l]) => [k, l.length])) };
 }

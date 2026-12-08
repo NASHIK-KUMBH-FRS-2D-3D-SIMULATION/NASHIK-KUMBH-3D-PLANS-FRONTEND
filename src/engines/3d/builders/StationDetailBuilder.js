@@ -117,6 +117,67 @@ export function personGeometry(r, seated) {
   return g;
 }
 
+/** Distance either side of a shelter's column line at which benches and stalls stand (m). */
+export const FURNITURE_OFFSET_M = 1.6;
+
+/**
+ * Benches and stalls between the shelter columns of one shelter segment: mostly benches back to
+ * back, a stall in every fifth bay, each on one side of the column line (drawn by `r`), none
+ * next to a camera. Shared by the 3D model and the crowd, so people keep clear of them.
+ * `r` is consumed exactly as the model has always drawn it (one draw per bay that is not next to
+ * a camera). On a narrow strip behind the column line, where a bench would overhang the platform's
+ * back edge, the bench goes on the other side.
+ * @param {{ x0: number, x1: number, y0: number, y1: number, yc: number }} seg
+ * @param {() => number} r
+ * @param {(x: number, y: number, m: number) => boolean} nearCamera
+ * @returns {{ benches: Array<[number, number]>, stalls: Array<[number, number, number]> }} x and world z (and stall yaw)
+ */
+export function shelterFurniture(seg, r, nearCamera) {
+  const zc = seg.yc * ZS;
+  const benches = [];
+  const stalls = [];
+  const plat = PLATS.find((p) => seg.x0 >= p.x0 - 1 && seg.x1 <= p.x1 + 1 && seg.yc >= p.y0 && seg.yc <= p.y1);
+  // Room from the column line to each long edge of the platform (m)
+  const roomLo = plat ? (seg.yc - plat.y0) * ZS : Infinity;
+  const roomHi = plat ? (plat.y1 - seg.yc) * ZS : Infinity;
+  const NEED = FURNITURE_OFFSET_M + 0.75 + 0.15; // bench pair / stall half-depth and a margin
+  let slot = 0;
+  for (let x = seg.x0 + 11.5; x <= seg.x1 - 6; x += 15, slot++) {
+    if (nearCamera(x, seg.yc, 4)) continue;
+    let s = r() < 0.5 ? -1 : 1;
+    if (s < 0 && roomLo < NEED && roomHi >= NEED) s = 1;
+    else if (s > 0 && roomHi < NEED && roomLo >= NEED) s = -1;
+    const z = zc + s * FURNITURE_OFFSET_M;
+    if (slot % 5 === 2) stalls.push([x, z, z > zc ? 0 : Math.PI]); // counter faces the walking lane
+    else benches.push([x, z]);
+  }
+  return { benches, stalls };
+}
+
+/**
+ * Twin-head lamp posts on the open (uncovered) platform stretches, on the column / cable line,
+ * every 25 m, clear of cameras, the FOB decks, the verandah and the PF-1 buildings.
+ * @param {(x: number, y: number, m: number) => boolean} nearCamera
+ * @returns {Array<[number, number]>} plan x, plan y
+ */
+export function lampPosts(nearCamera) {
+  const segs = shelterSegments();
+  const out = [];
+  for (const p of PLATS.filter((q) => !q.ext)) {
+    const band = p.z === 'PF23' ? 'ISL' : p.z;
+    const yc = { PF4: LANE.cam4, ISL: LANE.ofc23, PF1: LANE.cam1 }[band];
+    const covered = (x) => segs.some((g) => g.band === band && x >= g.x0 - 4 && x <= g.x1 + 4);
+    for (let x = p.x0 + 14; x <= p.x1 - 14; x += 25) {
+      const onBlock = p.z === 'PF1' && PF1_BLOCKS.some((b) => x > b.x0 - 2 && x < b.x1 + 2);
+      if (!covered(x) && verandahRoofAt(x, yc) == null && !nearCamera(x, yc, 5) && !isDeckAt(x, yc) && !onBlock) out.push([x, yc]);
+    }
+  }
+  return out;
+}
+
+/** Keep furniture and crowds clear of camera points (2D plan units → metres). */
+export const nearCameraPoint = (x, y, m) => PLAN.points.some((p) => Math.abs(p.x - x) < m && Math.abs(p.y - y) * ZS < m);
+
 /**
  * @param {{ groups: Record<string, THREE.Group>, materials: import('../visualization/MaterialManager.js').MaterialManager, humans?: import('../simulation/HumanModelPool.js').HumanModelPool | null }} deps
  */
@@ -126,7 +187,7 @@ export function buildStationDetail({ groups, materials, humans = null, lifelike 
   const unit = new THREE.BoxGeometry(1, 1, 1);
 
   // Keep furniture and crowds clear of camera points (2D plan units → metres)
-  const nearCamera = (x, y, m) => PLAN.points.some((p) => Math.abs(p.x - x) < m && Math.abs(p.y - y) * ZS < m);
+  const nearCamera = nearCameraPoint;
   /** Shelter roof trusses: the first 4 m in from the shelter end, then every 7.5 m. */
   const TRUSS_START = 4;
   const TRUSS_SPACING = 7.5;
@@ -163,14 +224,10 @@ export function buildStationDetail({ groups, materials, humans = null, lifelike 
     const pr = shelterProfile(seg);
     const zc = seg.yc * ZS;
     buildRoofSteel({ x0: seg.x0, x1: seg.x1, pr, start: TRUSS_START, spacing: TRUSS_SPACING, colSpacing: 15, beam, web });
-    // Between the columns: mostly benches, with a stall in some bays
-    let slot = 0;
-    for (let x = seg.x0 + 11.5; x <= seg.x1 - 6; x += 15, slot++) {
-      if (nearCamera(x, seg.yc, 4)) continue;
-      const z = zc + (r() < 0.5 ? -1.6 : 1.6);
-      if (slot % 5 === 2) stalls.push([x, z, z > zc ? 0 : Math.PI]); // counter faces the walking lane
-      else benches.push([x, z]);
-    }
+    // Between the columns: mostly benches, with a stall in some bays (shared with the crowd)
+    const fit = shelterFurniture(seg, r, nearCamera);
+    benches.push(...fit.benches);
+    stalls.push(...fit.stalls);
     for (let x = seg.x0 + 7.75; x <= seg.x1 - 3; x += 7.5) {
       for (const k of [-0.5, 0.5]) {
         const z = pr.zr + (pr.z1 - pr.zr) * k * 2 * 0.55;
@@ -262,16 +319,7 @@ export function buildStationDetail({ groups, materials, humans = null, lifelike 
   groups.struct.add(battenIM);
 
   // ---- Twin-head lamp posts on the open (uncovered) platform stretches (SIMULATED locations) ----
-  const lampPts = [];
-  for (const p of PLATS.filter((q) => !q.ext)) {
-    const band = p.z === 'PF23' ? 'ISL' : p.z;
-    const yc = { PF4: LANE.cam4, ISL: LANE.ofc23, PF1: LANE.cam1 }[band];
-    const covered = (x) => segs.some((g) => g.band === band && x >= g.x0 - 4 && x <= g.x1 + 4);
-    for (let x = p.x0 + 14; x <= p.x1 - 14; x += 25) {
-      const onBlock = p.z === 'PF1' && PF1_BLOCKS.some((b) => x > b.x0 - 2 && x < b.x1 + 2);
-      if (!covered(x) && verandahRoofAt(x, yc) == null && !nearCamera(x, yc, 5) && !isDeckAt(x, yc) && !onBlock) lampPts.push([x, yc * ZS]);
-    }
-  }
+  const lampPts = lampPosts(nearCamera).map(([x, y]) => [x, y * ZS]);
   const lampGeo = mergeGeometries(
     [
       tint(new THREE.CylinderGeometry(0.07, 0.11, 6, 8).translate(0, 3, 0), 0x9aa3ad),

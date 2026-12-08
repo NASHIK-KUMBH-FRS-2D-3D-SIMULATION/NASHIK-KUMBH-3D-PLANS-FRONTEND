@@ -1,8 +1,8 @@
 import * as THREE from 'three';
-import { EYE, DT, PH, ZS } from '../builders/helpers3d.js';
+import { EYE, DT, PH, RL, ZS } from '../builders/helpers3d.js';
 import { LCS, TRACK_BAND, WORLD, X_LIMITS } from '../../../data/frame.js';
 import { FOBS } from '../../../data/fobs.js';
-import { PLATS, WALKS } from '../../../data/site.js';
+import { CROSS_WALKS, PLATS, WALKS } from '../../../data/site.js';
 import { STATION_ID } from '../../../data/station.js';
 import { ENTRANCE } from '../../../data/structures.js';
 import { LANES } from '../simulation/platformLanes.js';
@@ -198,11 +198,27 @@ function genericInside(links) {
       segs.push({ n: `Up ${f.id.replace('FOB', 'FOB-')}, across the bridge, down to ${name(to)}`, p: [P(a, 'foot'), P(a, 'top'), V(f.x, a.top[1], DT), V(f.x, b.top[1], DT), P(b, 'top'), P(b, 'foot')], sp: 2.4, ...walk });
       at = [b.foot[0], b.foot[1]];
     } else {
-      // Foot crossing at track level between the platforms (or from the ground to the first one)
-      const w = WALKS.find((q) => q.pts.some(([, y]) => y >= to.p.y0 - 2 && y <= to.p.y1 + 2)) ?? null;
-      const x = w ? w.pts[0][0] : at[0];
-      const pts = from ? [V(at[0], at[1], PH), V(x, from.y, PH), V(x, from.p.y0 + 1, PH), V(x, from.p.y0 - 3, 0.3)] : [V(at[0], at[1], 0.1), V(x, at[1], 0.1)];
-      pts.push(V(x, to.p.y1 + 3, 0.3), V(x, to.p.y1 - 1, PH), V(x, to.y, PH));
+      // Foot crossing at track level between the platforms (or from the ground to the first one):
+      // down the ramp in the platform face, over the rail-level deck, up the ramp on the other side
+      const lv = { g: 0.1, d: RL + 0.02, p: PH };
+      const cw = CROSS_WALKS.find((c) => c.notches.some((n) => n.z === to.p.z) && (from ? c.notches.some((n) => n.z === from.p.z) : c.pts[0][2] === 'g' || c.pts[c.pts.length - 1][2] === 'g'));
+      let pts;
+      let x = at[0];
+      if (cw) {
+        const onTo = (q) => q[2] === 'p' && q[1] >= to.p.y0 - 1 && q[1] <= to.p.y1 + 1;
+        const path = onTo(cw.pts[0]) ? [...cw.pts].reverse() : cw.pts;
+        const a0 = path[0];
+        const zEnd = path[path.length - 1];
+        pts = from ? [V(at[0], at[1], PH), V(a0[0], from.y, PH)] : [V(at[0], at[1], 0.1)];
+        pts.push(...path.map(([px, py, l]) => V(px, py, lv[l])));
+        pts.push(V(zEnd[0], to.y, PH));
+        x = zEnd[0];
+      } else {
+        const w = WALKS.find((q) => q.pts.some(([, y]) => y >= to.p.y0 - 2 && y <= to.p.y1 + 2)) ?? null;
+        x = w ? w.pts[0][0] : at[0];
+        pts = from ? [V(at[0], at[1], PH), V(x, from.y, PH), V(x, from.p.y0 + 1, PH), V(x, from.p.y0 - 3, 0.3)] : [V(at[0], at[1], 0.1), V(x, at[1], 0.1)];
+        pts.push(V(x, to.p.y1 + 3, 0.3), V(x, to.p.y1 - 1, PH), V(x, to.y, PH));
+      }
       segs.push({ n: `${from ? name(from) : 'Ground'} → foot crossing → ${name(to)}`, p: pts, sp: 2.2, ...walk });
       at = [x, to.y];
     }

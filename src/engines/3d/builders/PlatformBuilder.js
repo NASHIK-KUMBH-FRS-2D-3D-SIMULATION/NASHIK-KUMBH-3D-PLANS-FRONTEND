@@ -1,9 +1,9 @@
 import * as THREE from 'three';
 import { BOARD } from '../../../data/station.js';
-import { FRONTAGE_CANOPY, shelterSegments } from '../../../data/structures.js';
+import { CROSSINGS, FRONTAGE_CANOPY, shelterSegments } from '../../../data/structures.js';
 import { PLATS } from '../../../data/site.js';
 import { FONT_SANS } from '../../../resources/fonts.js';
-import { addBox, addSlope, PH, shelterProfile, toXZ, ZS } from './helpers3d.js';
+import { addBox, addSlope, PH, RL, shelterProfile, toXZ, ZS } from './helpers3d.js';
 import { buildRoofCover, spineLevels } from './roofKit.js';
 import { SAFETY_LINE_M, TRACK_FACES } from '../../../data/platformEdges.js';
 
@@ -27,6 +27,23 @@ import { SAFETY_LINE_M, TRACK_FACES } from '../../../data/platformEdges.js';
 
 /** Ramp strip width along a track face (m); IRSOD asks for not less than 1 m. */
 const RAMP_W = 1.2;
+/** Top of a rail-level foot-crossing deck and its landings (m), level with the rail top. */
+export const CROSS_DECK_H = RL + 0.02;
+
+/** Rectangles [x0, x1, y0, y1] left of `rects` once `hole` is cut out of them. */
+function carve(rects, [hx0, hx1, hy0, hy1]) {
+  return rects.flatMap(([x0, x1, y0, y1]) => {
+    if (hx1 <= x0 || hx0 >= x1 || hy1 <= y0 || hy0 >= y1) return [[x0, x1, y0, y1]];
+    const a = Math.max(x0, hx0);
+    const b = Math.min(x1, hx1);
+    return [
+      [x0, a, y0, y1],
+      [b, x1, y0, y1],
+      [a, b, y0, Math.max(y0, hy0)],
+      [a, b, Math.min(y1, hy1), y1],
+    ].filter(([u, v, m, n]) => v - u > 0.01 && n - m > 0.01);
+  });
+}
 
 export function buildPlatforms({ groups, materials }) {
   /** Texture clone tiled to a surface of `w` × `d` metres (one tile ≈ `tile` m). */
@@ -72,10 +89,28 @@ export function buildPlatforms({ groups, materials }) {
       slab(p.x0, p.x1, p.y0, p.y1);
       continue;
     }
-    // Full-height deck between the end ramps, and the fenced (unramped) part of each end
+    // Full-height deck between the end ramps, and the fenced (unramped) part of each end; where a
+    // foot crossing meets a track face, a notch: landing at rail level and a 1 in 6 ramp up along
+    // the face, fenced on the platform side
     const xa = p.x0 + ramp;
     const xb = p.x1 - ramp;
-    slab(xa, xb, p.y0, p.y1);
+    const notches = CROSSINGS.filter((c) => c.z === p.z);
+    let deck = [[xa, xb, p.y0, p.y1]];
+    for (const n of notches) deck = carve(deck, [Math.min(n.ramp[0], n.land[0]), Math.max(n.ramp[1], n.land[1]), n.y0, n.y1]);
+    for (const [x0, x1, y0, y1] of deck) slab(x0, x1, y0, y1);
+    for (const n of notches) {
+      addBox(n.land[0], n.y0, n.land[1], n.y1, 0, CROSS_DECK_H - 0.06, faceMat, groups.struct);
+      addBox(n.land[0], n.y0, n.land[1], n.y1, CROSS_DECK_H - 0.06, CROSS_DECK_H, deckMat, groups.struct);
+      if (n.side < 0) addSlope(n.ramp[0], n.ramp[1], PH, CROSS_DECK_H, n.y0, n.y1, PH, deckMat, groups.struct);
+      else addSlope(n.ramp[0], n.ramp[1], CROSS_DECK_H, PH, n.y0, n.y1, PH, deckMat, groups.struct);
+      const inner = n.dir > 0 ? n.y1 : n.y0;
+      const nx0 = Math.min(n.ramp[0], n.land[0]);
+      const nx1 = Math.max(n.ramp[1], n.land[1]);
+      fence(nx0, inner, nx1, inner);
+      // Across the notch at the landing's far end, where the platform stands higher
+      const xe = n.side < 0 ? n.land[1] : n.land[0];
+      fence(xe, n.y0, xe, n.y1);
+    }
     for (const [ya, yb] of solidYs) {
       slab(p.x0, xa, ya, yb);
       slab(xb, p.x1, ya, yb);
@@ -94,10 +129,14 @@ export function buildPlatforms({ groups, materials }) {
     // Edge finishes along each track face (full-height length), coping only on back faces
     for (const y of [p.y0, p.y1]) {
       const dir = y === p.y0 ? 1 : -1;
+      // Edge finishes stop at a foot-crossing notch in this face
+      const cut = notches.filter((n) => n.face === y).map((n) => [Math.min(n.ramp[0], n.land[0]), Math.max(n.ramp[1], n.land[1]), Math.abs(n.y1 - n.y0) * ZS]);
       const band = (d0, d1, h, mat) => {
         const ya = y + (dir * d0) / ZS;
         const yb = y + (dir * d1) / ZS;
-        addBox(xa, Math.min(ya, yb), xb, Math.max(ya, yb), PH, PH + h, mat, groups.struct, false);
+        let runs = [[xa, xb]];
+        for (const [c0, c1, depth] of cut) if (d0 < depth) runs = runs.flatMap(([u, v]) => (c1 <= u || c0 >= v ? [[u, v]] : [[u, c0], [c1, v]].filter(([m, k]) => k - m > 0.05)));
+        for (const [u, v] of runs) addBox(u, Math.min(ya, yb), v, Math.max(ya, yb), PH, PH + h, mat, groups.struct, false);
       };
       band(-0.05, 0.45, 0.03, copingMat);
       if (!faces.includes(y)) continue;

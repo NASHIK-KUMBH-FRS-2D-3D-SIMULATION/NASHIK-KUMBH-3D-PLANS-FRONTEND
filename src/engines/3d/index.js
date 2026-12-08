@@ -258,10 +258,12 @@ export class Engine {
     if (live ? this.frame % 10 === 0 : this.crowdLoaded) {
       this.crowd.setLoad(live?.load ?? null);
       this.dense.setCover(live?.cover ?? null);
+      this.dense.setEdge(live?.edge ?? null);
     }
     this.crowdLoaded = !!live;
     this.humans.beginFrame();
     this.lifelike.begin();
+    this.crowd.setTrains(this.trains.spans());
     this.crowd.update(dt, this.camera.position);
     this.dense.update(elapsed, this.camera.position);
     this.heat.update(dt, [this.crowd, live ? this.dense : null], live?.density ?? null, this.camera.position.y);

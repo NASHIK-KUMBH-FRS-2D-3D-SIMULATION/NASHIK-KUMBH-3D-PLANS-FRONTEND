@@ -224,7 +224,7 @@ Zoom in to see the details: cameras on their poles and brackets, junction boxes,
 
 Use **Follow** in the top bar for a guided tour that runs by itself:
 
-- **Inside**: walk at eye level — main entrance → booking hall → platforms → over the foot over bridges, end to end.
+- **Inside**: walk at eye level — main entrance → booking hall → platforms → over the foot over bridges (or, at Kherwadi and Kasbe Sukene, down the ramp and across the foot crossing), end to end.
 - **Outside**: fly over the whole station from the Manmad end to the Mumbai end, then through the regions.
 
 ![Follow · Inside: the tour at eye level](guide/img/3d-follow.png)
@@ -259,7 +259,8 @@ Flow also shows the **routes to the station**: green arrows walk along each road
 
 ### People, trains and the night view
 
-- Passengers walk on the platforms, bridges and forecourts (switch them off with **People** in the Layers).
+- Passengers walk on the platforms, bridges and forecourts (switch them off with **People** in the Layers). They come in from the roads through the gates and the main entrance, and go out the same way; they walk and wait behind the yellow line, clear of benches, stalls and poles. Someone stands between the yellow line and the edge only when the simulation says people are there (the *too close to the edge* alert).
+- At **Kherwadi** and **Kasbe Sukene** people cross between the platforms at the foot crossing: down a short ramp in the platform edge, over the tracks, and up the other side. They wait at the crossing while a train is there or coming in.
 - Trains come in, stand at the platforms and leave; a goods train passes. This is for context — not the real timetable.
 - **Dark** theme turns the 3D scene to night: moonlight, and a soft light under each camera.
 

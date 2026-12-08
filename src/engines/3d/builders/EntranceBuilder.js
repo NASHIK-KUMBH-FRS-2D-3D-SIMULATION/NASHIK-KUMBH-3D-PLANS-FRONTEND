@@ -131,6 +131,9 @@ export function buildEntrance({ root, materials, labels, board, tex, mat }) {
   /** Ramp inside the concourse, across the doorway width: from the forecourt-side floor up to platform level. */
   const concourseRamp = (floorH) => {
     if (!MAIN_HALL || !pf1) return;
+    // Landing at platform level from the platform doorway out to the platform's back edge, where
+    // the building stands a little back from it (no step down into a gap)
+    if (b.y0 > pf1.y1 + 0.05) addBox(MAIN_HALL.door0, pf1.y1 - 0.1, MAIN_HALL.door1, b.y0 + 0.1, 0, PH, materials.standard(0xd6d0c4, { roughness: 0.85 }), root);
     const za = b.y1 * ZS;
     const zb = b.y0 * ZS;
     const L = Math.hypot(za - zb, PH - floorH);
@@ -144,8 +147,12 @@ export function buildEntrance({ root, materials, labels, board, tex, mat }) {
   const dado = (bb) => {
     const m = materials.standard(0x7b2e24, { roughness: 0.8 });
     const t = 0.04 / ZS;
-    addBox(bb.x0 - 0.04, bb.y0 - t, bb.x1 + 0.04, bb.y0, 0.6, 1.1, m, root, false);
-    addBox(bb.x0 - 0.04, bb.y1, bb.x1 + 0.04, bb.y1 + t, 0.6, 1.1, m, root, false);
+    // Along the long walls, stopping at the concourse doorways (forecourt and platform sides)
+    const runs = MAIN_HALL && bb === b ? [[bb.x0 - 0.04, MAIN_HALL.door0], [MAIN_HALL.door1, bb.x1 + 0.04]] : [[bb.x0 - 0.04, bb.x1 + 0.04]];
+    for (const [u, v] of runs) {
+      addBox(u, bb.y0 - t, v, bb.y0, 0.6, 1.1, m, root, false);
+      addBox(u, bb.y1, v, bb.y1 + t, 0.6, 1.1, m, root, false);
+    }
     addBox(bb.x0 - 0.04, bb.y0, bb.x0, bb.y1, 0.6, 1.1, m, root, false);
     addBox(bb.x1, bb.y0, bb.x1 + 0.04, bb.y1, 0.6, 1.1, m, root, false);
   };

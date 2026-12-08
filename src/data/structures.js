@@ -21,3 +21,5 @@ export const POST_PF1 = P.POST_PF1;
 export const PF1_BLOCKS = P.PF1_BLOCKS;
 export const FRONTAGE_CANOPY = P.FRONTAGE_CANOPY;
 export const ENTRANCE = P.ENTRANCE;
+/** Notches cut into platform faces where a foot crossing meets them (generated stations only). */
+export const CROSSINGS = P.CROSSINGS ?? [];

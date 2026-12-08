@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { BAND, BAND_NAMES, ENDS, LCS, OHE_LINES, PLAT, TRACK_BAND, X_LIMITS } from '../../../data/frame.js';
-import { AREAS, GATES, HAX, PLATS, ROADS, WALKS, YARD_TRACKS } from '../../../data/site.js';
+import { AREAS, CROSS_WALKS, GATES, HAX, PLATS, ROADS, WALKS, YARD_TRACKS } from '../../../data/site.js';
 import { BOARD, STATION_ID } from '../../../data/station.js';
 import { ZM, ZONES } from '../../../data/zones.js';
 import { FONT_SANS } from '../../../resources/fonts.js';
@@ -279,6 +279,27 @@ export function buildSite({ groups, materials, labels }) {
         lz,
         groups.walk
       );
+    }
+  }
+  // Foot crossings at track level: a rail-level deck across the tracks (as at a level crossing),
+  // from face to face, with a short slope up from the ground at a ground-level end
+  const crossMat = materials.standard(0x8f8a82, { roughness: 0.95 });
+  const DECK_TOP = RL + 0.02;
+  for (const c of CROSS_WALKS) {
+    const [d0, d1] = c.deck;
+    addBox(c.x - 2, d0, c.x + 2, d1, RL - 0.12, DECK_TOP, crossMat, groups.struct);
+    const pts = c.pts;
+    for (let i = 1; i < pts.length; i++) {
+      const [ax, ay, al] = pts[i - 1];
+      const [, by, bl] = pts[i];
+      if (!((al === 'g' && bl === 'd') || (al === 'd' && bl === 'g'))) continue;
+      // Slope along the walk (plan y) from the ground walkway up to the deck
+      const ha = al === 'g' ? 0.16 : DECK_TOP;
+      const hb = bl === 'g' ? 0.16 : DECK_TOP;
+      const L = Math.abs(by - ay) * ZS;
+      const geo = new THREE.BoxGeometry(4, 0.12, Math.hypot(L, hb - ha));
+      const m = addMesh(geo, crossMat, ax, (ha + hb) / 2 - 0.06, ((ay + by) / 2) * ZS, groups.struct);
+      m.rotation.x = -Math.atan2(hb - ha, (by - ay) * ZS);
     }
   }
   if (NK) {

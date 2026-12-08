@@ -3,9 +3,9 @@ import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { CR } from "../../../data/ofc.js";
 import { LINE_NAMES } from "../../../data/frame.js";
 import { allTrains } from "./displayRoster.js";
-import { BLDS } from "../../../data/site.js";
+import { BLDS, PLATS } from "../../../data/site.js";
 import { ENTRANCE, MAIN_HALL } from "../../../data/structures.js";
-import { addBox, ZS } from "./helpers3d.js";
+import { addBox, PH, ZS } from "./helpers3d.js";
 import { titleCase } from "./LabelBuilder.js";
 
 /**
@@ -130,13 +130,16 @@ export function buildBuildings({ groups, materials, labels }) {
         box(x1 - 0.1, y0, x1 + 0.12, y1, h - 0.35, h - 0.1),
       );
     }
-    // Chhajja 0.6 m deep over each window row (facade storeys are 3.6 m)
+    // Chhajja 0.6 m deep over each window row (facade storeys are 3.6 m). Where a platform runs
+    // along the wall (a station building right behind its platform), the openings on that side
+    // start at platform level, so the chhajja sits that much higher — clear of heads at the doorway
+    const onPlatform = (y) => PLATS.some((p) => p.x0 < x1 && p.x1 > x0 && Math.min(Math.abs(p.y1 - y), Math.abs(p.y0 - y)) * ZS < 2);
+    const lift0 = onPlatform(y0) ? PH : 0;
+    const lift1 = onPlatform(y1) ? PH : 0;
     for (let k = 0; k * 3.6 + 2.75 < h - 0.4; k++) {
       const z = k * 3.6 + 2.75;
-      trim.push(
-        box(x0 - 0.1, y0 - 0.6 * u, x1 + 0.1, y0, z, z + 0.08),
-        box(x0 - 0.1, y1, x1 + 0.1, y1 + 0.6 * u, z, z + 0.08),
-      );
+      if (z + lift0 < h - 0.4) trim.push(box(x0 - 0.1, y0 - 0.6 * u, x1 + 0.1, y0, z + lift0, z + lift0 + 0.08));
+      if (z + lift1 < h - 0.4) trim.push(box(x0 - 0.1, y1, x1 + 0.1, y1 + 0.6 * u, z + lift1, z + lift1 + 0.08));
     }
     // Downpipes at the corners and every ~15 m along the long walls
     const pipes = [];
