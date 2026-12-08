@@ -5,7 +5,7 @@ import { KY, LCS, MAIN_LINES_Y, X_LIMITS } from '../../../data/frame.js';
 import { AREAS, PLATS, YARD_TRACKS } from '../../../data/site.js';
 import { PF1_BLOCKS, shelterSegments } from '../../../data/structures.js';
 import { FACES } from './platformLanes.js';
-import { END_RAMP, trackFaces, WALK_SPACE } from './walkSpace.js';
+import { deckSpan, END_RAMP, OBSTACLE_SPACE, trackFaces, WALK_SPACE } from './walkSpace.js';
 import { DT, PH, ZS } from '../builders/helpers3d.js';
 import { HAIR, KURTA, SAREE, SHIRT, SHOE, SKIN, TROUSER } from './peoplePalette.js';
 import { walkSpeedFor } from './HumanModelPool.js';
@@ -244,7 +244,7 @@ export function buildDenseCrowd({ groups, materials, lifelike = null }) {
     // Generated stations: the whole platform, every place checked against what stands there and
     // the yellow line; a walker's whole loop (along the platform, half-circle turns 0.7 m either
     // side) must be clear too, or they wait where they are
-    const loopClear = (x, y, L) => [-0.7, 0, 0.7].every((d) => WS.walkClear(x - L / 2, y + d / KY, x + L / 2, y + d / KY, 'p', 0.3));
+    const loopClear = (x, y, L) => [-0.7, 0, 0.7].every((d) => WS.walkClear(x - L / 2 - 0.8, y + d / KY, x + L / 2 + 0.8, y + d / KY, 'p', 0.3));
     for (const p of PLATS) {
       if (!cells[p.z]) continue;
       const fl = trackFaces(p);
@@ -268,23 +268,37 @@ export function buildDenseCrowd({ groups, materials, lifelike = null }) {
       }
     }
   }
+  /**
+   * Longest to-and-fro (up to `L` m, halving) a platform walker at (x, y) can pace clear of what
+   * stands on the platform and behind the yellow line (half-circle turns 0.7 m either side); 0 if
+   * not even 8 m.
+   */
+  const walkRoom = (x, y, L) => {
+    for (; L >= 8; L /= 2) if ([-0.7, 0, 0.7].every((d) => OBSTACLE_SPACE.walkClear(x - L / 2 - 0.8, y + d / KY, x + L / 2 + 0.8, y + d / KY, 'p', 0.45))) return L;
+    return 0;
+  };
   for (const seg of WS ? [] : shelterSegments()) {
     for (let x = seg.x0 + 1; x <= seg.x1 - 1; x += STEP) {
       for (let y = seg.y0 + 1; y <= seg.y1 - 1; y += stepY) {
         if (Math.abs(y - seg.yc) < 1.4) continue;
         if (seg.band === 'PF1' && PF1_BLOCKS.some((b) => x > b.x0 - 1.5 && x < b.x1 + 1.5 && y > b.y0 - 1.5)) continue;
+        // Behind the yellow line and clear of the benches, stalls, plinths, stairs and poles
+        // (0.2 m spare for the jitter)
+        if (!OBSTACLE_SPACE.standOn(x, y, 0.5)) continue;
         const face = faces[seg.band].reduce((a, b) => (Math.abs(b - y) < Math.abs(a - y) ? b : a));
         // Walkers keep to the band between the bench / column line and the yellow line, on a
         // long lane along the platform within their shelter section
         const clear = Math.abs(y - seg.yc) * ZS > 2.6 && Math.abs(face - y) * ZS > 2.4;
         const room = Math.min(x - seg.x0, seg.x1 - x) * 2 - 3;
-        const walks = clear && room > 8 && r() < 0.28;
+        const wants = clear && room > 8 && r() < 0.28;
+        const L = wants ? walkRoom(x, y, Math.min(90, room)) : 0;
+        const walks = wants && L >= 8;
         cells[band[seg.band]].push({
           x: x + jitter(),
           h: PH,
           z: (y + jitter() / ZS) * ZS,
           yaw: walks ? (r() < 0.5 ? 1 : -1) * Math.PI / 2 : (face < y ? Math.PI : 0) + (r() - 0.5) * 1.4,
-          walk: walks ? [0.65 + r() * 0.4, Math.min(90, room), r() < 0.5 ? 0 : 1] : [0, 0, 0],
+          walk: walks ? [0.65 + r() * 0.4, L, r() < 0.5 ? 0 : 1] : [0, 0, 0],
         });
       }
     }
@@ -315,17 +329,20 @@ export function buildDenseCrowd({ groups, materials, lifelike = null }) {
       for (let x = u + 0.5; x <= v - 0.5; x += STEP) {
         for (let y = p.y0 + 3; y <= p.y1 - 3; y += stepY) {
           if (p.z === 'PF1' && PF1_BLOCKS.some((b) => x > b.x0 - 1.5 && x < b.x1 + 1.5 && y > b.y0 - 1.5)) continue;
+          if (!OBSTACLE_SPACE.standOn(x, y, 0.5)) continue;
           const face = faceList.length ? faceList.reduce((a, b) => (Math.abs(b - y) < Math.abs(a - y) ? b : a)) : p.y0;
           // Not in the danger strip inside the yellow line
           if (Math.abs(face - y) * ZS < 1.6) continue;
           const room = Math.min(x - u, v - x) * 2 - 3;
-          const walks = Math.abs(face - y) * ZS > 2.4 && room > 8 && r() < 0.3;
+          const wants = Math.abs(face - y) * ZS > 2.4 && room > 8 && r() < 0.3;
+          const L = wants ? walkRoom(x, y, Math.min(60, room)) : 0;
+          const walks = wants && L >= 8;
           cells[p.z].push({
             x: x + jitter(),
             h: PH,
             z: (y + jitter() / ZS) * ZS,
             yaw: walks ? (r() < 0.5 ? 1 : -1) * Math.PI / 2 : (face < y ? Math.PI : 0) + (r() - 0.5) * 1.4,
-            walk: walks ? [0.65 + r() * 0.4, Math.min(60, room), r() < 0.5 ? 0 : 1] : [0, 0, 0],
+            walk: walks ? [0.65 + r() * 0.4, L, r() < 0.5 ? 0 : 1] : [0, 0, 0],
           });
         }
       }
@@ -365,16 +382,19 @@ export function buildDenseCrowd({ groups, materials, lifelike = null }) {
   }
   // FOB decks: people walking across both ways, keeping to their side of the deck
   for (const f of FOBS) {
-    const len = (f.bot - f.top - 8) * ZS;
+    // Only the deck people can reach: up to a building the deck runs into (Nashik Road's new
+    // station building) and, at the generated stations, between its outermost stairs
+    const [ya, yb] = deckSpan(f);
+    const len = (yb - ya) * ZS;
     for (let x = f.x - 3; x <= f.x + 3; x += STEP) {
-      for (let y = f.top + 4; y <= f.bot - 4; y += stepY) {
+      for (let y = ya; y <= yb; y += stepY) {
         const towards = x < f.x ? 0 : Math.PI;
         const walks = r() < 0.9;
         // Walkers stream across the whole deck (placed by their phase along it); a few stand
         cells.FOB.push({
           x: x + jitter() * 0.5,
           h: DT,
-          z: walks ? ((f.top + f.bot) / 2) * ZS : (y + jitter() / ZS) * ZS,
+          z: walks ? ((ya + yb) / 2) * ZS : (y + jitter() / ZS) * ZS,
           yaw: towards,
           walk: walks ? [1.0 + r() * 0.45, len, 2] : [0, 0, 0],
         });
@@ -382,15 +402,27 @@ export function buildDenseCrowd({ groups, materials, lifelike = null }) {
     }
   }
   // Entry forecourts and the pilgrim holding areas: people milling about, many waiting
+  const CAMS = OBSTACLE_SPACE.G_OBS.filter((o) => o.kind === 'camera');
+  /** A straight stretch on the ground (plan) keeps r (m) off every CCTV pole. */
+  const camClear = (ax, ay, bx, by, r) => {
+    const n = Math.max(1, Math.ceil(Math.hypot(bx - ax, (by - ay) * KY) / 0.4));
+    for (let i = 0; i <= n; i++) {
+      const [px, py] = [ax + ((bx - ax) * i) / n, ay + ((by - ay) * i) / n];
+      if (CAMS.some((o) => px > o.x0 - r && px < o.x1 + r && py > o.y0 - r / KY && py < o.y1 + r / KY)) return false;
+    }
+    return true;
+  };
   for (const [id, x0, y0, x1, y1, kind] of AREAS) {
     if (WS ? kind !== 'pave' : !['ENT1', 'ENT2', 'HA1', 'HA2'].includes(id)) continue;
     for (let x = x0 + 3; x <= x1 - 3; x += STEP) {
       for (let y = y0 + 6; y <= y1 - 6; y += stepY) {
         // Generated stations: the place (jittered first) off the buildings, the entrance
         // structures, poles, roads and parking
-        const jx = WS ? jitter() : 0;
-        const jy = WS ? jitter() / ZS : 0;
+        const jx = jitter();
+        const jy = jitter() / ZS;
         if (WS && !WS.standOnGround(x + jx, y + jy)) continue;
+        // Nashik Road: off the CCTV poles standing in the holding areas and forecourts
+        if (!WS && !camClear(x + jx, y + jy, x + jx, y + jy, 0.4)) continue;
         const hold = id.startsWith('HA');
         // Strolling to and from the station (forecourts) or along the rows (holding areas) on a
         // long lane that fits inside the area; most people in a holding area wait
@@ -398,16 +430,21 @@ export function buildDenseCrowd({ groups, materials, lifelike = null }) {
         // Generated stations: the stroll (to and fro, half-circle turns) must be clear as well
         if (WS && room > 6) {
           const L = Math.min(40, room);
-          const ok = [-0.7, 0, 0.7].every((d) => WS.walkClear(x + jx + d, y + jy - L / 2 / ZS, x + jx + d, y + jy + L / 2 / ZS, 'g', 0.3));
+          const ok = [-0.7, 0, 0.7].every((d) => WS.walkClear(x + jx + d, y + jy - (L / 2 + 0.8) / ZS, x + jx + d, y + jy + (L / 2 + 0.8) / ZS, 'g', 0.3));
+          if (!ok) room = 0;
+        }
+        if (!WS && room > 6) {
+          const L = Math.min(40, room) / 2 + 0.8;
+          const ok = hold ? camClear(x + jx - L, y + jy, x + jx + L, y + jy, 0.4) : camClear(x + jx, y + jy - L / ZS, x + jx, y + jy + L / ZS, 0.4);
           if (!ok) room = 0;
         }
         const walks = room > 6 && r() < (hold ? 0.2 : 0.35);
         // The holding areas fill with the people held there (their own scenario area)
         cells[hold ? 'HOLD' : 'HALL'].push({
           hold,
-          x: WS ? x + jx : x + jitter(),
+          x: x + jx,
           h: 0.1,
-          z: WS ? (y + jy) * ZS : (y + jitter() / ZS) * ZS,
+          z: (y + jy) * ZS,
           yaw: walks ? (hold ? Math.PI / 2 : 0) + (r() < 0.5 ? 0 : Math.PI) : r() * Math.PI * 2,
           walk: walks ? [hold ? 0.55 + r() * 0.25 : 0.8 + r() * 0.45, Math.min(40, room), r() < 0.5 ? 0 : 1] : [0, 0, 0],
         });

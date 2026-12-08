@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { BOARD } from '../../../data/station.js';
+import { BOARD, STATION_ID } from '../../../data/station.js';
 import { CROSSINGS, FRONTAGE_CANOPY, shelterSegments } from '../../../data/structures.js';
 import { PLATS } from '../../../data/site.js';
 import { FONT_SANS } from '../../../resources/fonts.js';
@@ -27,6 +27,13 @@ import { SAFETY_LINE_M, TRACK_FACES } from '../../../data/platformEdges.js';
 
 /** Ramp strip width along a track face (m); IRSOD asks for not less than 1 m. */
 const RAMP_W = 1.2;
+/**
+ * Openings in a platform's end railing where a walkway arrives at platform level: Nashik Road's
+ * exit walkway comes up its slope onto Platform 1's Mumbai end (SiteBuilder: x 213 → 204 over plan
+ * y 249–257).
+ */
+const END_OPENINGS = STATION_ID === 'nashik' ? [{ z: 'PF1', x: 204, y0: 249, y1: 257 }] : [];
+
 /** Top of a rail-level foot-crossing deck and its landings (m), level with the rail top. */
 export const CROSS_DECK_H = RL + 0.02;
 
@@ -111,11 +118,18 @@ export function buildPlatforms({ groups, materials }) {
       const xe = n.side < 0 ? n.land[1] : n.land[0];
       fence(xe, n.y0, xe, n.y1);
     }
+    // Openings in the end railing where a walkway comes up onto the platform end
+    const gaps = END_OPENINGS.filter((o) => o.z === p.z);
+    const endFence = (x, ya, yb) => {
+      let runs = [[ya, yb]];
+      for (const o of gaps.filter((q) => q.x === x)) runs = runs.flatMap(([u, v]) => (o.y1 <= u || o.y0 >= v ? [[u, v]] : [[u, o.y0], [o.y1, v]].filter(([m, n]) => n - m > 0.5)));
+      for (const [u, v] of runs) fence(x, u, x, v);
+    };
     for (const [ya, yb] of solidYs) {
       slab(p.x0, xa, ya, yb);
       slab(xb, p.x1, ya, yb);
-      fence(p.x0, ya, p.x0, yb);
-      fence(p.x1, ya, p.x1, yb);
+      endFence(p.x0, ya, yb);
+      endFence(p.x1, ya, yb);
     }
     // 1 in 6 end ramps along the track faces, fenced on the inner side where the deck stands higher
     for (const [ya, yb] of strips) {

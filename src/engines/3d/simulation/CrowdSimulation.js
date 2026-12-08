@@ -8,7 +8,7 @@ import { DT, PH, ZS } from '../builders/helpers3d.js';
 import { buildStationJourneys, sampleJourney } from './PedestrianSimulation.js';
 import { walkSpeedFor } from './HumanModelPool.js';
 import { FACES, LANES, WAITING } from './platformLanes.js';
-import { trackFaces, WALK_SPACE } from './walkSpace.js';
+import { OBSTACLE_SPACE, trackFaces, WALK_SPACE } from './walkSpace.js';
 import { HAIR, KURTA, SAREE, SHIRT, SHOE, SKIN, TROUSER } from './peoplePalette.js';
 
 /**
@@ -191,10 +191,16 @@ export function buildCrowd({ groups, materials, fobJourneys, humans = null, life
     const ya = a.z / ZS;
     const yb = b.z / ZS;
     if (Math.max(a.y, b.y) < DT - 1 && MAIN_LINES_Y.some((ly) => (ya - ly) * (yb - ly) < 0)) return false;
-    // Generated stations: nothing standing in the way on the platform
+    // Generated stations: nothing standing in the way on the platform (away from the two ends,
+    // which may be the foot of a stair or the top of a ramp)
     if (WS && Math.abs(a.y - PH) < 0.3 && Math.abs(b.y - PH) < 0.3) {
-      const n = Math.ceil(a.distanceTo(b) / 0.4);
-      for (let i = 0; i <= n; i++) if (!WS.clearOnPlatform(a.x + ((b.x - a.x) * i) / n, ya + ((yb - ya) * i) / n, 0.2)) return false;
+      const L = a.distanceTo(b);
+      const n = Math.ceil(L / 0.4);
+      for (let i = 0; i <= n; i++) {
+        const d = (L * i) / n;
+        if (d < 1.2 || L - d < 1.2) continue;
+        if (!WS.clearOnPlatform(a.x + ((b.x - a.x) * i) / n, ya + ((yb - ya) * i) / n, 0.2)) return false;
+      }
     }
     const n = Math.ceil(a.distanceTo(b) / 0.5);
     for (let i = 0; i <= n; i++) {
@@ -223,20 +229,36 @@ export function buildCrowd({ groups, materials, fobJourneys, humans = null, life
       return best;
     };
     const all = routes.map((q) => q.rt);
+    /** Walking direction (xz, unit) of route S at arc length s. */
+    const dirAt = (S, s) => {
+      const d = sampleJourney(S, Math.min(Math.max(0, s), S.totalLen - 0.01)).dir.setY(0);
+      return d.lengthSq() > 1e-9 ? d.normalize() : d;
+    };
     for (const R of all) {
       const end = R.vectors[R.vectors.length - 1];
+      const out = dirAt(R, R.totalLen - 0.05);
       for (const S of all) {
         if (S === R) continue;
         // Turning straight back the way one came only at a platform end (a lane's U-turn)
         if (S === R.twin && !R.uturn) continue;
         const h = nearestOn(S, end);
-        // Out at the road, people leave (CrowdSimulation respawns them on a way in)
-        if (!R.terminal && !R.exit && h.d < 3.5 && h.dy < 0.6 && h.s < S.totalLen - 4) R.next.push({ to: S, at: h.s, w: S === R.twin ? 0.35 : 1 });
-        // Nobody turns off into a way in from the road (those start outside the station)
+        // Out at the road, people leave (CrowdSimulation respawns them on a way in). Carrying on
+        // onto a route away from its start only on the same level with a clear way to it (not
+        // onto a ramp half-way up, or through a platform's end wall)
+        const level = h.d < 0.8 ? h.dy < 0.6 : h.dy < 0.25 && walkable(end, sampleJourney(S, h.s).pos);
+        if (!R.terminal && !R.exit && h.d < 3.5 && level && h.s < S.totalLen - 4) {
+          const back = S !== R.twin && dirAt(S, h.s).dot(out) < -0.7;
+          R.next.push({ to: S, at: h.s, w: S === R.twin ? 0.35 : 1, back });
+        }
+        // Nobody turns off into a way in from the road (those start outside the station), nor
+        // onto a way heading back where they came from
         if (S === R.twin || S.entry) continue;
         const j = nearestOn(R, S.vectors[0]);
-        if (j.d < 2.2 && j.dy < 0.6 && j.s > 3 && j.s < R.totalLen - 4) R.junctions.push({ s: j.s, to: S, p: 0.3 });
+        if (j.d < 2.2 && j.dy < 0.6 && j.s > 3 && j.s < R.totalLen - 4 && dirAt(S, 0.5).dot(dirAt(R, j.s)) > -0.7) R.junctions.push({ s: j.s, to: S, p: 0.3 });
       }
+      // Where people can carry on forward, they do (going straight back the way they came — up the
+      // stairs they have just come down — only where there is nothing else)
+      if (R.next.some((o) => !o.back)) R.next = R.next.filter((o) => !o.back);
     }
     // A way that ends short of any other (e.g. the exit walkway at the open end of Platform 1,
     // a stair foot beside the lanes) gets a short walk on to the nearest route on its level
@@ -359,6 +381,8 @@ export function buildCrowd({ groups, materials, fobJourneys, humans = null, life
       const y = g.y0 + 1 + r() * (g.y1 - g.y0 - 2);
       if (Math.abs(y - g.yc) < 2.2) continue;
       if (band === 'PF1' && PF1_BLOCKS.some((b) => x > b.x0 - 2 && x < b.x1 + 2 && y > b.y0 - 2)) continue;
+      // Behind the yellow line, and not in a bench, stall, plinth, stair or pole
+      if (!OBSTACLE_SPACE.standOn(x, y, 0.3)) continue;
       k++;
       const face = FACES[band].reduce((a, b) => (Math.abs(b - y) < Math.abs(a - y) ? b : a));
       const { kind, top, lower } = dress();
@@ -490,14 +514,80 @@ export function buildCrowd({ groups, materials, fobJourneys, humans = null, life
     return p.offU * (R.wv[i - 1] + (R.wv[i] - R.wv[i - 1]) * u);
   };
 
+  /**
+   * Move the walking-line point `pos` (at the person's arc) sideways by `off` metres. Along a
+   * straight stretch that is square to the walk; round a corner the offset lines meet at their
+   * mitre, and everyone takes the corner on a short straight cut across it (the inside never
+   * walks back, the outside never swings wide). At a turnaround (a walk going back the way it
+   * came) the side follows the way the person faces, so they swing round rather than jump across.
+   */
+  const offsetAt = (p, pos, off) => {
+    const byFacing = () => {
+      pos.x += Math.cos(p.yaw) * off;
+      pos.z -= Math.sin(p.yaw) * off;
+    };
+    const R = p.rt;
+    if (!off || !R?.vectors) return byFacing();
+    const V = R.vectors;
+    const C = R.cumLen;
+    const L = Math.max(1e-4, R.totalLen);
+    const s = ((p.arc % L) + L) % L;
+    let i = 1;
+    while (i < C.length - 1 && C[i] < s) i++;
+    const tan = (k) => {
+      const dx = V[k].x - V[k - 1].x;
+      const dz = V[k].z - V[k - 1].z;
+      const l = Math.hypot(dx, dz);
+      return l < 1e-6 ? null : [dx / l, dz / l];
+    };
+    const t = tan(i);
+    if (!t) return byFacing();
+    // Corners at either end of this stretch
+    for (const j of [i - 1, i]) {
+      if (j < 1 || j > V.length - 2) continue;
+      const t1 = tan(j);
+      const t2 = tan(j + 1);
+      if (!t1 || !t2) continue;
+      const th = Math.atan2(Math.abs(t1[0] * t2[1] - t1[1] * t2[0]), t1[0] * t2[0] + t1[1] * t2[1]);
+      const dv = s - C[j];
+      if (th >= 2.6) {
+        if (Math.abs(dv) < 3 + Math.abs(off)) return byFacing();
+        continue;
+      }
+      if (th < 0.05) continue;
+      // Round the corner over a little more than the mitre needs, so the inside keeps moving
+      const e = Math.min(Math.abs(off) * Math.tan(th / 2) + Math.min(Math.abs(off), 0.6), 0.45 * (C[j] - C[j - 1]), 0.45 * (C[j + 1] - C[j]));
+      if (Math.abs(dv) >= e) continue;
+      const ax = V[j].x - e * t1[0] + off * t1[1];
+      const az = V[j].z - e * t1[1] - off * t1[0];
+      const bx = V[j].x + e * t2[0] + off * t2[1];
+      const bz = V[j].z + e * t2[1] - off * t2[0];
+      const u = (dv + e) / (2 * e);
+      pos.x = ax + (bx - ax) * u;
+      pos.z = az + (bz - az) * u;
+      return;
+    }
+    pos.x += t[1] * off;
+    pos.z -= t[0] * off;
+  };
+
   /** Carry on along route S from arc length `at`, blending over from where the person is. */
   const switchTo = (p, S, at) => {
+    // Turning back the way they came (a lane end, giving up at a crossing): turn round where they
+    // are, on the same side of the way, rather than sliding across it
+    if (p.rt) {
+      const d0 = sampleJourney(p.rt, Math.min(p.arc, p.rt.totalLen - 0.01)).dir.setY(0).normalize();
+      const d1 = sampleJourney(S, Math.min(Math.max(0, at), S.totalLen - 0.01)).dir.setY(0).normalize();
+      if (d0.dot(d1) < -0.7) p.offU = -p.offU;
+    }
     p.rt = S;
     p.arc = Math.min(Math.max(0, at), S.totalLen - 0.01);
     p.offset = p.offU * S.width;
     p.area = S.area;
     p.blendFrom.copy(p.pos);
     p.blend = 1;
+    // Ease over slower than a walk (the eased slide peaks at 1.5x its mean: 0.9 m/s)
+    p.blendDur = Math.max(1.1, p.pos.distanceTo(sampleJourney(S, p.arc).pos) / 0.6);
   };
   /**
    * Walk `ds` metres on: maybe take a side turning passed on the way; at the end of the route
@@ -508,12 +598,20 @@ export function buildCrowd({ groups, materials, fobJourneys, humans = null, life
     const a0 = p.arc;
     const a1 = a0 + ds * R.pace;
     // Wait short of a foot crossing while a train stands at it or is coming in
+    const held = p.hold;
     p.hold = false;
     for (const c of R.cross ?? []) {
       // Not yet gone down onto the crossing: wait at the waiting point (or where they are, if past it)
       if (a0 < c.down - 0.05 && a1 > c.stop && blocked(c.x, c.ys)) {
         p.arc = Math.min(Math.max(a0, c.stop), c.down - 0.05);
         p.hold = true;
+        p.holdT = (held ? p.holdT : 0) + ds / Math.max(0.1, p.speed);
+        // After a minute or so, some give up and go back the way they came
+        if (p.holdT > 60 + (p.offU + 0.5) * 30 && R.twin) {
+          p.hold = false;
+          p.holdT = 0;
+          return switchTo(p, R.twin, R.twin.totalLen - p.arc);
+        }
         return;
       }
     }
@@ -549,7 +647,7 @@ export function buildCrowd({ groups, materials, fobJourneys, humans = null, life
   /** Ease from the old spot onto the new route over about a second. */
   const blendIn = (p, pos, dt) => {
     if (p.blend <= 0) return pos;
-    p.blend = Math.max(0, p.blend - dt / 1.1);
+    p.blend = Math.max(0, p.blend - dt / (p.blendDur ?? 1.1));
     const k = 1 - p.blend;
     return pos.lerpVectors(p.blendFrom, pos, k * k * (3 - 2 * k));
   };
@@ -605,9 +703,7 @@ export function buildCrowd({ groups, materials, fobJourneys, humans = null, life
         const { pos, dir } = sampleJourney(p.rt, p.arc);
         p.blend = 0;
         p.yaw = Math.atan2(dir.x, dir.z);
-        const off = offsetOf(p);
-        pos.x += Math.cos(p.yaw) * off;
-        pos.z -= Math.sin(p.yaw) * off;
+        offsetAt(p, pos, offsetOf(p));
         p.pos.copy(pos);
         q.setFromAxisAngle(up, p.yaw);
         root.compose(pos, q, sc.setScalar(p.scale));
@@ -661,9 +757,7 @@ export function buildCrowd({ groups, materials, fobJourneys, humans = null, life
       d = Math.atan2(Math.sin(d), Math.cos(d));
       const turn = Math.min(Math.abs(d) * (1 - Math.exp(-step * k * 6)), 3.2 * step * k);
       p.yaw += Math.sign(d) * turn;
-      const off = offsetOf(p);
-      pos.x += Math.cos(p.yaw) * off;
-      pos.z -= Math.sin(p.yaw) * off;
+      offsetAt(p, pos, offsetOf(p));
       p.pos.copy(blendIn(p, pos, step * k));
 
       // Gait: one full cycle per stride, so steps match the ground speed
@@ -803,12 +897,12 @@ export function buildCrowd({ groups, materials, fobJourneys, humans = null, life
   };
 
   /**
-   * Everyone shown now with their height (for checks): `fn(x, y, z, area, still, route index, person)`.
-   * @param {(x: number, y: number, z: number, area: string, still: boolean, route: number, person: number) => void} fn
+   * Everyone shown now with their height (for checks): `fn(x, y, z, area, still, route index, person, waiting at a crossing)`.
+   * @param {(x: number, y: number, z: number, area: string, still: boolean, route: number, person: number, hold: boolean) => void} fn
    */
   const eachPersonFull = (fn) => {
     people.forEach((p, i) => {
-      if (p.on) fn(p.pos.x, p.pos.y, p.pos.z, p.area, !!p.still, p.rt ? network.indexOf(p.rt) : -1, i);
+      if (p.on) fn(p.pos.x, p.pos.y, p.pos.z, p.area, !!p.still, p.rt ? network.indexOf(p.rt) : -1, i, !!p.hold);
     });
   };
 

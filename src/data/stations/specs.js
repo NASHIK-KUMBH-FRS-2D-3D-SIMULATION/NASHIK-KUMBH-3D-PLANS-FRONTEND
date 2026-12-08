@@ -365,8 +365,10 @@ export const KASBE = {
     { id: 'G3', widthM: 4, name: 'Far side · from the MDR 42 level crossing', side: 'Far side', zone: 'LCR', x: 190, v: 8, use: 'both', inShare: 0.2, outShare: 0.25 },
   ],
   trains: [
+    // The two call together (the express 5 s behind the mail), so the foot crossing between the
+    // platforms has a clear spell each cycle; 55 s apart, one line or the other always had a train
     { v: -11.3, dir: 1, coaches: 12, stopX: 10, kind: 'mail', phase: 0, pf: 'PF1' },
-    { v: -20.3, dir: -1, coaches: 12, stopX: 10, kind: 'express', phase: 55, pf: 'PF4' },
+    { v: -20.3, dir: -1, coaches: 12, stopX: 10, kind: 'express', phase: 5, pf: 'PF4' },
   ],
   zones: [
     zone('APM', 'Manmad-side approach', 'Station limit, PTZ at the far pole', [-620, -45, -155, 30]),

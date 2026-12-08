@@ -3,6 +3,7 @@ import { BAND_NAMES, cy, MAIN_LINES_Y } from '../../../data/frame.js';
 import { FOBS } from '../../../data/fobs.js';
 import { PLATS, YARD_TRACKS } from '../../../data/site.js';
 import { STATION_ID } from '../../../data/station.js';
+import { deckSpan } from '../simulation/walkSpace.js';
 import { addBox, addMesh, addSlope, baseAt, DECK_D, DT, mergeStatic, PH, ZS } from './helpers3d.js';
 
 /**
@@ -410,9 +411,10 @@ export function buildFobs({ groups, materials, labels }) {
         ends.push({
           kind: 'Escalator',
           yc: (c.y0 + c.y1) / 2,
+          // Riders keep within the moving treads (a 4th value: how wide people spread there)
           up: [
-            [x1 + 28, (c.y0 + c.y1) / 2, PH],
-            [x1, (c.y0 + c.y1) / 2, DT],
+            [x1 + 28, (c.y0 + c.y1) / 2, PH, 1.2],
+            [x1, (c.y0 + c.y1) / 2, DT, 1.2],
           ],
         });
       }
@@ -446,11 +448,14 @@ export function buildFobs({ groups, materials, labels }) {
       });
     }
     // Straight-through crossings on the plain stair bridges (Nashik Road FOB-2 at the new building)
-    if (STATION_ID === 'nashik' ? f.id === 'FOB2' : f.id === 'FOB1') {
+    // (at the other stations the stair-to-stair walks carry people across every bridge)
+    if (STATION_ID === 'nashik' && f.id === 'FOB2') {
+      // Along the part of the deck people can reach (not into a building, not past the last stairs)
+      const [ya, yb] = deckSpan(f);
       journeys.push({
         pts: [
-          [f.x, f.top + 4, DT],
-          [f.x, f.bot - 4, DT],
+          [f.x, ya, DT],
+          [f.x, yb, DT],
         ],
         col: 0x7c3aed,
         n: 2,

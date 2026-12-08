@@ -81,6 +81,31 @@ export function columnBoardXs(seg) {
   return out;
 }
 
+/**
+ * Platform-end canopies near both ends of each platform of each platform, clear of the FOB stairs / lifts / escalators, the shelters
+  // and the PF-1 buildings (plan x m, plan y, width m). Shared with the crowd's walk space.
+ */
+export function endCanopies() {
+  return NK
+    ? [
+        // (none at PF-4's Manmad end: FOB-1's lift, escalator and stairs fill it — a canopy there
+        // stood where people step off the escalator)
+        [465, 87, 8],
+        [-228, 170, 8],
+        [366, 170, 8],
+        [-317, 253, 8],
+        [197, 246, 6],
+      ]
+    : PLATS.flatMap((p) => {
+        const w = Math.min(8, (p.y1 - p.y0) * ZS - 2.5);
+        const y = (p.y0 + p.y1) / 2;
+        return [
+          [p.x0 + 8, y, w],
+          [p.x1 - 8, y, w],
+        ];
+      });
+}
+
 export function buildStationIdentity({ groups, materials, labels }) {
   const root = groups.struct;
   const tex = (w, h, draw) => materials.canvasTexture(w, h, draw);
@@ -597,25 +622,7 @@ export function buildStationIdentity({ groups, materials, labels }) {
     }
     root.add(g);
   };
-  // Near both ends of each platform, clear of the FOB stairs / lifts / escalators, the shelters
-  // and the PF-1 buildings (plan x m, plan y, width m)
-  const ends = NK
-    ? [
-        [-84, 87, 8],
-        [465, 87, 8],
-        [-228, 170, 8],
-        [366, 170, 8],
-        [-317, 253, 8],
-        [197, 246, 6],
-      ]
-    : PLATS.flatMap((p) => {
-        const w = Math.min(8, (p.y1 - p.y0) * ZS - 2.5);
-        const y = (p.y0 + p.y1) / 2;
-        return [
-          [p.x0 + 8, y, w],
-          [p.x1 - 8, y, w],
-        ];
-      });
+  const ends = endCanopies();
   for (const [x, y, w] of ends) {
     endCanopy(x, y, w);
   }
@@ -746,11 +753,14 @@ export function buildStationIdentity({ groups, materials, labels }) {
   addBox(POST.x1 - 3.4, POST.y0 - 0.05 / ZS, POST.x1 - 1.4, POST.y0, pb + 0.9, pb + 1.9, materials.standard(0x3a4450, { roughness: 0.4, metalness: 0.3 }), root, false);
   const lbX = POST.x0 + 3.6;
   const box = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.22, 0.75, 14), materials.standard(0xc62828, { roughness: 0.5 }));
-  box.position.set(lbX, pb + 1.35, postFace - 0.25);
+  // A wall-mounted box (flattened against the wall, ~0.22 m deep) so it stays out of the walking lane
+  box.scale.z = 0.5;
+  box.position.set(lbX, pb + 1.35, postFace - 0.12);
   box.castShadow = true;
   root.add(box);
   const cap = new THREE.Mesh(new THREE.SphereGeometry(0.22, 14, 6, 0, Math.PI * 2, 0, Math.PI / 2), materials.standard(0xc62828, { roughness: 0.5 }));
-  cap.position.set(lbX, pb + 1.73, postFace - 0.25);
+  cap.scale.z = 0.5;
+  cap.position.set(lbX, pb + 1.73, postFace - 0.12);
   root.add(cap);
   labels.add('India Post · Transit Mail Office', pcx, (POST.y0 + POST.y1) / 2, pb + POST.h + 2, 'lb', 'PF1');
 

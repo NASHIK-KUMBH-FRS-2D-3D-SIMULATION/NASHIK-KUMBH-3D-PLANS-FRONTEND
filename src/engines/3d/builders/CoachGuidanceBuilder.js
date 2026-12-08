@@ -3,7 +3,6 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { BAND, cy as bandMiddle, LINE_NAMES, MAIN_LINES_Y } from '../../../data/frame.js';
 import { FOBS } from '../../../data/fobs.js';
 import { PLATS } from '../../../data/site.js';
-import { STATION_ID } from '../../../data/station.js';
 import { PH, ZS } from './helpers3d.js';
 import { underSteel } from './roofKit.js';
 import { COACH_PITCH, RAKE, trainOn } from './displayRoster.js';
@@ -60,20 +59,18 @@ function boardRows() {
   return rows;
 }
 
-/** FOB stair footprints [x0, x1, y0, y1] (generated stations): no board hangs inside a stair. */
+/** FOB stair / ramp footprints [x0, x1, y0, y1]: no board hangs inside a stair opening. */
 const stairBoxes = () =>
-  STATION_ID === 'nashik'
-    ? []
-    : FOBS.flatMap((f) =>
-        f.connectors
-          .filter((c) => c.kind === 'stair' && c.band !== 'END' && BAND[c.band])
-          .map((c) => {
-            const xs = c.side > 0 ? f.x + 4 : f.x - 4;
-            const xe = xs + c.side * (c.length || (c.side > 0 ? 20 : 24));
-            const [a0, a1] = c.y0 != null ? [c.y0, c.y1] : [bandMiddle(c.band) - 4, bandMiddle(c.band) + 4];
-            return [Math.min(xs, xe) - 1.5, Math.max(xs, xe) + 1.5, a0 - 3, a1 + 3];
-          })
-      );
+  FOBS.flatMap((f) =>
+    f.connectors
+      .filter((c) => (c.kind === 'stair' || c.kind === 'framp') && c.band !== 'END' && BAND[c.band])
+      .map((c) => {
+        const xs = c.side > 0 ? f.x + 4 : f.x - 4;
+        const xe = xs + c.side * (c.kind === 'framp' ? 24 : c.length || (c.side > 0 ? 20 : 24));
+        const [a0, a1] = c.kind === 'stair' && c.y0 != null ? [c.y0, c.y1] : [bandMiddle(c.band) - 4, bandMiddle(c.band) + 4];
+        return [Math.min(xs, xe) - 1.5, Math.max(xs, xe) + 1.5, a0 - 3, a1 + 3];
+      })
+  );
 
 /**
  * Where each coach-position board goes: plan x (before snapping to the roof steel), the row,

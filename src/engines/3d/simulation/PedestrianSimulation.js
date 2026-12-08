@@ -5,7 +5,7 @@ import { AREAS, CROSS_WALKS, HAX, PLATS, ROADS, WALKS, YARD_TRACKS } from '../..
 import { CROSSINGS, ENTRANCE } from '../../../data/structures.js';
 import { FOBS } from '../../../data/fobs.js';
 import { PH, RL, ZS } from '../builders/helpers3d.js';
-import { END_RAMP, trackFaces as trackFacesOf, WALK_SPACE } from './walkSpace.js';
+import { END_RAMP, OBSTACLE_SPACE, trackFaces as trackFacesOf, WALK_SPACE } from './walkSpace.js';
 
 const AREA_COLORS = {
   P4: 0xea580c,
@@ -26,7 +26,11 @@ export function buildStationJourneys(fobJourneys) {
   // Feet of the FOB stairs that come down to the ground (the far-side exits)
   fobFeet = fobJourneys.flatMap((j) => [j.pts[0], j.pts[j.pts.length - 1]]).filter((q) => q[2] < 0.3);
   if (!Object.keys(HAX).length) genericJourneys(journeys);
-  else nashikJourneys(journeys);
+  else {
+    const n = journeys.length;
+    nashikJourneys(journeys);
+    nudgeNashik(journeys.slice(n));
+  }
   return measure(journeys);
 }
 /** @type {Array<[number, number, number]>} */
@@ -146,7 +150,21 @@ function genericJourneys(journeys) {
   let mainGate = null;
   if (E?.path.length) {
     // Through the porch arch a little narrower; the concourse and forecourt wide
-    const way = E.path.map(([x, y, l]) => P(x, y, l, l === 'f' ? 1.4 : l === 'p' ? 1.6 : 2));
+    // (single file up an entry gate's steps, past the gate pillars and the camera in the opening)
+    const way = E.path.map(([x, y, l]) => P(x, y, l, l === 'f' ? 1.4 : E.style === 'gateway' ? 1.1 : l === 'p' ? 1.6 : 2));
+    if (E.style === 'gateway' && WS) {
+      // Through the gate on the clearest line across its opening: from the forecourt in front of it
+      // up the steps to the platform edge, clear of the pillars and of the camera mounted there
+      const [g0, g1] = E.gate;
+      const ys = way.filter((q, k) => k > 0 && q[1] >= E.face - 0.5 && q[1] <= E.face + 14).map((q) => q[1]);
+      const lo = Math.min(...ys);
+      const hi = Math.max(...ys);
+      const clearAt = (x) => WS.passClear(x, hi, x, lo, 'g', 0.95);
+      const cands = [];
+      for (let x = g0 + 0.9; x <= g1 - 0.9; x += 0.1) cands.push(x);
+      const best = cands.filter(clearAt).sort((a, b) => Math.abs(a - E.x) - Math.abs(b - E.x))[0];
+      if (best != null) for (const q of way) if (q[1] >= lo - 0.01 && q[1] <= hi + 0.01) q[0] = best;
+    }
     const end = E.path[E.path.length - 1];
     if (E.style === 'halt') {
       // Booking window, then over the foot crossing that starts at the forecourt
@@ -252,6 +270,28 @@ function genericJourneys(journeys) {
 /** Nashik Road: holding areas, exit walkway to PF-1, forecourt crossings and circuits. */
 function nashikJourneys(journeys) {
   const exitPts = WALKS[0].pts;
+  /**
+   * The exit walkway's end onto Platform 1: down it at walkway level, up the slope onto the
+   * platform's Mumbai end (SiteBuilder: x 213 → 204 over y 249–257), then along Platform 1 between
+   * FOB-3's ramp and the PF-1 buildings (1 m clear of each, single file) to the shelter lane.
+   */
+  const WALK_LANE_Y = exitPts[2][1] - 1.1 / KY;
+  const slopeH = (x) => 0.16 + ((213 - Math.min(213, Math.max(204, x))) / 9) * (PH - 0.16);
+  const ontoPf1 = [
+    // Along the walkway 1.1 m off its centre line, clear of the CCTV poles at the exits' corners
+    ...exitPts.slice(2, 3).map(([x]) => /** @type {[number, number, number, number]} */ ([x, WALK_LANE_Y, 0.16, 1])),
+    // Down the walkway's east side to the slope's low end, then west up the slope
+    [212.6, 260, 0.16, 1.2],
+    [212.6, 253.5, slopeH(212.6), 1.2],
+    [204, 253.5, PH, 1],
+    // Along Platform 1 midway between the post-office block and the CCTV pole (1 m from each),
+    // past the end canopy's column, then between FOB-3's stair (0.6 m) and the RPF / washroom
+    // blocks (0.8 m), past the CCTV poles at the stair's feet, onto the shelter lane
+    [189, 253.5, PH, 1],
+    [184, 254, PH, 0.8],
+    [136, 254, PH, 0.8],
+    [129, 250.5, PH, 1.2],
+  ];
   for (const [z, ex, xx] of [
     ['HA1', 280, 325],
     ['HA2', 380, 420],
@@ -264,11 +304,10 @@ function nashikJourneys(journeys) {
         [ex, 430, 0.1],
         [(x0 + x1) / 2, 396, 0.1],
         [xx, 360, 0.1],
-        [xx, 348, 0.12],
-        [xx, 341, 0.16],
-        ...exitPts.slice(2).map(([x, y]) => /** @type {[number, number, number]} */ ([x, y, 0.16])),
-        [204, 250, PH],
-        [160, 250, PH],
+        // Down the exit beside the CCTV pole at its corner (1.4 m off it), then west
+        [xx + 1.4, 348, 0.12, 1],
+        [xx + 1.4, WALK_LANE_Y, 0.16, 1],
+        ...ontoPf1,
       ],
       col: AREA_COLORS.WALK,
       n: 2,
@@ -287,11 +326,10 @@ function nashikJourneys(journeys) {
         [x0 + 8, 382, 0.1],
         [xx, 370, 0.1],
         [xx, 360, 0.1],
-        [xx, 348, 0.12],
-        [xx, 341, 0.16],
-        ...exitPts.slice(2).map(([x, y]) => /** @type {[number, number, number]} */ ([x, y, 0.16])),
-        [204, 250, PH],
-        [160, 250, PH],
+        // Down the exit beside the CCTV pole at its corner (1.4 m off it), then west
+        [xx + 1.4, 348, 0.12, 1],
+        [xx + 1.4, WALK_LANE_Y, 0.16, 1],
+        ...ontoPf1,
       ],
       col: AREA_COLORS.HA,
       n: 10,
@@ -331,6 +369,37 @@ function nashikJourneys(journeys) {
     ],
   ]) {
     journeys.push({ pts: /** @type {[number, number, number][]} */ (pts), col: AREA_COLORS.FRONT, n, back: 1 });
+  }
+}
+
+/**
+ * Nashik Road's hand-laid walks: where a walking line passes a pole or column (a camera pole in a
+ * forecourt or on a walkway), shift that stretch sideways just clear of it.
+ */
+function nudgeNashik(journeys) {
+  const OS = OBSTACLE_SPACE;
+  for (const j of journeys) {
+    if (j.col === 0x7c3aed) continue; // FOB stairs and decks
+    const pts = j.pts;
+    const lvl = (h) => (Math.abs(h - PH) < 0.15 ? 'p' : h < 0.6 ? 'g' : null);
+    for (let i = 1; i < pts.length; i++) {
+      const a = pts[i - 1];
+      const b = pts[i];
+      const L = lvl(a[2]);
+      if (!L || L !== lvl(b[2]) || OS.passClear(a[0], a[1], b[0], b[1], L, 0.75)) continue;
+      const alongY = Math.abs(b[1] - a[1]) * KY >= Math.abs(b[0] - a[0]);
+      for (const d of [0.8, -0.8, 1.6, -1.6]) {
+        const [ax, ay, bx, by] = alongY ? [a[0] + d, a[1], b[0] + d, b[1]] : [a[0], a[1] + d / KY, b[0], b[1] + d / KY];
+        if (!OS.passClear(ax, ay, bx, by, L, 0.75) || (L === 'p' && !OS.passClearAll(ax, ay, bx, by, L, 0.4))) continue;
+        const prev = pts[i - 2];
+        const next = pts[i + 1];
+        if (prev && lvl(prev[2]) === L && !OS.passClear(prev[0], prev[1], ax, ay, L, 0.3)) continue;
+        if (next && lvl(next[2]) === L && !OS.passClear(bx, by, next[0], next[1], L, 0.3)) continue;
+        pts[i - 1] = [ax, ay, ...a.slice(2)];
+        pts[i] = [bx, by, ...b.slice(2)];
+        break;
+      }
+    }
   }
 }
 

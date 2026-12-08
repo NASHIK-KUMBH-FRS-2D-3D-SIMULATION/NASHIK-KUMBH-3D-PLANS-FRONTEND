@@ -1037,3 +1037,33 @@ position).
   walkers clear of obstacles and off the tracks except on a crossing deck, every dense-crowd place
   standable, nobody past the yellow line unless reported, everyone standing on a real floor of the
   3D model (ray-cast), waiting at a crossing while a train is there; Nashik Road's crowd unchanged.
+
+## 2026-12-08 (2) — End-to-end check of all five stations: nobody on roofs, under trains or in the floor
+
+Every person in every station was followed for several minutes of simulated time with the real
+train timetable running (every 0.5 s: the floor under their feet ray-cast against the 3D model,
+whether it is a roof, a train or a real walking surface, headroom, and how they move). Result: at
+all five stations nobody stands or walks on a roof, inside or under a train, below a floor or
+through a gap; the few remaining contacts are single-frame brushes at stair feet. Platform edges
+follow Indian Railways practice already in the model (coping 1.675 m from track centre, 0.84 m
+platform, 1.8 m yellow line, 1 in 6 end ramps; LHB coach 3.24 m wide, about 55 mm gap).
+
+- **Nashik Road**
+  - The way from the holding areas down the exit walkway onto Platform 1 now walks beside (not
+    through) the CCTV poles at the walkway corners, goes up the slope through an opening in the
+    platform-end railing (it used to pass through the railing), and along Platform 1 between the
+    post-office / RPF / washroom blocks and FOB-3's stair, clear of the stair-foot CCTV poles.
+  - The post office's red letter box is now a flat wall-mounted box (it stood 0.5 m out into the
+    walking lane).
+  - The end canopy that stood at the escalator foot is removed; coach-position boards are not hung
+    inside stair openings; people on FOB-2's deck stay out of the new building; escalator walks keep
+    off the handrails.
+  - Waiting passengers and the dense crowd stand clear of benches, stalls, columns and poles on the
+    platforms and of the CCTV poles in the holding areas and forecourt.
+- **Foot crossings** (Kherwadi, Kasbe Sukene): people wait while a train is at the crossing or will
+  reach it within 20 s; after a minute or so some give up and go back the way they came. Kasbe
+  Sukene's express timing moved so the crossing is not blocked for minutes at a time.
+- **Movement**: walkers take corners on a short straight cut (they used to step backwards on the
+  inside of a turn), turn round on the spot at a lane end (they used to slide across the lane),
+  and ease onto a new walk no faster than a slow walk. Platform walking lanes are at most 1.2 m wide
+  so coach-board poles no longer break them into short pieces.

@@ -2,11 +2,11 @@ import { BAND, cy, KY, LANE, MAIN_LINES_Y } from '../../../data/frame.js';
 import { FOBS } from '../../../data/fobs.js';
 import { SAFETY_LINE_M, TRACK_FACES } from '../../../data/platformEdges.js';
 import { AREAS, BLDS, PLATS, ROADS, YARD_TRACKS } from '../../../data/site.js';
-import { CROSSINGS, ENTRANCE, PLATFORM_LEVEL_M, shelterSegments } from '../../../data/structures.js';
+import { CROSSINGS, ENTRANCE, PF1_BLOCKS, PLATFORM_LEVEL_M, POST_PF1, shelterSegments } from '../../../data/structures.js';
 import { STATION_ID } from '../../../data/station.js';
 import { PLAN } from '../../../domain/plan.js';
 import { coachBoardSpots } from '../builders/CoachGuidanceBuilder.js';
-import { columnBoardXs } from '../builders/StationIdentityBuilder.js';
+import { columnBoardXs, endCanopies } from '../builders/StationIdentityBuilder.js';
 import { FURNITURE_OFFSET_M, lampPosts, nearCameraPoint, shelterFurniture } from '../builders/StationDetailBuilder.js';
 
 /**
@@ -71,29 +71,48 @@ function platformObstacles() {
   // Poles of the coach-position boards on the open stretches (under a roof they hang from it)
   for (const { spots } of coachBoardSpots(segs, nearCameraPoint)) for (const q of spots) if (!q.seg) out.push(around(q.x, q.poleY, 0.3, 0.3, 'board pole'));
   // Camera poles: a camera stands on a pole on the platform where nothing above carries it (no
-  // shelter roof or verandah over it), as CameraBuilder mounts it; FOB cameras are on the deck
+  // shelter roof or verandah over it), as CameraBuilder mounts it (a stair-foot camera too)
   const V0 = ENTRANCE?.verandah;
   const roofed = (x, y) => segs.some((g) => x >= g.x0 && x <= g.x1 && y >= g.y0 && y <= g.y1) || (V0 && x >= V0.x0 && x <= V0.x1 && y >= V0.y0 && y <= V0.y1);
   for (const p of PLAN.points) {
-    if (p.zone.startsWith('FOB') || !PLATS.some((q) => p.x >= q.x0 && p.x <= q.x1 && p.y >= q.y0 && p.y <= q.y1)) continue;
+    // On a FOB deck, indoors or on a lift wall the camera is not on a pole on the platform floor
+    const onDeck = FOBS.some((f) => p.x >= f.x - 4.5 && p.x <= f.x + 4.5 && p.y >= f.top - 0.5 && p.y <= f.bot + 0.5);
+    if (onDeck || /indoor|ceiling|lift wall/i.test(p.mount ?? '') || !PLATS.some((q) => p.x >= q.x0 && p.x <= q.x1 && p.y >= q.y0 && p.y <= q.y1)) continue;
     if (p.pole || !roofed(p.x, p.y)) out.push(around(p.x, p.y, 0.4, 0.4, 'camera'));
   }
-  // FOB stairs (FobBuilder: from the deck edge, 20 m towards +x or 24 m towards −x, across the
-  // band's middle ± 4 plan units) and the deck piers standing on the platforms
+  // FOB stairs, folded ramps, escalators and lift towers coming down onto the platforms, and the
+  // deck piers standing on them — the footprints FobBuilder draws
+  const trackYs = [...MAIN_LINES_Y, ...YARD_TRACKS.map((t) => t.y)];
   for (const f of FOBS) {
+    const x0 = f.x - 4;
+    const x1 = f.x + 4;
     for (const c of f.connectors) {
-      if (c.band === 'END' || c.kind !== 'stair' || !BAND[c.band]) continue;
-      const xs = c.side > 0 ? f.x + 4 : f.x - 4;
-      const xe = xs + c.side * (c.length || (c.side > 0 ? 20 : 24));
-      const [a0, a1] = c.y0 != null ? [c.y0, c.y1] : [cy(c.band) - 4, cy(c.band) + 4];
-      out.push({ x0: Math.min(xs, xe) - 0.6, x1: Math.max(xs, xe) + 0.6, y0: a0 - 0.6 / KY, y1: a1 + 0.6 / KY, kind: 'stair' });
+      if (c.band === 'END' || c.kind === 'slope' || !BAND[c.band]) continue;
+      const box = (a, b, ya, yb) => out.push({ x0: Math.min(a, b) - 0.6, x1: Math.max(a, b) + 0.6, y0: ya - 0.6 / KY, y1: yb + 0.6 / KY, kind: c.kind === 'lift' ? 'lift' : c.kind === 'esc' ? 'escalator' : 'stair' });
+      if (c.kind === 'stair' || c.kind === 'framp') {
+        const xs = c.side > 0 ? x1 : x0;
+        const xe = xs + c.side * (c.kind === 'framp' ? 24 : c.length || (c.side > 0 ? 20 : 24));
+        const [a0, a1] = c.kind === 'stair' && c.y0 != null ? [c.y0, c.y1] : [cy(c.band) - 4, cy(c.band) + 4];
+        box(xs, xe, a0, a1);
+      } else if (c.kind === 'esc') box(x1, x1 + 29.2, c.y0, c.y1);
+      else if (c.kind === 'lift') {
+        const lx = c.side > 0 ? x1 : x0 - 8;
+        box(lx - 0.2, lx + 8.2, cy(c.band) - 4.75, cy(c.band) + 4.75);
+      }
     }
-    for (const p of PLATS) {
-      const y = (p.y0 + p.y1) / 2;
-      if (y < f.top || y > f.bot) continue;
-      for (const x of [f.x - 3.4, f.x + 3.4]) out.push(around(x, y, 0.8, 0.8, 'pier'));
+    const colYs =
+      STATION_ID === 'nashik'
+        ? [f.top + 2, f.bot - 2, 102, 170, 238, 30, 60, 290].filter((y) => y >= f.top && y <= f.bot && !(y > 106 && y < 138) && !(y > 202 && y < 234))
+        : [f.top + 2, f.bot - 2, ...PLATS.map((p) => (p.y0 + p.y1) / 2)].filter((y) => y >= f.top && y <= f.bot && trackYs.every((t) => Math.abs(t - y) > 10));
+    for (const y of colYs) {
+      if (!PLATS.some((p) => y >= p.y0 && y <= p.y1)) continue;
+      for (const x of [x0 + 0.6, x1 - 0.6]) out.push(around(x, y, 0.8, 0.8, 'pier'));
     }
   }
+  // Buildings standing on Platform 1 (Nashik Road: washrooms, RPF, post office)
+  for (const b of PF1_BLOCKS ?? []) out.push({ x0: b.x0, x1: b.x1, y0: b.y0, y1: b.y1, kind: 'pf building' });
+  // The post office's red letter box sticks out ~0.25 m from its platform face (StationIdentityBuilder)
+  if (POST_PF1) out.push({ x0: POST_PF1.x0 + 3.3, x1: POST_PF1.x0 + 3.9, y0: POST_PF1.y0 - 0.25 / KY, y1: POST_PF1.y0, kind: 'letter box' });
   // Cast-iron verandah columns along a heritage building's platform verandah (EntranceBuilder)
   const V = ENTRANCE?.verandah;
   if (V) {
@@ -101,8 +120,8 @@ function platformObstacles() {
     const n = Math.max(2, Math.round((V.x1 - V.x0) / 4.5));
     for (let i = 0; i <= n; i++) out.push(around(V.x0 + 0.4 + ((V.x1 - V.x0 - 0.8) * i) / n, yc, 0.35, 0.35, 'verandah column'));
   }
-  // Platform-end canopies (StationIdentityBuilder): a central column 8 m in from each end
-  for (const p of PLATS) for (const x of [p.x0 + 8, p.x1 - 8]) out.push(around(x, (p.y0 + p.y1) / 2, 0.5, 0.5, 'canopy column'));
+  // Platform-end canopies (StationIdentityBuilder): a central column near each platform end
+  for (const [x, y] of endCanopies()) out.push(around(x, y, 0.5, 0.5, 'canopy column'));
   // Foot-crossing notches (the landing and the ramp down to it)
   for (const n of CROSSINGS) out.push({ x0: Math.min(n.ramp[0], n.land[0]) - 0.3, x1: Math.max(n.ramp[1], n.land[1]) + 0.3, y0: n.y0 - 0.2 / KY, y1: n.y1 + 0.2 / KY, kind: 'crossing' });
   return out;
@@ -207,8 +226,8 @@ function build() {
 
   /**
    * Walking lanes along each platform: one each side of an island, one along the track side of the
-   * others; from 2.3 m off the track face (behind the yellow line and the tactile strip) towards the
-   * bench line, up to 1.8 m wide; the whole platform length, broken where something stands in it
+   * others; a body's width behind the yellow line, towards the bench line, up to 1.2 m wide (inside
+   * the coach-board poles); the whole platform length, broken where something stands in it
    * (FOB stairs and piers, a crossing notch). @returns {Record<string, Array<{ x0: number, x1: number, y: number, w: number }>>}
    */
   const lanes = () => {
@@ -223,7 +242,8 @@ function build() {
         const toColumns = Math.abs(yc - face) * KY;
         // Up to the stalls' / benches' inner edge (column line − 1.6 m − 0.95 m) with 0.4 m to spare
         const avail = toColumns - (FURNITURE_OFFSET_M + 0.95) - 0.4 - LANE_EDGE_M;
-        const w = Math.max(0.6, Math.min(1.8, avail));
+        // At most 1.2 m wide, so it stays inside the coach-board poles (3.9 m in from the edge)
+        const w = Math.max(0.6, Math.min(1.2, avail));
         const y = face + (dir * (LANE_EDGE_M + w / 2)) / KY;
         const half = w / 2 + 0.25;
         let runs = [[p.x0 + 4, p.x1 - 4]];
@@ -238,7 +258,7 @@ function build() {
   };
 
   /** Small things a walk can step round: poles, columns, pillars, posts. */
-  const SMALL = new Set(['camera', 'lamp', 'board pole', 'column', 'plinth', 'pier', 'verandah column', 'canopy column', 'gate pillar', 'porch column', 'canopy post', 'board post']);
+  const SMALL = new Set(['camera', 'letter box', 'lamp', 'board pole', 'column', 'plinth', 'pier', 'verandah column', 'canopy column', 'gate pillar', 'porch column', 'canopy post', 'board post']);
   const smallP = index(P_OBS.filter((o) => SMALL.has(o.kind)));
   const smallG = index(G_OBS.filter((o) => SMALL.has(o.kind)));
   /** A straight walk passes no pole, column or pillar on its level ('p' platform, 'g' ground). */
@@ -249,12 +269,51 @@ function build() {
     return true;
   };
 
+  /** A straight walk keeps r (m) off everything standing on its level (buildings and blocks too). */
+  const passClearAll = (ax, ay, bx, by, level, r = BODY_R) => {
+    const at = level === 'p' ? pAt : gAt;
+    const n = Math.max(1, Math.ceil(Math.hypot(bx - ax, (by - ay) * KY) / 0.25));
+    for (let i = 0; i <= n; i++) if (hits(at, ax + ((bx - ax) * i) / n, ay + ((by - ay) * i) / n, r)) return false;
+    return true;
+  };
+
   /** What stands in a lane band (for checks). */
   const blockers = (x0, x1, y, w) => P_OBS.filter((o) => !(o.y1 < y - (w / 2 + 0.25) / KY || o.y0 > y + (w / 2 + 0.25) / KY) && o.x1 > x0 && o.x0 < x1);
 
-  return { P_OBS, G_OBS, blockers, passClear, platformAt, edgeDist, clearOnPlatform, standOn, standOnGround, walkClear, lanes };
+  return { P_OBS, G_OBS, blockers, passClear, passClearAll, platformAt, edgeDist, clearOnPlatform, standOn, standOnGround, walkClear, lanes };
 }
 
-/** The walk space of the station shown (generated stations; null at Nashik Road, whose crowd is hand-tuned). */
-export const WALK_SPACE = STATION_ID === 'nashik' ? null : build();
+/**
+ * The stretch of a FOB deck (plan y, from 4 units in from its ends) people walk and stand on: not
+ * into a building the deck runs into (Nashik Road's FOB-2 into the new station building) and, at
+ * the generated stations, not past its outermost stairs (where a deck runs on with no way down).
+ * @returns {[number, number]}
+ */
+export function deckSpan(f) {
+  let ya = f.top + 4;
+  let yb = f.bot - 4;
+  for (const b of BLDS) {
+    if (f.x + 3 < b.x0 || f.x - 3 > b.x1) continue;
+    if (b.y0 > (ya + yb) / 2 && b.y0 < yb + 4) yb = Math.min(yb, b.y0 - 1.5);
+    if (b.y1 < (ya + yb) / 2 && b.y1 > ya - 4) ya = Math.max(ya, b.y1 + 1.5);
+  }
+  if (STATION_ID !== 'nashik') {
+    // Stair landings across the deck: the band middles of the stairs and the end stairs
+    const ys = f.connectors.map((c) => (c.y0 != null ? (c.y0 + c.y1) / 2 : BAND[c.band] ? cy(c.band) : null)).filter((y) => y != null);
+    if (ys.length) {
+      ya = Math.max(ya, Math.min(...ys) - 5);
+      yb = Math.min(yb, Math.max(...ys) + 5);
+    }
+  }
+  return [ya, yb];
+}
+
+/** What stands where at the station shown (every station): obstacle checks for placing people. */
+export const OBSTACLE_SPACE = build();
+/**
+ * The walk space that drives the generated stations' crowd (lanes, ways in, waiting places); null
+ * at Nashik Road, whose routes are hand-tuned (it still uses OBSTACLE_SPACE to keep people out of
+ * the furniture).
+ */
+export const WALK_SPACE = STATION_ID === 'nashik' ? null : OBSTACLE_SPACE;
 export { END_RAMP };

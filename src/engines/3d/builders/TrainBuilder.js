@@ -470,11 +470,12 @@ export function buildTrains({ groups, materials }) {
    * Where each train is now and will be over the next half-minute, for people at a foot
    * crossing: per train the plan y of its track and the stretch of line its body sweeps from now
    * until WARN_S seconds on (braking in, standing, pulling out), worked out from the same run as
-   * the model draws. Nobody starts across while a train will be there in that time; crossing takes
-   * about 20 s at a slow walk. WARN_S is an assumption, not a measured rule.
+   * the model draws. Nobody starts down onto a crossing while a train will be there in that time;
+   * from there, getting clear of the far track takes about 15–18 s at a slow walk. WARN_S is an
+   * assumption, not a measured rule.
    * @returns {Array<{ y: number, x0: number, x1: number, body: [number, number] | null }>}
    */
-  const WARN_S = 30;
+  const WARN_S = 20;
   const DUR = { approach: APPROACH_S, dwell: DWELL_S, depart: DEPART_S };
   const NEXT = { approach: 'dwell', dwell: 'depart', depart: null };
   /** Head x of a run `dt` seconds after the last update (null: not in the scene then). */
