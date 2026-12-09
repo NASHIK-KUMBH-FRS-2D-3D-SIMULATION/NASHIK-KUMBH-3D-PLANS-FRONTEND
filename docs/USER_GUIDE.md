@@ -611,7 +611,7 @@ These reset on a refresh by design. Your sign-in, station and 2D/3D view are kep
 Menu → **Details** → **Export CSV** (spreadsheet) or **Print / PDF**. For crowd results, use the print icon in the simulation panel.
 
 #### Why do some numbers say "planned design"?
-Nasik Road is based on the preliminary survey. Devlali and Kherwadi follow their site surveys of 09-12-2026: every bullet, dome and PTZ camera is one the survey lists, and the layout (platforms, FOBs, holding area, parking, approaches) is drawn from the survey sketch, with positions to be confirmed at site. Odha and Kasbe Sukene are a planned design until their survey is done.
+Nasik Road is based on the preliminary survey. Devlali, Odha and Kherwadi follow their site surveys of 09-12-2026: every bullet, dome and PTZ camera is one the survey lists, and the layout (platforms, FOBs, holding area, parking, approaches) is drawn from the survey sketch, with positions to be confirmed at site. Kasbe Sukene is a planned design until its survey is done.
 
 #### I am on a shared computer.
 Sign out when you finish (your initials at the top right → **Sign out**). The app otherwise keeps you signed in.

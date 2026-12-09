@@ -1110,3 +1110,29 @@ OSM / imagery frame and are to be confirmed at site. The 4K analytics cameras st
   say when a station's cameras come from a site survey.
 - AutoCAD: `Devlali_CCTV_Plan` and `Kherwadi_CCTV_Plan` (.dxf / .pdf) regenerated, 12 A1 sheets
   each; `cad/data/devlali.json` and `kherwadi.json` re-exported.
+
+## 2026-12-09 (2) — Odha rebuilt from its site survey
+
+Odha now follows its CCTV site survey (sketch + camera list, received 09-12-2026), in the same way as
+Devlali and Kherwadi: 2D and 3D layout, camera plan with one survey line per item (13 lines, all
+drawn = surveyed), Details tables and the AutoCAD plan.
+
+- **Odha** (88 bullet, 23 dome, 102 PTZ; 56 GI poles, 60 JBs)
+  - Platform 1 650 m on the PF-1 line (16 bullet); the PF-2 / PF-3 island 650 m between the Down
+    main and a new PF-3 line (24 bullet, 12 on each face), in place of the old Platform 2.
+  - FOB-1 at the Manmad end (14 bullet) and FOB-2 beside the station building (14 bullet), each
+    with stairs to both platforms and down to the far side; FOB-1 also to the station side.
+  - Waiting hall (2 dome); entry & exit at the forecourt (entry 4 bullet + 1 PTZ, exit 4 bullet + 1
+    PTZ) and 1 dome inside the entry arch; holding area 200 m behind the station, 20 dome.
+  - Approaches every ≈200 m: PF-1 and PF-3 → Manmad 4300 m (22 poles each: 40 PTZ + 4 bullet, the
+    bullets on the two poles nearest the station), PF-1 → Nashik 1000 m and PF-3 → Nashik 1050 m
+    (5 poles each: 10 PTZ + 2 bullet). The plan now spans −5000 … +1150 m.
+  - The PF-3 side entry moved beyond the new PF-3 line; the siding south of the Down main stays.
+- **3D**: the opening whole-station view of the generated stations now frames the station itself
+  (platforms, buildings, forecourts, parking, holding area) instead of a fixed box, so stations with
+  kilometres of approach track open on the platforms.
+- **LOA variance** (updated): with three surveyed stations the four smaller stations need 66 more
+  bullets, 60 more domes and 63 more PTZ than the LOA has left after Nashik Road; 4K analytics stay
+  inside (42 of 43). GI poles: 233 against 161 in Sch-A 13.
+- AutoCAD: `Odha_CCTV_Plan` (.dxf / .pdf) regenerated, 23 A1 sheets (key plan 1:10000, 20 detail
+  sheets at 1:500, schedules); `cad/data/odha.json` re-exported.

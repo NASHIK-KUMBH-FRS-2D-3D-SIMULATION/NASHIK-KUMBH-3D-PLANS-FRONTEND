@@ -9,7 +9,7 @@ One plan per station in `plans/`, each as:
 |---|---|---|---|---|
 | Nasik Road | 10 | 269 / 31 / 36 / 55 = 391 | 100 | 122 |
 | Devlali (site survey 09-12-2026) | 12 | 105 / 31 / 60 / 16 = 212 | 32 | 67 |
-| Odha | 4 | 56 / 3 / 7 / 8 = 74 | 18 | 24 |
+| Odha (site survey 09-12-2026) | 23 | 88 / 23 / 102 / 10 = 223 | 56 | 60 |
 | Kherwadi (site survey 09-12-2026) | 12 | 98 / 14 / 36 / 12 = 160 | 28 | 51 |
 | Kasbe Sukene | 4 | 48 / 1 / 8 / 4 = 61 | 17 | 22 |
 
@@ -73,4 +73,4 @@ pip install ezdxf pymupdf                     # once
 python3 scripts/cad/make_cad.py               # -> cad/plans/*.dxf and *.pdf
 ```
 
-The quantities come from the same planning model as the app, and the camera / JB / joint counts in each DXF match it exactly. At Devlali and Kherwadi every bullet, dome and PTZ camera is one the site survey of 09-12-2026 lists, and the layout follows the survey sketch (note 10 on each sheet); the 4K analytics cameras are planned. Positions are planning positions and should be confirmed by a joint site survey. At Nasik Road the cross-track offsets follow the surveyed station frame, so track-to-platform-edge distances there are not dimensioned. At the other four stations the platform edge is 1.676 m from track centre (IRSOD coping, nominally 1.675 m).
+The quantities come from the same planning model as the app, and the camera / JB / joint counts in each DXF match it exactly. At Devlali, Odha and Kherwadi every bullet, dome and PTZ camera is one the site survey of 09-12-2026 lists, and the layout follows the survey sketch (note 10 on each sheet); the 4K analytics cameras are planned. Positions are planning positions and should be confirmed by a joint site survey. At Nasik Road the cross-track offsets follow the surveyed station frame, so track-to-platform-edge distances there are not dimensioned. At the other four stations the platform edge is 1.676 m from track centre (IRSOD coping, nominally 1.675 m).

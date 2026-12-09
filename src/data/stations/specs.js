@@ -4,12 +4,12 @@
  * Frame (all four): x = chainage (m) from the station building, + towards Devlali / Mumbai; v = metres
  * across the line, + towards the station building.
  *
- * Devlali and Kherwadi follow their CCTV site surveys of 09-12-2026 (layout and every bullet / dome /
- * PTZ camera; see the notes above DEVLALI and KHERWADI). Odha and Kasbe Sukene are measured from OpenStreetMap (rail
- * ways, station nodes, level crossings; 2026-12-03) and Esri World Imagery: track positions along and
- * across the line follow OSM; platforms, footbridges, buildings and forecourts are read off the
- * imagery (OSM has none mapped at these stations) — VISUAL PLACEMENT, confirm at site. Their cameras
- * are a planned design.
+ * Devlali, Odha and Kherwadi follow their CCTV site surveys of 09-12-2026 (layout and every bullet /
+ * dome / PTZ camera; see the notes above DEVLALI, ODHA and KHERWADI). Kasbe Sukene is measured from
+ * OpenStreetMap (rail ways, station nodes, level crossings; 2026-12-03) and Esri World Imagery: track
+ * positions along and across the line follow OSM; platforms, footbridges, buildings and forecourts are read off the
+ * imagery (OSM has none mapped there) — VISUAL PLACEMENT, confirm at site. Its cameras are a planned
+ * design.
  */
 
 const ZC = {
@@ -443,91 +443,235 @@ export const DEVLALI = {
   ],
 };
 
+/**
+ * Odha, as the CCTV site survey (sketch + camera list, SNR team, received 09-12-2026) found it:
+ * Platform 1 on the station-building side, the PF-2 / PF-3 island on the far side, two FOBs (FOB-1
+ * at the Manmad end, FOB-2 beside the station building), the waiting hall, the entry / exit
+ * forecourt at the Mumbai end of the building, a holding area behind the station, and the long
+ * track approaches (yards towards Manmad).
+ *
+ * Lengths from the survey list: PF-1 650 m, PF-2 / PF-3 island 650 m, holding area 200 m;
+ * approaches PF-1 and PF-3 → Manmad 4300 m (4100 m on the sketch), PF-1 → Nashik 1000 m, PF-3 →
+ * Nashik 1050 m, poles every ≈200 m. The station building, forecourt, Station Road and the siding
+ * south of the Down main stay where OSM / imagery put them; the island replaces the old
+ * Platform 2, on a new PF-3 line. VISUAL PLACEMENT, confirm at site; every bullet, dome and PTZ
+ * camera is a surveyed one (ODHA_SURVEY below).
+ */
+const OD_SRC = 'Site survey 09-12-2026 (sketch + camera list) over OSM rail ways + Esri World Imagery (2026-12-03); positions: visual placement';
+const OD = { pf1: [-620, 30], isl: [-620, 30], fob1: -560, fob2: -25 };
+const OHA = { x0: -170, x1: 30, v0: 36, v1: 84 };
+
+/**
+ * Approach poles every ≈200 m to the station limit. `bulletPoles`: the poles nearest the station
+ * that carry 2 bullets (back-to-back); every other pole carries 2 PTZ (one each way). `ptzAll`: PTZ
+ * on every pole (the bullets ride on the first ones).
+ */
+const odApproach = (z, label, v, from, len, n, { bulletPoles, ptzAll }, item, count) => ({
+  item,
+  count,
+  z,
+  label,
+  v,
+  pole: true,
+  mount: 'GI pole, 8 m',
+  points: Array.from({ length: n }, (_, i) => {
+    const withB = i < bulletPoles;
+    const ptz = ptzAll || !withB;
+    return {
+      x: Math.round(from + (len * (i + 1)) / n),
+      label: `${label} pole ${i + 1}${i === n - 1 ? ' (station limit)' : ''}`,
+      ...(withB ? { b: [0, 180] } : {}),
+      ...(ptz ? { p: 2 } : {}),
+    };
+  }),
+});
+
+const odDeck = (fob, x, vEnd) => [
+  { x, v: vEnd, label: `${fob} deck: station-side end` },
+  { x, v: -1, label: `${fob} deck over Platform 1` },
+  { x, v: -12, label: `${fob} deck over the PF-1 line / Up main` },
+  { x, v: -21, label: `${fob} deck over the Down main` },
+  { x, v: -32, label: `${fob} deck over Platform 2 / 3` },
+  { x, v: -42, label: `${fob} deck over the PF-3 line` },
+  { x, v: -50, label: `${fob} deck: far-side end` },
+];
+
+const ODHA_SURVEY = {
+  date: '2026-12-09',
+  note: 'Site survey 09-12-2026.',
+  groups: [
+    // ---- platforms ----
+    {
+      item: 'Platform 1 (650 m): 16 bullet',
+      count: { B: 16 },
+      z: 'PF1',
+      lane: 'cam1',
+      b: [0, 180],
+      mount: 'Platform shelter column',
+      points: [-605, -515, -430, -345, -260, -175, -90, 15].map((x, i) => ({ x, label: `Platform 1 column ${i + 1}` })),
+    },
+    {
+      item: 'Platform 2 & 3 (650 m): 24 bullet — Platform 2 face, 12',
+      count: { B: 12 },
+      z: 'PF23',
+      lane: 'cam2',
+      b: [0, 180],
+      mount: 'Platform shelter column',
+      points: [-600, -480, -360, -240, -120, 0].map((x, i) => ({ x, label: `Platform 2 column ${i + 1}` })),
+    },
+    {
+      item: 'Platform 2 & 3 (650 m): 24 bullet — Platform 3 face, 12',
+      count: { B: 12 },
+      z: 'PF23',
+      lane: 'cam3',
+      b: [0, 180],
+      mount: 'Platform shelter column',
+      points: [-600, -480, -360, -240, -120, 0].map((x, i) => ({ x, label: `Platform 3 column ${i + 1}` })),
+    },
+    // ---- foot over bridges: 14 bullets each ----
+    { item: 'FOB-1: 14 bullet (10 + 4 on the sketch)', count: { B: 14 }, z: 'FOB1', b: [90, 270], mount: 'FOB roof truss', points: odDeck('FOB-1', OD.fob1, 8) },
+    { item: 'FOB-2: 14 bullet', count: { B: 14 }, z: 'FOB2', b: [90, 270], mount: 'FOB roof truss', points: odDeck('FOB-2', OD.fob2, 5) },
+    // ---- station building, entry & exit ----
+    {
+      item: 'Waiting hall: 2 dome',
+      count: { D: 2 },
+      z: 'STN',
+      d: 1,
+      mount: 'Ceiling (indoor)',
+      points: [
+        { x: 6, v: 8, label: 'Waiting hall (Manmad end)' },
+        { x: 16, v: 8, label: 'Waiting hall (Mumbai end)' },
+      ],
+    },
+    {
+      item: 'Entry & exit: 10 camera (entry 4 bullet + 1 PTZ, exit 4 bullet + 1 PTZ)',
+      count: { B: 8, P: 2 },
+      z: 'ENT1',
+      pole: true,
+      mount: 'GI pole, 5 m',
+      points: [
+        { x: 30, v: 18, b: [0, 90, 180, 270], p: 1, label: 'Entry (4 bullet + PTZ)' },
+        { x: 55, v: 18, b: [0, 90, 180, 270], p: 1, label: 'Exit (4 bullet + PTZ)' },
+      ],
+    },
+    { item: 'Entry: 1 dome (on the sketch)', count: { D: 1 }, z: 'ENT1', d: 1, mount: 'Entry arch, inside', points: [{ x: 30, v: 6, label: 'Entry gate, inside the arch' }] },
+    // ---- holding area: 20 domes (10 × 2) ----
+    {
+      item: 'Holding area (200 m): 20 camera (dome)',
+      count: { D: 20 },
+      z: 'HA1',
+      d: 1,
+      mount: 'Holding-area shed column',
+      points: Array.from({ length: 20 }, (_, i) => ({ x: OHA.x0 + 10 + (i % 10) * 20, v: OHA.v0 + 12 + Math.floor(i / 10) * 24, label: `Holding area bay ${i + 1}` })),
+    },
+    // ---- track approaches (station limits) ----
+    odApproach('APM', 'PF-1 line towards Manmad', -2.5, OD.pf1[0], -4300, 22, { bulletPoles: 2 }, 'PF-1 towards Manmad (4300 m; 4100 m on the sketch): 22 pole, 40 PTZ + 4 bullet', { B: 4, P: 40 }),
+    odApproach('APM', 'PF-3 line towards Manmad', -45, OD.isl[0], -4300, 22, { bulletPoles: 2 }, 'PF-3 towards Manmad (4300 m): 22 pole, 40 PTZ + 4 bullet', { B: 4, P: 40 }),
+    odApproach('APD', 'PF-1 line towards Nashik', -2.5, OD.pf1[1], 1000, 5, { bulletPoles: 1, ptzAll: true }, 'PF-1 towards Nashik (1000 m): 5 pole, 10 PTZ + 2 bullet', { B: 2, P: 10 }),
+    // Between the Down main and the PF-3 line, clear of the siding that leaves the Down main at 370 m
+    odApproach('APD', 'PF-3 line towards Nashik', -32, OD.isl[1], 1050, 5, { bulletPoles: 1, ptzAll: true }, 'PF-3 towards Nashik (1050 m): 5 pole, 10 PTZ + 2 bullet', { B: 2, P: 10 }),
+  ],
+};
+
 export const ODHA = {
   halls: 1,
   id: 'odha',
   ends: ['← KHERWADI / MANMAD (north-east)', 'NASHIK ROAD / MUMBAI (south-west) →'],
-  sources: SRC,
-  world: [-620, 620],
+  sources: OD_SRC,
+  world: [-5000, 1150],
+  survey: ODHA_SURVEY,
   tracks: [
-    { v: -8, main: true, name: 'PF-1 loop', x0: -430, x1: 230 },
+    { v: -8, main: true, name: 'PF-1 line' },
     { v: -16, main: true, name: 'Up main' },
     { v: -25, main: true, name: 'Down main (PF-2 line)' },
+    { v: -39, main: true, name: 'PF-3 line' },
   ],
   links: [
-    { z: 'APM', from: [-480, -16], to: [-430, -8] },
-    { z: 'APD', from: [230, -8], to: [280, -16] },
     // Siding leaving south from the Down main (OSM 677322804)
     { z: 'APD', from: [370, -25], to: [450, -40] },
     { z: 'APD', pts: [[450, -40], [500, -58], [545, -85], [580, -115]] },
   ],
   platforms: [
-    { slot: 'PF1', name: 'Platform 1', nameHi: PF_HI(1), x0: -250, x1: 90, v0: -5, v1: 3, shelter: [-130, -5] },
-    { slot: 'PF4', name: 'Platform 2', nameHi: PF_HI(2), x0: -250, x1: 80, v0: -34, v1: -28, shelter: [-120, 40] },
+    { slot: 'PF1', name: 'Platform 1', nameHi: PF_HI(1), x0: OD.pf1[0], x1: OD.pf1[1], v0: -6.5, v1: 3, shelter: [-600, 10] },
+    { slot: 'PF23', name: 'Platform 2 & 3 (island)', nameHi: PF_HI('2 / 3'), faceNames: ['Platform 3', 'Platform 2'], x0: OD.isl[0], x1: OD.isl[1], v0: -37.5, v1: -26.5, shelter: [-600, 10] },
   ],
   fobs: [
     {
       id: 'FOB1',
-      x: -25,
-      vTop: -38,
+      x: OD.fob1,
+      vTop: -52,
+      vBot: 11,
+      ends: ['Far side (PF-3), stairs down', 'Station side, stairs down by the PP board'],
+      connectors: [['stair', 'PF1', 1], ['stair', 'ISL', 1], ['stair', 'END', 1, 6, 11], ['stair', 'END', 1, -52, -47]],
+      kind: 'Stair bridge across all lines (Manmad end)',
+      ofc: 'OF-03',
+    },
+    {
+      id: 'FOB2',
+      x: OD.fob2,
+      vTop: -52,
       vBot: 5,
-      ends: ['Platform 2 side, stairs down', 'Platform 1 / station building'],
-      connectors: [['stair', 'PF1', -1], ['stair', 'PF4', -1], ['stair', 'END', 1, -38, -35]],
-      kind: 'Stair bridge between the platforms',
+      ends: ['Far side (PF-3), stairs down', 'Platform 1 / station building'],
+      connectors: [['stair', 'PF1', -1], ['stair', 'ISL', -1], ['stair', 'END', 1, -52, -47]],
+      kind: 'Stair bridge beside the station building',
       ofc: 'OF-02',
     },
   ],
   // Small flat-roofed booking office behind PF-1 (imagery x 0…22); the forecourt opens beside it at
-  // the Mumbai end, where Station Road comes in from the north, and people walk through an entry gate
-  // straight onto the platform (no concourse)
-  buildings: [{ z: 'STN', n: 'Station building · booking office & waiting room', x0: 0, x1: 22, v0: 4, v1: 11.5, h: 4.5, indoor: true }],
+  // the Mumbai end, where Station Road comes in from the north (survey: entry & exit there)
+  buildings: [{ z: 'STN', n: 'Station building · booking office & waiting hall', x0: 0, x1: 22, v0: 4, v1: 11.5, h: 4.5, indoor: true }],
   entrance: { style: 'gateway', gate: [27, 33], from: 26 },
   areas: [
-    { id: 'ENT1', x0: 22, x1: 62, v0: 4, v1: 26, kind: 'pave', label: 'STATION FORECOURT', cams: 'ptz' },
-    { id: 'PRK', x0: 62, x1: 100, v0: 6, v1: 26, kind: 'park', label: 'PARKING', cams: 'pole' },
-    { id: 'EAST', x0: -60, x1: 10, v0: -48, v1: -38, kind: 'pave', label: 'PF-2 SIDE ENTRY', cams: 'pole' },
+    { id: 'ENT1', x0: 22, x1: 62, v0: 4, v1: 26, kind: 'pave', label: 'ENTRY / EXIT FORECOURT' },
+    { id: 'PRK', x0: 62, x1: 100, v0: 6, v1: 26, kind: 'park', label: 'PARKING' },
+    { id: 'EAST', x0: -60, x1: 10, v0: -60, v1: -46, kind: 'pave', label: 'PF-3 SIDE ENTRY' },
+    { id: 'HA1', x0: OHA.x0, x1: OHA.x1, v0: OHA.v0, v1: OHA.v1, kind: 'pave', label: 'HOLDING AREA' },
   ],
+  walks: [{ z: ['HA1', 'ENT1'], k: 'two', pts: [[26, 36], [26, 26]], lab: 'HOLDING AREA → ENTRY' }],
   roads: [
     { x0: 41, x1: 47, v0: 26, v1: 92, name: 'STATION ROAD' },
-    { x0: -620, x1: 620, v0: 92, v1: 98, name: 'SH 30' },
-    { x0: -620, x1: 620, v0: -72, v1: -66, name: 'SOUTH ROAD' },
-  ],
-  approaches: [
-    { z: 'APM', label: 'Manmad-side approach', v: 6, x0: -275, x1: -575 },
-    { z: 'APD', label: 'Mumbai-side approach', v: 6, x0: 110, x1: 510 },
+    { x0: -5000, x1: 1150, v0: 92, v1: 98, name: 'SH 30' },
+    { x0: -5000, x1: 1150, v0: -72, v1: -66, name: 'SOUTH ROAD' },
   ],
   entries: [
     { z: 'ENT1', name: 'Entry gate onto Platform 1', x: 30, v: 5 },
-    { z: 'STN', name: 'Booking office window', x: 23, v: 8 },
-    { z: 'FOB1', name: 'FOB-1 stairs, Platform 2 side', x: -22, v: -37 },
+    { z: 'FOB2', name: 'FOB-2 far-side stairs', x: -11, v: -49.5 },
+    { z: 'HA1', name: 'Holding area entry gate', x: -70, v: 83 },
   ],
   gates: [
-    { id: 'G1', widthM: 6, name: 'Main entry · gate from the forecourt (Station Road)', side: 'Station side', zone: 'ENT1', x: 30, v: 8, use: 'both', inShare: 0.7, outShare: 0.65 },
-    { id: 'G2', widthM: 4, name: 'South side entry · FOB-1 stairs (Platform 2)', side: 'Far side', zone: 'EAST', x: -25, v: -38, use: 'both', inShare: 0.3, outShare: 0.35 },
+    { id: 'G1', widthM: 6, name: 'Main entry · gate from the forecourt (Station Road)', side: 'Station side', zone: 'ENT1', x: 30, v: 8, use: 'both', inShare: 0.55, outShare: 0.5 },
+    { id: 'G2', widthM: 4, name: 'Far side entry · FOB-2 stairs (PF-3 side)', side: 'Far side', zone: 'EAST', x: -11, v: -50, use: 'both', inShare: 0.3, outShare: 0.35 },
+    { id: 'G3', widthM: 8, name: 'Holding area entry (SH 30)', side: 'Station side', zone: 'HA1', x: -70, v: 84, use: 'in', inShare: 0.15, outShare: 0 },
+    { id: 'G4', widthM: 5, name: 'Exit · forecourt (Station Road)', side: 'Station side', zone: 'ENT1', x: 55, v: 22, use: 'out', inShare: 0, outShare: 0.15 },
   ],
   trains: [
-    { v: -8, via: -16, dir: 1, coaches: 12, stopX: -95, kind: 'mail', phase: 0, pf: 'PF1' },
-    { v: -25, dir: -1, coaches: 14, stopX: -85, kind: 'express', phase: 55, pf: 'PF4' },
+    { v: -8, dir: 1, coaches: 22, stopX: -295, kind: 'mail', phase: 0, pf: 'PF1' },
+    { v: -25, dir: -1, coaches: 22, stopX: -295, kind: 'express', phase: 55, pf: 'PF2' },
+    { v: -39, dir: 1, coaches: 18, stopX: -295, kind: 'emu', phase: 100, pf: 'PF3' },
     { v: -16, dir: 1, coaches: 40, stopX: null, kind: 'freight', phase: 30 },
   ],
   zones: [
-    zone('APM', 'Manmad-side approach', 'Station limit, PTZ at the far pole', [-620, -45, -255, 30]),
-    zone('STN', 'Station building', 'Booking office & waiting room'),
-    zone('ENT1', 'Station forecourt', 'Entry gate onto Platform 1, from Station Road'),
+    zone('APM', 'Manmad-side approaches & yards', 'PF-1 and PF-3 lines, 4300 m · 22 poles each', [-5000, -55, -625, 20]),
+    zone('FOB1', 'FOB-1', 'Stair bridge, Manmad end'),
+    zone('PF1', 'Platform 1', '650 m · PF-1 line'),
+    zone('PF23', 'Platform 2 & 3 (island)', '650 m · Down main / PF-3 line'),
+    zone('FOB2', 'FOB-2', 'Stair bridge beside the station building'),
+    zone('EAST', 'PF-3 side entry', 'From the south road, FOB-2 stairs', [-66, -66, 16, -53]),
+    zone('HA1', 'Holding area', 'Behind the station, 200 m'),
+    zone('STN', 'Station building', 'Booking office & waiting hall'),
+    zone('ENT1', 'Entry / exit forecourt', 'Entry gate onto Platform 1, exit to Station Road'),
     zone('PRK', 'Parking', 'Beside the forecourt'),
-    zone('PF1', 'Platform 1', '340 m · on the loop'),
-    zone('PF4', 'Platform 2', '330 m · Down main'),
-    zone('FOB1', 'FOB-1', 'Stair bridge between the platforms'),
-    zone('EAST', 'Platform 2 side entry', 'From the south road'),
-    zone('APD', 'Mumbai-side approach & siding', 'Station limit, PTZ at the far pole', [100, -45, 620, 30]),
+    zone('APD', 'Nashik-side approaches & siding', 'PF-1 line 1000 m · PF-3 line 1050 m', [105, -55, 1150, 20]),
   ],
   groups: GROUPS,
-  simAreas: SIM,
+  simAreas: { ...SIM, HA1: 'HALL', FOB2: 'FOB' },
   ofc: (LANE, CR, yv) => [
-    { id: 'OF-01', name: 'Platform 1 trench & forecourt', z: ['PF1', 'STN', 'ENT1', 'PRK'], segs: [[[CR.x, CR.y], [CR.x, LANE.ofc1]], [[-250, LANE.ofc1], [90, LANE.ofc1]], [[CR.x, CR.y], [CR.x, yv(16)], [100, yv(16)]]] },
-    { id: 'OF-02', name: 'FOB-1 riser, Platform 2 trench, south entry', z: ['FOB1', 'PF4', 'EAST'], segs: [[[-27, LANE.ofc1], [-27, yv(-43)]], [[-250, LANE.ofc4], [80, LANE.ofc4]]] },
-    { id: 'OF-03', name: 'Manmad-side approach', z: ['APM'], segs: [[[-250, LANE.ofc1], [-580, LANE.ofc1]]] },
-    { id: 'OF-04', name: 'Mumbai-side approach', z: ['APD'], segs: [[[90, LANE.ofc1], [520, LANE.ofc1]]] },
+    { id: 'OF-01', name: 'Platform 1 trench & forecourt', z: ['PF1', 'STN', 'ENT1', 'PRK'], segs: [[[CR.x, CR.y], [CR.x, LANE.ofc1]], [[OD.pf1[0], LANE.ofc1], [OD.pf1[1], LANE.ofc1]], [[CR.x, CR.y], [CR.x, yv(16)], [60, yv(16)]]] },
+    { id: 'OF-02', name: 'FOB-2 riser, island trench, PF-3 side entry', z: ['FOB2', 'PF23', 'EAST'], segs: [[[OD.fob2 + 2, LANE.ofc1], [OD.fob2 + 2, yv(-56)]], [[OD.isl[0], LANE.ofc23], [OD.isl[1], LANE.ofc23]]] },
+    { id: 'OF-03', name: 'FOB-1 riser', z: ['FOB1'], segs: [[[OD.fob1 + 2, LANE.ofc1], [OD.fob1 + 2, LANE.ofc23]]] },
+    { id: 'OF-04', name: 'Holding area', z: ['HA1'], segs: [[[CR.x, yv(16)], [24, yv(16)], [24, yv(60)], [OHA.x0 + 5, yv(60)]]] },
+    { id: 'OF-05', name: 'Manmad-side approaches', z: ['APM'], segs: [[[OD.pf1[0], LANE.ofc1], [-4930, LANE.ofc1]], [[OD.isl[0], LANE.ofc23], [-4930, LANE.ofc23]]] },
+    { id: 'OF-06', name: 'Nashik-side approaches', z: ['APD'], segs: [[[OD.pf1[1], LANE.ofc1], [1040, LANE.ofc1]], [[OD.isl[1], LANE.ofc23], [1090, LANE.ofc23]]] },
   ],
 };
 

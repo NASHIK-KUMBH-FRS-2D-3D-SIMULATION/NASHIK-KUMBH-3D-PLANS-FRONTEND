@@ -2,14 +2,14 @@ import { STATION_ID } from '../data/station.js';
 import { PACKS } from '../data/stations/packs.js';
 import { dirName } from './cameras.js';
 
-/** Date of the site survey a generated station's cameras come from (Devlali), or null. */
+/** Date of the site survey a generated station's cameras come from (Devlali, Odha, Kherwadi), or null. */
 const SURVEYED = PACKS[STATION_ID]?.meta.survey ?? null;
 const ddmmyyyy = (iso) => iso.split('-').reverse().join('-');
 
 /**
  * Highlighted note shown on every Details tab and print-out: Nashik Road's quantities come from
- * the preliminary survey, Devlali's cameras from its site survey; the other stations' are a
- * planned design (no site survey yet).
+ * the preliminary survey; Devlali's, Odha's and Kherwadi's cameras from their site surveys; Kasbe
+ * Sukene's are a planned design (no site survey yet).
  */
 export const SURVEY_NOTE = Object.freeze(
   SURVEYED

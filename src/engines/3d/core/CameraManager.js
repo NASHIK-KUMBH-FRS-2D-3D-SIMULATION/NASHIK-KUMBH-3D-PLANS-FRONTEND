@@ -1,7 +1,8 @@
 import CameraControls from 'camera-controls';
 import * as THREE from 'three';
 import { KY, WORLD } from '../../../data/frame.js';
-import { PLATS } from '../../../data/site.js';
+import { AREAS, BLDS, PLATS } from '../../../data/site.js';
+import { STATION_ID } from '../../../data/station.js';
 import { ZM } from '../../../data/zones.js';
 import { PH } from '../builders/helpers3d.js';
 
@@ -10,10 +11,18 @@ CameraControls.install({ THREE });
 const EYE = 1.7;
 
 /**
- * Whole station, end to end (parcel area to the far yards) and side to side (PF-4 back-side road to
- * the bus stand across Station Road), in metres: x along track, z across.
+ * Whole station, end to end and side to side, in metres: x along track, z across. Nashik Road: parcel
+ * area to the far yards, PF-4 back-side road to the bus stand across Station Road. The other stations:
+ * their platforms, buildings and areas (forecourts, parking, holding area) with a margin, so the view
+ * opens on the station itself and not on kilometres of approach track.
  */
-const OVERVIEW = { x0: -470, x1: 980, z0: -10, z1: 197, h: 12 };
+const OVERVIEW = (() => {
+  if (STATION_ID === 'nashik') return { x0: -470, x1: 980, z0: -10, z1: 197, h: 12 };
+  const boxes = [...PLATS.map((p) => [p.x0, p.y0, p.x1, p.y1]), ...BLDS.map((b) => [b.x0, b.y0, b.x1, b.y1]), ...AREAS.map((a) => [a[1], a[2], a[3], a[4]])];
+  const x0 = Math.min(...boxes.map((q) => q[0])) - 40;
+  const x1 = Math.max(...boxes.map((q) => q[2])) + 40;
+  return { x0, x1, z0: Math.min(...boxes.map((q) => q[1])) * KY - 10, z1: Math.max(...boxes.map((q) => q[3])) * KY + 10, h: 12 };
+})();
 
 function baseAt(x, y) {
   return PLATS.some((p) => x >= p.x0 && x <= p.x1 && y >= p.y0 && y <= p.y1) ? PH : 0;

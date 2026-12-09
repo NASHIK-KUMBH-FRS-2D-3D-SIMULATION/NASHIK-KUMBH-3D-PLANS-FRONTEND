@@ -4,9 +4,9 @@ import { PACKS } from './packs.js';
 /** Schedule A quantities left for the four stations after Nashik Road (LOA combined − Nashik plan). */
 const LOA_REMAINDER = { B: 273, D: 9, P: 143, F: 43 };
 /** Site surveys (09-12-2026): bullets, domes and PTZ each lists. */
-const SURVEYED = { devlali: { B: 105, D: 31, P: 60 }, kherwadi: { B: 98, D: 14, P: 36 } };
-/** Cameras the four stations need beyond the LOA remainder, all of it from the two site surveys. */
-const SHORTFALL = { B: 34, D: 40 };
+const SURVEYED = { devlali: { B: 105, D: 31, P: 60 }, odha: { B: 88, D: 23, P: 102 }, kherwadi: { B: 98, D: 14, P: 36 } };
+/** Cameras the four stations need beyond the LOA remainder, all of it from the three site surveys. */
+const SHORTFALL = { B: 66, D: 60, P: 63 };
 
 const count = (pack) =>
   pack.points.buildPoints().reduce(
@@ -27,13 +27,12 @@ describe('station packs (Devlali, Odha, Kherwadi, Kasbe Sukene)', () => {
 
   it('keeps the four stations within the LOA quantities left after Nashik Road, except what the site surveys add', () => {
     const total = Object.values(PACKS).map(count).reduce((a, c) => ({ B: a.B + c.B, D: a.D + c.D, P: a.P + c.P, F: a.F + c.F }));
-    for (const k of ['P', 'F']) expect(total[k], k).toBeLessThanOrEqual(LOA_REMAINDER[k]);
-    // Bullets and domes: the planned stations (Odha, Kasbe Sukene) stay inside what is left; the
-    // Devlali and Kherwadi surveys ask for more than the LOA has left. The shortfall is a reported
-    // LOA variance, kept here so a change to it is noticed.
-    for (const k of ['B', 'D']) {
-      const planned = ['odha', 'kasbe'].reduce((s, id) => s + count(PACKS[id])[k], 0);
-      expect(planned, k).toBeLessThanOrEqual(LOA_REMAINDER[k]);
+    expect(total.F, 'F').toBeLessThanOrEqual(LOA_REMAINDER.F);
+    // Bullets, domes and PTZ: the planned station (Kasbe Sukene) stays inside what is left; the
+    // Devlali, Odha and Kherwadi surveys ask for more than the LOA has left. The shortfall is a
+    // reported LOA variance, kept here so a change to it is noticed.
+    for (const k of ['B', 'D', 'P']) {
+      expect(count(PACKS.kasbe)[k], k).toBeLessThanOrEqual(LOA_REMAINDER[k]);
       expect(total[k] - LOA_REMAINDER[k], `${k} shortfall against the LOA`).toBe(SHORTFALL[k]);
     }
     // Every station has face-recognition cameras at its entries
