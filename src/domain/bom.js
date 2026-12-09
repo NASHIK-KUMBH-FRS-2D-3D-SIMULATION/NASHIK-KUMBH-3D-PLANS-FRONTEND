@@ -2,20 +2,20 @@ import { STATION_ID } from '../data/station.js';
 import { PACKS } from '../data/stations/packs.js';
 import { dirName } from './cameras.js';
 
-/** Date of the site survey a generated station's cameras come from (Devlali, Odha, Kherwadi), or null. */
+/** Date of the site survey a generated station's cameras come from (all four since 09-12-2026), or null. */
 const SURVEYED = PACKS[STATION_ID]?.meta.survey ?? null;
 const ddmmyyyy = (iso) => iso.split('-').reverse().join('-');
 
 /**
  * Highlighted note shown on every Details tab and print-out: Nashik Road's quantities come from
- * the preliminary survey; Devlali's, Odha's and Kherwadi's cameras from their site surveys; Kasbe
- * Sukene's are a planned design (no site survey yet).
+ * the preliminary survey; Devlali's, Odha's, Kherwadi's and Kasbe Sukene's cameras from their site
+ * surveys (the planned-design note stays for a station without one).
  */
 export const SURVEY_NOTE = Object.freeze(
   SURVEYED
     ? {
         title: `Note: camera counts are from the site survey of ${ddmmyyyy(SURVEYED)}.`,
-        text: `Every bullet, dome and PTZ camera at this station is one the site survey of ${ddmmyyyy(SURVEYED)} lists (sketch and camera list). Their positions are laid on the track layout from the sketch, OpenStreetMap and satellite imagery and are to be confirmed at site; poles, junction boxes and cable lengths follow from them. The 4K analytics cameras are a planned design. With the surveys the four smaller stations need more bullets, domes and GI poles than the LOA has left after Nashik Road. Final quantities will be confirmed by a joint measurement at site.`,
+        text: `Every bullet, dome and PTZ camera at this station is one the site survey of ${ddmmyyyy(SURVEYED)} lists (sketch and camera list). Their positions are laid on the track layout from the sketch, OpenStreetMap and satellite imagery and are to be confirmed at site; poles, junction boxes and cable lengths follow from them. The 4K analytics cameras are a planned design. With the surveys the four smaller stations need more bullets, domes, PTZ and GI poles than the LOA has left after Nashik Road. Final quantities will be confirmed by a joint measurement at site.`,
       }
     : STATION_ID === 'nashik'
     ? {

@@ -232,7 +232,9 @@ for (const id of GENERATED) {
   });
 }
 
-describe('foot crossings (Kasbe Sukene)', () => {
+// Since the site surveys (09-12-2026) no station has a foot crossing (Kherwadi and Kasbe Sukene have
+// FOBs). The two foot-crossing checks stay, skipped, for a station that gets one again.
+describe.skip('foot crossings (Kasbe Sukene)', () => {
   it('people wait at the crossing while a train stands there, and cross once it has gone', async () => {
     const S = await station('kasbe');
     const KY = S.frame.KY;
@@ -248,8 +250,7 @@ describe('foot crossings (Kasbe Sukene)', () => {
   });
 });
 
-describe('foot crossings with the everyday trains', () => {
-  // Kasbe Sukene keeps its foot crossing; Kherwadi has FOBs instead since its site survey (09-12-2026)
+describe.skip('foot crossings with the everyday trains', () => {
   for (const id of ['kasbe']) {
     it(`nobody is on a crossing beside a train at ${id}`, async () => {
       const S = await station(id);

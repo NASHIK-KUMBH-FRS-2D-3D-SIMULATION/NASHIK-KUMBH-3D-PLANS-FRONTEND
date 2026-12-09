@@ -4,9 +4,9 @@ import { PACKS } from './packs.js';
 /** Schedule A quantities left for the four stations after Nashik Road (LOA combined − Nashik plan). */
 const LOA_REMAINDER = { B: 273, D: 9, P: 143, F: 43 };
 /** Site surveys (09-12-2026): bullets, domes and PTZ each lists. */
-const SURVEYED = { devlali: { B: 105, D: 31, P: 60 }, odha: { B: 88, D: 23, P: 102 }, kherwadi: { B: 98, D: 14, P: 36 } };
-/** Cameras the four stations need beyond the LOA remainder, all of it from the three site surveys. */
-const SHORTFALL = { B: 66, D: 60, P: 63 };
+const SURVEYED = { devlali: { B: 105, D: 31, P: 60 }, odha: { B: 88, D: 23, P: 102 }, kherwadi: { B: 98, D: 14, P: 36 }, kasbe: { B: 111, D: 22, P: 37 } };
+/** Cameras the four stations' site surveys need beyond the LOA remainder. */
+const SHORTFALL = { B: 129, D: 81, P: 92 };
 
 const count = (pack) =>
   pack.points.buildPoints().reduce(
@@ -25,16 +25,13 @@ describe('station packs (Devlali, Odha, Kherwadi, Kasbe Sukene)', () => {
     expect(styles).toEqual({ devlali: 'heritage', odha: 'gateway', kherwadi: 'gateway', kasbe: 'porch' });
   });
 
-  it('keeps the four stations within the LOA quantities left after Nashik Road, except what the site surveys add', () => {
+  it('records how far the four site surveys go beyond the LOA quantities left after Nashik Road', () => {
     const total = Object.values(PACKS).map(count).reduce((a, c) => ({ B: a.B + c.B, D: a.D + c.D, P: a.P + c.P, F: a.F + c.F }));
+    // The planned 4K analytics cameras stay inside what is left
     expect(total.F, 'F').toBeLessThanOrEqual(LOA_REMAINDER.F);
-    // Bullets, domes and PTZ: the planned station (Kasbe Sukene) stays inside what is left; the
-    // Devlali, Odha and Kherwadi surveys ask for more than the LOA has left. The shortfall is a
-    // reported LOA variance, kept here so a change to it is noticed.
-    for (const k of ['B', 'D', 'P']) {
-      expect(count(PACKS.kasbe)[k], k).toBeLessThanOrEqual(LOA_REMAINDER[k]);
-      expect(total[k] - LOA_REMAINDER[k], `${k} shortfall against the LOA`).toBe(SHORTFALL[k]);
-    }
+    // Bullets, domes and PTZ: the site surveys (09-12-2026) ask for more than the LOA has left. The
+    // shortfall is a reported LOA variance, kept here so a change to it is noticed.
+    for (const k of ['B', 'D', 'P']) expect(total[k] - LOA_REMAINDER[k], `${k} shortfall against the LOA`).toBe(SHORTFALL[k]);
     // Every station has face-recognition cameras at its entries
     for (const pack of Object.values(PACKS)) expect(count(pack).F).toBeGreaterThan(0);
   });

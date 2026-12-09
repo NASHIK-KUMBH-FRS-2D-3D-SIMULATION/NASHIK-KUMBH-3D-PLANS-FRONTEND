@@ -1136,3 +1136,30 @@ drawn = surveyed), Details tables and the AutoCAD plan.
   inside (42 of 43). GI poles: 233 against 161 in Sch-A 13.
 - AutoCAD: `Odha_CCTV_Plan` (.dxf / .pdf) regenerated, 23 A1 sheets (key plan 1:10000, 20 detail
   sheets at 1:500, schedules); `cad/data/odha.json` re-exported.
+
+## 2026-12-09 (3) — Kasbe Sukene rebuilt from its site survey; all four stations now surveyed
+
+Kasbe Sukene now follows its CCTV site survey (sketch + camera list, received 09-12-2026), as
+Devlali, Odha and Kherwadi do: 2D and 3D layout, camera plan with one survey line per item (15 lines,
+all drawn = surveyed), Details tables and the AutoCAD plan.
+
+- **Kasbe Sukene** (111 bullet, 22 dome, 37 PTZ; 33 GI poles, 53 JBs)
+  - Platform 1 650 m on the Up main (14 bullet, PTZ at both ends) and, along its station-side
+    boundary, 8 bullet plus 1 PTZ + 1 bullet ("PF beside", new region *Beside Platform 1*).
+  - The PF-2 / PF-3 island 600 m between the Down main and a new PF-3 line (12 bullet on each face),
+    in place of the old Platform 2. The platforms end short of the MDR 42 level crossing.
+  - FOB-1 at the Nashik end and FOB-2 at the Manmad end (12 bullet each), stairs to both platforms
+    and to the ground on both sides; the foot crossing is gone.
+  - Entry & exit at the forecourt (4 bullet + 2 PTZ), parking (4 bullet + 2 PTZ on 2 poles),
+    holding area 1 (8 dome) and holding area 2 (14 dome) beyond Station Road (positions to confirm).
+  - Approaches every ≈200 m: PF-1 → Nashik 600 m (6 poles, 12 bullet + 1 PTZ), PF-3 → Nashik 800 m
+    (8 poles, 16 bullet + 1 PTZ), PF-1 → Manmad 1100 m (6 poles, 12 PTZ + 2 bullet), PF-3 → Manmad
+    1450 m (8 poles, 16 PTZ + 2 bullet). The plan now spans −1950 … +1050 m.
+  - One 4K analytics camera at the porch, plus the two FOB mid-decks (the planned 4K total for the
+    four stations stays at the LOA's 43).
+- **Tests**: no station has a foot crossing any more, so the two foot-crossing crowd checks are kept
+  but skipped; the LOA test now records the shortfall of all four surveys.
+- **LOA variance** (updated, all four surveyed): 129 more bullets, 81 more domes and 92 more PTZ than
+  the LOA has left after Nashik Road; 4K analytics 43 of 43. GI poles: 249 against 161 in Sch-A 13.
+- AutoCAD: `Kasbe_Sukene_CCTV_Plan` (.dxf / .pdf) regenerated, 12 A1 sheets; `cad/data/kasbe.json`
+  re-exported.
