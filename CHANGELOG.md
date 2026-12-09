@@ -1067,3 +1067,46 @@ platform, 1.8 m yellow line, 1 in 6 end ramps; LHB coach 3.24 m wide, about 55 m
   inside of a turn), turn round on the spot at a lane end (they used to slide across the lane),
   and ease onto a new walk no faster than a slow walk. Platform walking lanes are at most 1.2 m wide
   so coach-board poles no longer break them into short pieces.
+
+## 2026-12-09 — Devlali and Kherwadi rebuilt from their site surveys
+
+Both stations now follow the CCTV site surveys received on 09-12-2026 (hand sketch + camera list):
+the layout in 2D and 3D, the camera plan, the Details tables and the AutoCAD plans. Every bullet,
+dome and PTZ camera is one the survey lists; each survey item is a survey line (S01 …) in the plan
+and the line check confirms drawn = surveyed. Positions are drawn from the sketch over the existing
+OSM / imagery frame and are to be confirmed at site. The 4K analytics cameras stay a planned design.
+
+- **Devlali** (25 survey lines; 105 bullet, 31 dome, 60 PTZ; 32 GI poles, 67 JBs)
+  - Four platforms: PF-1 750 m (station building side), PF-2 / 3 island 650 m, PF-4 750 m on a new
+    PF-4 line; PTZ at both ends of PF-1, the island and PF-4.
+  - Three FOBs: FOB-1 (10 bullet), FOB-2 with lifts to every platform (3 dome, 5 bullet) crossing
+    the cleaning yard to the east side, FOB-3 (12 bullet) down into the shed beside the office block.
+  - Waiting hall (2 dome) in the heritage building, new ticket centre (2 dome, 1 PTZ), station
+    approach road 200 m (2 pole, 4 bullet, 1 PTZ), parking A / B (4 pole, 8 bullet), east side
+    parking (2 pole, 2 bullet + 2 PTZ).
+  - Holding area beyond Lam Road: 6 blocks × 4 bays, 24 dome, 2 PTZ, 4 bullet at the gates, with a
+    covered walkway to the station; it works as a holding area in the crowd simulation.
+  - Train holding / cleaning yard beyond PF-4 (2 lines, 650 + 950 m): 5 poles, 10 PTZ.
+  - Approaches on poles, 2 PTZ each: PF-4 → Nashik 1000 m (5), PF-1 → Nashik 840 m (5), PF-1 → LTT
+    840 m (4), PF-4 → LTT 940 m (5). The plan now spans −1300 … +1500 m.
+- **Kherwadi** (16 survey lines; 98 bullet, 14 dome, 36 PTZ; 28 GI poles, 51 JBs)
+  - Four platforms: PF-1 550 m on a new PF-1 line, PF-2 / 3 island (550 / 570 m, PTZ both ends),
+    PF-4 590 m on a new PF-4 line; 12 bullets each, PF-1 3 more at the entry.
+  - Two FOBs (10 bullet each) with stairs to every platform and to the ground on both sides; the
+    foot crossings are gone. The entry beside the station building (waiting hall + ticket counter,
+    4 dome) opens onto Platform 1 (entrance form now "gateway").
+  - Parking PF-1 side (3 bullet + 1 PTZ), PF-4 side (4 bullet + 1 PTZ); holding area beyond the
+    village road, 10 dome (position not on the sketch — confirm at site).
+  - Approaches: PF-1 → Nashik 450 m (4 pole, 8 bullet + 1 PTZ), PF-4 → Nashik 650 m (6 pole, 12
+    bullet + 1 PTZ), PF-1 → Manmad 1500 m (8 pole, 16 PTZ), PF-4 → Manmad 1500 m (7 pole, 14 PTZ).
+  - The goods sheds and goods siding (from imagery) are not on the survey and are removed; the
+    level crossing stays.
+- **LOA variance**: with these surveys the four smaller stations need 34 more bullets and 40 more
+  domes than the LOA has left after Nashik Road (Sch-A 1 and 2), and GI poles go past Sch-A 13
+  (195 against 161). PTZ and 4K stay inside. The test suite records the shortfall so any change to
+  it is noticed.
+- Generator: a station spec can carry `survey` (groups of surveyed points, each a survey line); the
+  plan area now also takes in areas beyond the outer roads. The Details note and the CAD sheet notes
+  say when a station's cameras come from a site survey.
+- AutoCAD: `Devlali_CCTV_Plan` and `Kherwadi_CCTV_Plan` (.dxf / .pdf) regenerated, 12 A1 sheets
+  each; `cad/data/devlali.json` and `kherwadi.json` re-exported.

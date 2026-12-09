@@ -1,12 +1,23 @@
 import { STATION_ID } from '../data/station.js';
+import { PACKS } from '../data/stations/packs.js';
 import { dirName } from './cameras.js';
+
+/** Date of the site survey a generated station's cameras come from (Devlali), or null. */
+const SURVEYED = PACKS[STATION_ID]?.meta.survey ?? null;
+const ddmmyyyy = (iso) => iso.split('-').reverse().join('-');
 
 /**
  * Highlighted note shown on every Details tab and print-out: Nashik Road's quantities come from
- * the preliminary survey; the other stations' are a planned design (no site survey yet).
+ * the preliminary survey, Devlali's cameras from its site survey; the other stations' are a
+ * planned design (no site survey yet).
  */
 export const SURVEY_NOTE = Object.freeze(
-  STATION_ID === 'nashik'
+  SURVEYED
+    ? {
+        title: `Note: camera counts are from the site survey of ${ddmmyyyy(SURVEYED)}.`,
+        text: `Every bullet, dome and PTZ camera at this station is one the site survey of ${ddmmyyyy(SURVEYED)} lists (sketch and camera list). Their positions are laid on the track layout from the sketch, OpenStreetMap and satellite imagery and are to be confirmed at site; poles, junction boxes and cable lengths follow from them. The 4K analytics cameras are a planned design. With the surveys the four smaller stations need more bullets, domes and GI poles than the LOA has left after Nashik Road. Final quantities will be confirmed by a joint measurement at site.`,
+      }
+    : STATION_ID === 'nashik'
     ? {
         title: 'Note: quantities are based on the preliminary survey.',
         text: "All camera counts, poles, junction boxes and cable lengths in this plan come from the preliminary site survey. During execution they may vary depending on actual site conditions (final pole positions, obstructions, cable routes and the railway's approvals). Final quantities will be confirmed by a joint measurement at site.",

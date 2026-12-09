@@ -227,7 +227,8 @@ for (const id of GENERATED) {
       });
       // A handful at the foot of the FOB stairs (the stair walking line meets the platform) at most
       expect(bad.length / people.length).toBeLessThan(0.001);
-    });
+      // Devlali (four platforms, three FOBs, a holding area) builds the largest scene of the four
+    }, 30_000);
   });
 }
 
@@ -248,7 +249,8 @@ describe('foot crossings (Kasbe Sukene)', () => {
 });
 
 describe('foot crossings with the everyday trains', () => {
-  for (const id of ['kherwadi', 'kasbe']) {
+  // Kasbe Sukene keeps its foot crossing; Kherwadi has FOBs instead since its site survey (09-12-2026)
+  for (const id of ['kasbe']) {
     it(`nobody is on a crossing beside a train at ${id}`, async () => {
       const S = await station(id);
       const { buildTrains } = await import('../builders/TrainBuilder.js');

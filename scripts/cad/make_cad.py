@@ -12,6 +12,7 @@ Paper space: A1 sheets (mm) - a key plan, 1:500 detail sheets along the station,
 Writes cad/plans/<Station>_CCTV_Plan.dxf and .pdf.   Needs:  pip install ezdxf pymupdf
 """
 import json
+import re
 import math
 import os
 import sys
@@ -772,6 +773,12 @@ def notes(ps, d, top, bottom):
         '9. Generated from the Kumbh Stations CCTV planning model; positions are planning',
         '    positions - to be confirmed by joint site survey before installation.',
     ]
+    # Generated stations with a site survey (Devlali, Kherwadi): say where the cameras come from
+    sv = sorted({m.group(1) for p in d['plan']['points'] if p.get('src') == 'S'
+                 for m in [re.search(r'[Ss]ite survey (\d\d-\d\d-\d{4})', p.get('note', ''))] if m})
+    if sv and not is_nk:
+        lines.append(f'10. Bullet / dome / PTZ cameras as listed by the site survey of {sv[0]}; 4K')
+        lines.append('    analytics cameras planned. Layout drawn from the survey sketch.')
     y = top - 11
     for s in lines:
         for part in s.split('\n'):

@@ -18,10 +18,11 @@ import { PLATFORM_LEVEL_M } from './nashik/structures.js';
  * station-building side, PF23 = an island platform (band ISL, faces PF3 / PF2), PF4 = the
  * platform on the far side. Display names come from the spec.
  *
- * Cameras are a PLANNED DESIGN (no station-wise allocation exists in the LOA / tender, and no site
- * survey yet): bullets back-to-back along each platform, PTZ at platform ends and station limits,
- * domes at FOB landings and in the halls, 4K analytics cameras at entries / exits and FOBs,
- * all inside the LOA quantities left after Nashik Road.
+ * Cameras: where a station has been surveyed (`spec.survey`, Devlali 09-12-2026) every bullet, dome
+ * and PTZ point is the one the survey records. Elsewhere they are a PLANNED DESIGN (no station-wise
+ * allocation exists in the LOA / tender, and no site survey yet): bullets back-to-back along each
+ * platform, PTZ at platform ends and station limits, domes at FOB landings and in the halls. 4K
+ * analytics cameras at entries / exits and FOB decks are planned at every station.
  */
 
 const KY = 0.4;
@@ -189,7 +190,8 @@ export function makePack(S) {
     LC: LCS[1] ?? LCS[0] ?? null,
     LCM: LCS[0] ?? null,
     LCS: freeze(LCS),
-    WORLD: freeze([WX0, Math.min(...allY, ...S.roads.map((r) => yv(r.v0))) - 20, WX1, Math.max(...allY, ...S.roads.map((r) => yv(r.v1))) + 20]),
+    // Everything drawn across the line: platforms, running lines, roads and areas (e.g. a holding area beyond a road)
+    WORLD: freeze([WX0, Math.min(...allY, ...S.roads.map((r) => yv(r.v0)), ...S.areas.map((a) => yv(a.v0))) - 20, WX1, Math.max(...allY, ...S.roads.map((r) => yv(r.v1)), ...S.areas.map((a) => yv(a.v1))) + 20]),
     TRACK_BAND: freeze(TRACK_BAND),
     OHE_LINES: freeze(OHE_LINES),
     TRAIN_RUNS: freeze(TRAIN_RUNS),
@@ -406,7 +408,7 @@ export function makePack(S) {
     CROSSINGS: freeze(CROSSINGS),
   };
 
-  // ---- cameras (PLANNED DESIGN) ----
+  // ---- cameras: a PLANNED DESIGN, or the site survey where the station has one ----
   const pts = [];
   const P = (z, line, x, y, label, c, o = {}) => {
     const pole = !!o.pole;
@@ -414,61 +416,99 @@ export function makePack(S) {
   };
   const L = (n) => 'P' + String(n).padStart(2, '0');
   let ln = 0;
-  for (const p of plats) {
-    const z = p.slot;
-    const lanes = p.slot === 'PF23' ? [[LANE.cam3, p.faceNames?.[0] ?? p.name], [LANE.cam2, p.faceNames?.[1] ?? p.name]] : [[p.slot === 'PF1' ? LANE.cam1 : LANE.cam4, p.name]];
-    ln++;
-    const len = p.x1 - p.x0;
-    const n = Math.max(2, Math.round(len / 75) + 1);
-    for (const [lane, nm] of lanes) {
-      for (let i = 0; i < n; i++) {
-        const x = Math.round(clear(p.x0 + 25 + ((len - 50) * i) / (n - 1)));
-        P(z, L(ln), x, lane, `${nm} column ${i + 1}`, { b: [0, 180] }, { note: 'Back-to-back along the platform (planned).' });
+  /** Survey lines (surveyed station): one per survey group, as Nashik Road's survey.js has them. */
+  const SURVEY_LINES = [];
+  if (S.survey) surveyCams();
+  else plannedCams();
+
+  /**
+   * Surveyed station: every bullet, dome and PTZ point comes from the site survey
+   * (`S.survey.groups`), one plan line per group. A point is placed across the line by `lane` (a
+   * camera lane of the frame: cam1 / cam2 / cam3 / cam4), `band` (the middle of a platform band)
+   * or `v` (m across the line); a group's `run` spreads n points evenly from x0 to x1, kept clear
+   * of the FOB decks. Fields not given on a point come from its group.
+   */
+  function surveyCams() {
+    const yOf = (c) => (c.lane ? LANE[c.lane] : c.band ? cy(c.band) : yv(c.v));
+    for (const g of S.survey.groups) {
+      ln++;
+      const line = 'S' + String(ln).padStart(2, '0');
+      const first = pts.length;
+      const cams = (c) => ({ b: c.b ?? g.b, d: c.d ?? g.d, p: c.p ?? g.p });
+      const opt = (c) => ({ pole: !!(c.pole ?? g.pole), mount: c.mount ?? g.mount, note: c.note ?? g.note ?? S.survey.note });
+      if (g.run) {
+        const { x0, x1, n } = g.run;
+        for (let i = 0; i < n; i++) {
+          const x = Math.round(clear(x0 + ((x1 - x0) * i) / Math.max(1, n - 1)));
+          P(g.z, line, x, yOf(g), `${g.label} ${i + 1}`, cams(g), opt(g));
+        }
       }
-      P(z, L(ln), p.x0 + 6, lane, `${nm} Manmad end`, { p: 1 }, { pole: true, mount: 'Platform-end pole' });
-      P(z, L(ln), p.x1 - 6, lane, `${nm} Devlali / Mumbai end`, { p: 1 }, { pole: true, mount: 'Platform-end pole' });
+      for (const c of g.points ?? []) P(c.z ?? g.z, line, c.x, yOf(c.lane != null || c.band != null || c.v != null ? c : g), c.label, cams(c), opt(c));
+      // The survey line: what the survey lists (`count`) against what is drawn
+      const drawn = pts.slice(first).reduce((a, q) => ({ B: a.B + q.bullets.length, D: a.D + q.domes, P: a.P + q.ptz }), { B: 0, D: 0, P: 0 });
+      const plan = Object.fromEntries(Object.entries(drawn).filter(([, n]) => n));
+      SURVEY_LINES.push(freeze({ id: line, zone: g.z, text: g.item ?? g.label ?? line, survey: freeze({ ...(g.count ?? plan) }), plan: freeze(plan), reason: '', src: 'S' }));
     }
   }
-  ln++;
-  for (const f of fobs) {
-    const fid = f.id.replace('FOB', 'FOB-');
-    P(f.id, L(ln), f.x, f.bot - 6, `${fid} deck: station-side end`, { b: [270] }, { mount: 'FOB roof truss' });
-    P(f.id, L(ln), f.x, f.top + 6, `${fid} deck: far end`, { b: [90] }, { mount: 'FOB roof truss' });
-    P(f.id, L(ln), f.x, (f.top + f.bot) / 2, `${fid} deck: over the running lines`, { b: [90, 270] }, { mount: 'FOB roof truss' });
-    for (const [kind, band] of f.connectors) {
-      if (kind === 'stair' && band !== 'END' && BAND[band]) P(f.id, L(ln), f.x - 8, cy(band), `${fid} stair foot (${BAND_NAMES[band]?.en ?? band})`, { d: 1 }, { mount: 'Column beside the stair foot' });
+
+  /** Planned design: bullets along the platforms, PTZ at the ends, domes at FOBs and halls. */
+  function plannedCams() {
+    for (const p of plats) {
+      const z = p.slot;
+      const lanes = p.slot === 'PF23' ? [[LANE.cam3, p.faceNames?.[0] ?? p.name], [LANE.cam2, p.faceNames?.[1] ?? p.name]] : [[p.slot === 'PF1' ? LANE.cam1 : LANE.cam4, p.name]];
+      ln++;
+      const len = p.x1 - p.x0;
+      const n = Math.max(2, Math.round(len / 75) + 1);
+      for (const [lane, nm] of lanes) {
+        for (let i = 0; i < n; i++) {
+          const x = Math.round(clear(p.x0 + 25 + ((len - 50) * i) / (n - 1)));
+          P(z, L(ln), x, lane, `${nm} column ${i + 1}`, { b: [0, 180] }, { note: 'Back-to-back along the platform (planned).' });
+        }
+        P(z, L(ln), p.x0 + 6, lane, `${nm} Manmad end`, { p: 1 }, { pole: true, mount: 'Platform-end pole' });
+        P(z, L(ln), p.x1 - 6, lane, `${nm} Devlali / Mumbai end`, { p: 1 }, { pole: true, mount: 'Platform-end pole' });
+      }
     }
-  }
-  ln++;
-  if (stn) {
-    const mx = (stn.x0 + stn.x1) / 2;
-    // Small stations: one dome covers the combined booking & waiting hall
-    if (S.halls === 1) P('STN', L(ln), mx, (stn.y0 + stn.y1) / 2, 'Booking & waiting hall', { d: 1 }, { mount: 'Ceiling (indoor)' });
-    else {
-      P('STN', L(ln), stn.x0 + (stn.x1 - stn.x0) * 0.3, (stn.y0 + stn.y1) / 2, 'Booking hall', { d: 1 }, { mount: 'Ceiling (indoor)' });
-      P('STN', L(ln), stn.x0 + (stn.x1 - stn.x0) * 0.72, (stn.y0 + stn.y1) / 2, 'Waiting hall', { d: 1 }, { mount: 'Ceiling (indoor)' });
+    ln++;
+    for (const f of fobs) {
+      const fid = f.id.replace('FOB', 'FOB-');
+      P(f.id, L(ln), f.x, f.bot - 6, `${fid} deck: station-side end`, { b: [270] }, { mount: 'FOB roof truss' });
+      P(f.id, L(ln), f.x, f.top + 6, `${fid} deck: far end`, { b: [90] }, { mount: 'FOB roof truss' });
+      P(f.id, L(ln), f.x, (f.top + f.bot) / 2, `${fid} deck: over the running lines`, { b: [90, 270] }, { mount: 'FOB roof truss' });
+      for (const [kind, band] of f.connectors) {
+        if (kind === 'stair' && band !== 'END' && BAND[band]) P(f.id, L(ln), f.x - 8, cy(band), `${fid} stair foot (${BAND_NAMES[band]?.en ?? band})`, { d: 1 }, { mount: 'Column beside the stair foot' });
+      }
     }
-    // Bullets either side of the main entrance (its own form at each station)
-    for (const c of ENTRANCE.cams) P('STN', L(ln), c.x, c.y, c.label, { b: [0, 180] }, { mount: c.mount });
-  }
-  ln++;
-  for (const a of S.areas.filter((q) => q.cams)) {
-    const y = yv((a.v0 + a.v1) / 2);
-    const n = Math.max(1, Math.round((a.x1 - a.x0) / 35));
-    for (let i = 0; i < n; i++) P(a.id, L(ln), Math.round(a.x0 + ((a.x1 - a.x0) * (i + 0.5)) / n), y, `${a.label || a.id} pole ${i + 1}`, { b: [0, 180] }, { pole: true });
-    if (a.cams === 'ptz') P(a.id, L(ln), Math.round((a.x0 + a.x1) / 2), y + 6, `${a.label || a.id} (PTZ)`, { p: 1 }, { pole: true });
-  }
-  ln++;
-  for (const ap of S.approaches ?? []) {
-    const y = yv(ap.v);
-    const dir = ap.x1 > ap.x0 ? 1 : -1;
-    for (let x = ap.x0, i = 1; dir > 0 ? x <= ap.x1 : x >= ap.x1; x += dir * 100, i++) {
-      const last = Math.abs(x - ap.x1) < 100;
-      P(ap.z, L(ln), x, y, `${ap.label} pole ${i}${last ? ' (station limit)' : ''}`, { b: [0, 180], p: last ? 1 : 0 }, { pole: true });
+    ln++;
+    if (stn) {
+      const mx = (stn.x0 + stn.x1) / 2;
+      // Small stations: one dome covers the combined booking & waiting hall
+      if (S.halls === 1) P('STN', L(ln), mx, (stn.y0 + stn.y1) / 2, 'Booking & waiting hall', { d: 1 }, { mount: 'Ceiling (indoor)' });
+      else {
+        P('STN', L(ln), stn.x0 + (stn.x1 - stn.x0) * 0.3, (stn.y0 + stn.y1) / 2, 'Booking hall', { d: 1 }, { mount: 'Ceiling (indoor)' });
+        P('STN', L(ln), stn.x0 + (stn.x1 - stn.x0) * 0.72, (stn.y0 + stn.y1) / 2, 'Waiting hall', { d: 1 }, { mount: 'Ceiling (indoor)' });
+      }
+      // Bullets either side of the main entrance (its own form at each station)
+      for (const c of ENTRANCE.cams) P('STN', L(ln), c.x, c.y, c.label, { b: [0, 180] }, { mount: c.mount });
     }
+    ln++;
+    for (const a of S.areas.filter((q) => q.cams)) {
+      const y = yv((a.v0 + a.v1) / 2);
+      const n = Math.max(1, Math.round((a.x1 - a.x0) / 35));
+      for (let i = 0; i < n; i++) P(a.id, L(ln), Math.round(a.x0 + ((a.x1 - a.x0) * (i + 0.5)) / n), y, `${a.label || a.id} pole ${i + 1}`, { b: [0, 180] }, { pole: true });
+      if (a.cams === 'ptz') P(a.id, L(ln), Math.round((a.x0 + a.x1) / 2), y + 6, `${a.label || a.id} (PTZ)`, { p: 1 }, { pole: true });
+    }
+    ln++;
+    for (const ap of S.approaches ?? []) {
+      const y = yv(ap.v);
+      const dir = ap.x1 > ap.x0 ? 1 : -1;
+      for (let x = ap.x0, i = 1; dir > 0 ? x <= ap.x1 : x >= ap.x1; x += dir * 100, i++) {
+        const last = Math.abs(x - ap.x1) < 100;
+        P(ap.z, L(ln), x, y, `${ap.label} pole ${i}${last ? ' (station limit)' : ''}`, { b: [0, 180], p: last ? 1 : 0 }, { pole: true });
+      }
+    }
+    ln++;
+    for (const l of S.lcs ?? []) P(l.z[0], L(ln), l.x + 8, yv(l.camV ?? 30), `${l.name}`, { b: [90, 270], p: 1 }, { pole: true, note: 'Covers both LC gates and the road crossing.' });
   }
-  ln++;
-  for (const l of S.lcs ?? []) P(l.z[0], L(ln), l.x + 8, yv(l.camV ?? 30), `${l.name}`, { b: [90, 270], p: 1 }, { pole: true, note: 'Covers both LC gates and the road crossing.' });
   // 4K UHD analytics cameras (LOA Sch-A 31): entries / exits, FOB exits and decks
   let fr = 0;
   const FR = (z, x, v, label, f, mount) => P(z, 'F' + String(++fr).padStart(2, '0'), x, typeof v === 'number' ? v : yv(v[0]), label, { f }, { mount, note: 'Faces the people walking towards it (planned).' });
@@ -508,7 +548,7 @@ export function makePack(S) {
     REGION_GROUPS: freeze(S.groups.map((g) => freeze({ ...g, zones: g.zones.filter((z) => ZM[z]) })).filter((g) => g.zones.length)),
     SIM_AREA_OF_ZONE: freeze(S.simAreas),
   };
-  const survey = { SV: freeze([]), SVM: freeze({}), BUDGET: freeze([hd, hd]) };
+  const survey = { SV: freeze(SURVEY_LINES), SVM: freeze(Object.fromEntries(SURVEY_LINES.map((l) => [l.id, l]))), BUDGET: freeze([hd, hd]) };
 
   return freeze({
     frame: freeze(frame),
@@ -521,6 +561,6 @@ export function makePack(S) {
     survey: freeze(survey),
     points: freeze({ buildPoints }),
     regionGroups: freeze(regionGroups),
-    meta: freeze({ id: S.id, sources: S.sources }),
+    meta: freeze({ id: S.id, sources: S.sources, survey: S.survey?.date ?? null }),
   });
 }

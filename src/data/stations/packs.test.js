@@ -3,6 +3,10 @@ import { PACKS } from './packs.js';
 
 /** Schedule A quantities left for the four stations after Nashik Road (LOA combined − Nashik plan). */
 const LOA_REMAINDER = { B: 273, D: 9, P: 143, F: 43 };
+/** Site surveys (09-12-2026): bullets, domes and PTZ each lists. */
+const SURVEYED = { devlali: { B: 105, D: 31, P: 60 }, kherwadi: { B: 98, D: 14, P: 36 } };
+/** Cameras the four stations need beyond the LOA remainder, all of it from the two site surveys. */
+const SHORTFALL = { B: 34, D: 40 };
 
 const count = (pack) =>
   pack.points.buildPoints().reduce(
@@ -15,16 +19,44 @@ describe('station packs (Devlali, Odha, Kherwadi, Kasbe Sukene)', () => {
     expect(Object.keys(PACKS).sort()).toEqual(['devlali', 'kasbe', 'kherwadi', 'odha']);
   });
 
-  it('gives every station its own entrance form, as it stands there', () => {
+  it('gives every station the entrance form it has there', () => {
     const styles = Object.fromEntries(Object.entries(PACKS).map(([id, p]) => [id, p.structures.ENTRANCE.style]));
-    expect(styles).toEqual({ devlali: 'heritage', odha: 'gateway', kherwadi: 'halt', kasbe: 'porch' });
+    // Kherwadi: since its site survey (09-12-2026) the entry beside the building opens onto the new Platform 1
+    expect(styles).toEqual({ devlali: 'heritage', odha: 'gateway', kherwadi: 'gateway', kasbe: 'porch' });
   });
 
-  it('keeps the four stations together within the LOA quantities left after Nashik Road', () => {
+  it('keeps the four stations within the LOA quantities left after Nashik Road, except what the site surveys add', () => {
     const total = Object.values(PACKS).map(count).reduce((a, c) => ({ B: a.B + c.B, D: a.D + c.D, P: a.P + c.P, F: a.F + c.F }));
-    for (const k of Object.keys(LOA_REMAINDER)) expect(total[k]).toBeLessThanOrEqual(LOA_REMAINDER[k]);
+    for (const k of ['P', 'F']) expect(total[k], k).toBeLessThanOrEqual(LOA_REMAINDER[k]);
+    // Bullets and domes: the planned stations (Odha, Kasbe Sukene) stay inside what is left; the
+    // Devlali and Kherwadi surveys ask for more than the LOA has left. The shortfall is a reported
+    // LOA variance, kept here so a change to it is noticed.
+    for (const k of ['B', 'D']) {
+      const planned = ['odha', 'kasbe'].reduce((s, id) => s + count(PACKS[id])[k], 0);
+      expect(planned, k).toBeLessThanOrEqual(LOA_REMAINDER[k]);
+      expect(total[k] - LOA_REMAINDER[k], `${k} shortfall against the LOA`).toBe(SHORTFALL[k]);
+    }
     // Every station has face-recognition cameras at its entries
     for (const pack of Object.values(PACKS)) expect(count(pack).F).toBeGreaterThan(0);
+  });
+
+  for (const [id, want] of Object.entries(SURVEYED)) {
+    it(`places at ${id} exactly the cameras its site survey lists, line by line`, () => {
+      expect(PACKS[id].meta.survey).toBe('2026-12-09');
+      const c = count(PACKS[id]);
+      expect({ B: c.B, D: c.D, P: c.P }).toEqual(want);
+      for (const line of PACKS[id].survey.SV) expect(line.plan, `${line.id} ${line.text}`).toEqual(line.survey);
+    });
+  }
+
+  it('places the Devlali survey items where the survey has them', () => {
+    const pts = PACKS.devlali.points.buildPoints();
+    const inZone = (z) => pts.filter((p) => p.zone === z).reduce((a, p) => ({ B: a.B + p.bullets.length, D: a.D + p.domes, P: a.P + p.ptz }), { B: 0, D: 0, P: 0 });
+    expect(inZone('HA1')).toEqual({ B: 4, D: 24, P: 2 });
+    expect(inZone('FOB1').B + inZone('FOB2').B + inZone('FOB3').B).toBe(27);
+    expect(inZone('FOB2').D).toBe(3);
+    expect(inZone('CLY').P).toBe(10);
+    expect(inZone('APM').P + inZone('APD').P).toBe(38);
   });
 
   for (const [id, pack] of Object.entries(PACKS)) {

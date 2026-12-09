@@ -224,7 +224,7 @@ Zoom in to see the details: cameras on their poles and brackets, junction boxes,
 
 Use **Follow** in the top bar for a guided tour that runs by itself:
 
-- **Inside**: walk at eye level — main entrance → booking hall → platforms → over the foot over bridges (or, at Kherwadi and Kasbe Sukene, down the ramp and across the foot crossing), end to end.
+- **Inside**: walk at eye level — main entrance → booking hall → platforms → over the foot over bridges (or, at Kasbe Sukene, down the ramp and across the foot crossing), end to end.
 - **Outside**: fly over the whole station from the Manmad end to the Mumbai end, then through the regions.
 
 ![Follow · Inside: the tour at eye level](guide/img/3d-follow.png)
@@ -260,7 +260,7 @@ Flow also shows the **routes to the station**: green arrows walk along each road
 ### People, trains and the night view
 
 - Passengers walk on the platforms, bridges and forecourts (switch them off with **People** in the Layers). They come in from the roads through the gates and the main entrance, and go out the same way; they walk and wait behind the yellow line, clear of benches, stalls and poles. Someone stands between the yellow line and the edge only when the simulation says people are there (the *too close to the edge* alert).
-- At **Kherwadi** and **Kasbe Sukene** people cross between the platforms at the foot crossing: down a short ramp in the platform edge, over the tracks, and up the other side. They wait at the crossing while a train is there or coming in.
+- At **Kasbe Sukene** people cross between the platforms at the foot crossing: down a short ramp in the platform edge, over the tracks, and up the other side. They wait at the crossing while a train is there or coming in.
 - Trains come in, stand at the platforms and leave; a goods train passes. This is for context — not the real timetable.
 - **Dark** theme turns the 3D scene to night: moonlight, and a soft light under each camera.
 
@@ -611,7 +611,7 @@ These reset on a refresh by design. Your sign-in, station and 2D/3D view are kep
 Menu → **Details** → **Export CSV** (spreadsheet) or **Print / PDF**. For crowd results, use the print icon in the simulation panel.
 
 #### Why do some numbers say "planned design"?
-Nasik Road is based on the preliminary survey. Devlali, Odha, Kherwadi and Kasbe Sukene are a planned design until their survey is done.
+Nasik Road is based on the preliminary survey. Devlali and Kherwadi follow their site surveys of 09-12-2026: every bullet, dome and PTZ camera is one the survey lists, and the layout (platforms, FOBs, holding area, parking, approaches) is drawn from the survey sketch, with positions to be confirmed at site. Odha and Kasbe Sukene are a planned design until their survey is done.
 
 #### I am on a shared computer.
 Sign out when you finish (your initials at the top right → **Sign out**). The app otherwise keeps you signed in.
