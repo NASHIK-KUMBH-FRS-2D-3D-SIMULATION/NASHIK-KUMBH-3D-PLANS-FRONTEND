@@ -5336,3 +5336,53 @@ button.cd-stn:hover { background: var(--paper); }
 .cctv-pole li b { font-variant-numeric: tabular-nums; white-space: nowrap; }
 .cctv-pole li span { flex: 1; color: var(--ink2); }
 .cctv-pole li em { margin-right: 8px; font-style: normal; font-size: 12px; font-weight: 600; color: var(--accent); }
+
+/* ---------- Details: All Stations (station-wise material breakdown) ---------- */
+.all-stations .all-bar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 2px 0 10px;
+  font-size: 13px;
+  color: var(--ink2);
+}
+.all-stations .all-bar .sp {
+  flex: 1;
+}
+.all-stations .all-scroll {
+  overflow-x: auto;
+}
+table.t-all {
+  min-width: 1080px;
+}
+/* The table scrolls sideways in its own box, so its header stays in place (no sticky offset over row 1) */
+table.t-all th {
+  position: static;
+}
+table.t-all th small {
+  display: block;
+  font-size: 10.5px;
+  font-weight: 500;
+  color: var(--muted);
+  white-space: nowrap;
+}
+table.t-all td.unit {
+  color: var(--ink2);
+}
+table.t-all .cur {
+  background: var(--accent-soft);
+}
+table.t-all th.gt,
+table.t-all td.gt {
+  background: #e6edff;
+  border-left: 2px solid var(--accent);
+}
+table.t-all th.n,
+table.t-all td.n {
+  white-space: nowrap;
+}
+.all-msg {
+  padding: 18px 4px;
+  color: var(--ink2);
+  font-size: 13.5px;
+}

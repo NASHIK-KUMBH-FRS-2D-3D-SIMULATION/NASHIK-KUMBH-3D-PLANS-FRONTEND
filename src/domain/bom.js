@@ -1,32 +1,13 @@
-import { STATION_ID } from '../data/station.js';
-import { PACKS } from '../data/stations/packs.js';
 import { dirName } from './cameras.js';
 
-/** Date of the site survey a generated station's cameras come from (all four since 09-12-2026), or null. */
-const SURVEYED = PACKS[STATION_ID]?.meta.survey ?? null;
-const ddmmyyyy = (iso) => iso.split('-').reverse().join('-');
-
 /**
- * Highlighted note shown on every Details tab and print-out: Nashik Road's quantities come from
- * the preliminary survey; Devlali's, Odha's, Kherwadi's and Kasbe Sukene's cameras from their site
- * surveys (the planned-design note stays for a station without one).
+ * The one caution note shown on every Details tab, the all-stations summary and every print-out,
+ * the same at every station: quantities can change once execution starts.
  */
-export const SURVEY_NOTE = Object.freeze(
-  SURVEYED
-    ? {
-        title: `Note: camera counts are from the site survey of ${ddmmyyyy(SURVEYED)}.`,
-        text: `Every bullet, dome and PTZ camera at this station is one the site survey of ${ddmmyyyy(SURVEYED)} lists (sketch and camera list). Their positions are laid on the track layout from the sketch, OpenStreetMap and satellite imagery and are to be confirmed at site; poles, junction boxes and cable lengths follow from them. The 4K analytics cameras are a planned design. With the surveys the four smaller stations need more bullets, domes, PTZ and GI poles than the LOA has left after Nashik Road. Final quantities will be confirmed by a joint measurement at site.`,
-      }
-    : STATION_ID === 'nashik'
-    ? {
-        title: 'Note: quantities are based on the preliminary survey.',
-        text: "All camera counts, poles, junction boxes and cable lengths in this plan come from the preliminary site survey. During execution they may vary depending on actual site conditions (final pole positions, obstructions, cable routes and the railway's approvals). Final quantities will be confirmed by a joint measurement at site.",
-      }
-    : {
-        title: 'Note: quantities are a planned design, not yet surveyed.',
-        text: "Camera positions, poles, junction boxes and cable lengths for this station are a planned design laid on the track layout from OpenStreetMap and satellite imagery, within the LOA quantities left after Nashik Road (the LOA gives no station-wise split). A site survey will fix final positions; final quantities will be confirmed by a joint measurement at site.",
-      }
-);
+export const SURVEY_NOTE = Object.freeze({
+  title: 'Caution:',
+  text: "These quantities are as per the site survey and the plan. They may change once execution starts, depending on actual site conditions (final pole positions, obstructions, cable routes and the railway's approvals). Final quantities will be confirmed by a joint measurement at site.",
+});
 
 /** Face Recognition servers needed: LOA Sch-A 33 serves a minimum of 8 cameras per server. */
 export const frServers = (cams) => Math.ceil(cams / 8);

@@ -147,14 +147,14 @@ describe('App shell', () => {
     expect(useAppStore.getState().menuOpen).toBe(false);
   });
 
-  it('opens Details from the menu with the preliminary survey note', () => {
+  it('opens Details from the menu with the caution note', () => {
     render(<App />);
     openMenu();
     fireEvent.click(menu().getByRole('button', { name: /Details/ }));
     expect(screen.getByRole('dialog', { name: /Plan details/i })).toBeInTheDocument();
-    expect(screen.getAllByText(/preliminary survey/i).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/may change once execution starts/i).length).toBeGreaterThan(0);
     const tabs = screen.getAllByRole('tab').map((t) => t.textContent);
-    expect(tabs).toEqual(['Materials', 'Region-wise Quantities', 'OFC Cable', 'Camera List']);
+    expect(tabs).toEqual(['Materials', 'Region-wise Quantities', 'OFC Cable', 'Camera List', 'All Stations']);
     expect(screen.getByRole('columnheader', { name: 'Material' })).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: /^Close$/i }));

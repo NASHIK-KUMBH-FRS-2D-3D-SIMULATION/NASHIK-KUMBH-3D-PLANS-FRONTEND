@@ -44,9 +44,11 @@ describe('bom domain', () => {
     expect(regTotals.cat6).toBe(bySchA['25']);
   });
 
-  it('provides JB parts, preliminary survey note, and 393-row CSV schedule', () => {
+  it('provides JB parts, the caution note, and 393-row CSV schedule', () => {
     expect(JB_PARTS).toHaveLength(4);
-    expect(SURVEY_NOTE.text).toMatch(/preliminary site survey/i);
+    expect(SURVEY_NOTE.title).toBe('Caution:');
+    expect(SURVEY_NOTE.text).toMatch(/may change once execution starts/i);
+    expect(SURVEY_NOTE.text).not.toMatch(/\d{2}-\d{2}-\d{4}/);
 
     const rows = buildCameraScheduleRows(PLAN);
     expect(rows).toHaveLength(392); // 1 header + 391 cameras

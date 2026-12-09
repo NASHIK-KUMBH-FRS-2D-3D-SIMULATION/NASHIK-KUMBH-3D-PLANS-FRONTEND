@@ -1163,3 +1163,32 @@ all drawn = surveyed), Details tables and the AutoCAD plan.
   the LOA has left after Nashik Road; 4K analytics 43 of 43. GI poles: 249 against 161 in Sch-A 13.
 - AutoCAD: `Kasbe_Sukene_CCTV_Plan` (.dxf / .pdf) regenerated, 12 A1 sheets; `cad/data/kasbe.json`
   re-exported.
+
+## 2026-12-09 (4) — Details: all-stations material breakdown, one-sheet PDF
+
+- New **All Stations** tab in the Details window: every material (the same 17 lines as each
+  station's Materials tab) with its quantity at Kasbe Sukene, Kherwadi, Odha, Nasik Road and Devlali
+  (line order, Manmad end → Mumbai end; the station open now shaded) and the **Grand total**. Under
+  each station: what its numbers rest on (preliminary survey / site survey and date).
+- **Export PDF (1 sheet)**: a clean one-page A4 landscape summary — company header, tender line,
+  the table with LOA Sch-A item numbers, stations as column heads, grand totals, a *Total cameras*
+  line and a short basis note — printed from its own page, so *Save as PDF* gives exactly one sheet.
+- **Export CSV**: the same table as a spreadsheet (`All_Stations_CCTV_material_breakdown.csv`).
+- How: each station's data is chosen when its modules load, so the other four stations are worked
+  out in background workers (`features/details/bom.worker.js`), the same planning model on their own
+  plans; the open station comes from its own plan. New `domain/allStations.js` (merge, CSV, basis),
+  `features/details/summarySheet.js` (the sheet) and `AllStationsSummary.jsx` (the tab), with tests
+  that every column equals that station's own Materials list and the grand totals add up.
+- A copy of the sheet as generated today: `reports/All_Stations_Material_Breakdown_09-12-2026.pdf`.
+
+## 2026-12-09 (5) — Details: one caution note, no survey dates
+
+- The Details window, the All Stations tab, its one-sheet PDF and its CSV no longer show survey
+  dates or the basis of each station.
+- One caution note replaces the station-specific notes, the same on every tab and every print-out:
+  *These quantities are as per the site survey and the plan. They may change once execution starts,
+  depending on actual site conditions (final pole positions, obstructions, cable routes and the
+  railway's approvals). Final quantities will be confirmed by a joint measurement at site.*
+- The one-sheet PDF has a single header row (station name and code) and the caution note as its
+  footer; the CSV is the table only. `stationBasis` is removed from `domain/allStations.js`.
+- `reports/All_Stations_Material_Breakdown_09-12-2026.pdf` regenerated.

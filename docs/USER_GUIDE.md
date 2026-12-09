@@ -325,7 +325,7 @@ Click **☰** (top left) to open the menu. Close it with **×**, a click outside
 
 ## Details: quantities and lists
 
-Open **☰ → Details** (or **Details** in the region bar). Four tabs:
+Open **☰ → Details** (or **Details** in the region bar). Five tabs:
 
 - **Materials**: every item to supply with its quantity — cameras of each type, licences, servers, poles, junction boxes, switches, cable, ducts.
 
@@ -343,10 +343,16 @@ Open **☰ → Details** (or **Details** in the region bar). Four tabs:
 
 ![Details · Camera List](guide/img/details-list.png)
 
+- **All Stations**: the materials of all five stations side by side — one row per material, one column per station (Kasbe Sukene, Kherwadi, Odha, Nasik Road, Devlali, from the Manmad end to the Mumbai end, the station you have open shaded) and the **Grand total** on the right. The tab takes a few seconds the first time, while the other four stations are worked out in the background.
+  - **Export PDF (1 sheet)** prints a clean one-page summary, A4 landscape: the same table with the LOA Sch-A item numbers, a *Total cameras* line and the caution note. Choose *Save as PDF* in the print window.
+  - **Export CSV** downloads the same table as a spreadsheet (*All_Stations_CCTV_material_breakdown.csv*).
+
+Every tab carries the same caution note: the quantities are as per the site survey and the plan, may change once execution starts depending on actual site conditions, and will be confirmed by a joint measurement at site.
+
 At the top of the window:
 
 - **Export CSV** downloads the full camera schedule as a spreadsheet file (for example *Nasik_Road_CCTV_camera_schedule.csv*), one row per camera.
-- **Print / PDF** prints all four tabs as one document — choose *Save as PDF* in the print window to keep a copy.
+- **Print / PDF** prints the station's four tabs (Materials to Camera List) as one document — choose *Save as PDF* in the print window to keep a copy.
 - **Close** (or <kbd>Esc</kbd>).
 
 ### How camera IDs read
@@ -607,7 +613,7 @@ Each station opens fresh. Start the simulation again there; the other four stati
 These reset on a refresh by design. Your sign-in, station and 2D/3D view are kept.
 
 #### How do I get the numbers into a report?
-Menu → **Details** → **Export CSV** (spreadsheet) or **Print / PDF**. For crowd results, use the print icon in the simulation panel.
+Menu → **Details** → **Export CSV** (spreadsheet) or **Print / PDF**. For all five stations on one page, open the **All Stations** tab → **Export PDF (1 sheet)** or **Export CSV**. For crowd results, use the print icon in the simulation panel.
 
 #### Why do some numbers say "planned design"?
 Nasik Road is based on the preliminary survey. Devlali, Odha, Kherwadi and Kasbe Sukene follow their site surveys of 09-12-2026: every bullet, dome and PTZ camera is one the survey lists, and the layout (platforms, FOBs, holding areas, parking, approaches) is drawn from the survey sketch, with positions to be confirmed at site. Only the 4K analytics cameras are a planned design.

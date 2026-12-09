@@ -8,6 +8,7 @@ import { Brand } from '../../ui/Brand.jsx';
 import { Button } from '../../ui/Button.jsx';
 import { Modal } from '../../ui/Modal.jsx';
 import { Note } from '../../ui/Note.jsx';
+import { AllStationsSummary } from './AllStationsSummary.jsx';
 import { BillOfMaterials } from './BillOfMaterials.jsx';
 import { CameraList } from './CameraList.jsx';
 import { OfcTable } from './OfcTable.jsx';
@@ -18,11 +19,13 @@ const TABS = [
   ['region', 'Region-wise Quantities'],
   ['ofc', 'OFC Cable'],
   ['list', 'Camera List'],
+  ['all', 'All Stations'],
 ];
 
 /**
  * Full-screen details window: materials and quantities, region-wise quantities, OFC cable,
- * camera list, CSV export and Print / PDF.
+ * camera list, the all-stations material breakdown (its own one-sheet PDF and CSV), CSV export and
+ * Print / PDF.
  */
 export function DetailsModal() {
   const open = useAppStore((s) => s.detailsOpen);
@@ -91,6 +94,7 @@ export function DetailsModal() {
             {tab === 'region' ? <RegionTable /> : null}
             {tab === 'ofc' ? <OfcTable /> : null}
             {tab === 'list' ? <CameraList /> : null}
+            {tab === 'all' ? <AllStationsSummary /> : null}
           </div>
         </>
       ) : (
