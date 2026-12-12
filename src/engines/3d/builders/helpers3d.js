@@ -32,29 +32,41 @@ export const onPlat = (x, y) =>
 export const baseAt = (x, y) => (onPlat(x, y) ? PH : 0);
 
 /**
- * M-shaped (butterfly) shelter roof, as drawn for the station: the central column line carries the
- * valley; from it the roof rises outward to a peak near each edge, then turns down a short way to
- * the eave. Profile points across the roof (world z, underside height):
- * eave → peak → valley (column line) → peak → eave. `base` is the valley underside.
- * Rise ≈ 0.12 of the valley-to-peak run (0.5–1.4 m): ENGINEERING REFERENCE REQUIRED – NOT VERIFIED.
+ * Butterfly roofs on a central column line that carries the valley (`base` is the valley underside).
+ * Profile points across the roof (world z, underside height):
+ *  - 'v' (platform shelters, the Indian Railways single-column butterfly shelter): straight wings
+ *    from the valley gutter up to the outer edges, edge → valley → edge; rise 1 in 10 of the
+ *    valley-to-edge run (0.45–1.1 m);
+ *  - 'm' (goods sheds): the wings rise to a peak near each edge, then turn down a short way to the
+ *    eave, eave → peak → valley → peak → eave; rise ≈ 0.12 of the valley-to-peak run (0.5–1.4 m).
+ * Slopes: ENGINEERING REFERENCE REQUIRED – NOT VERIFIED.
  * @param {number} z0 @param {number} z1 roof edges (world z)
  * @param {number} zc column line / valley (world z)
  * @param {number} base valley underside height (m)
+ * @param {'v' | 'm'} [shape]
  */
-export function roofProfile(z0, z1, zc, base) {
-  const zp0 = zc + (z0 - zc) * 0.85;
-  const zp1 = zc + (z1 - zc) * 0.85;
-  const rise = THREE.MathUtils.clamp(0.12 * Math.max(Math.abs(zp0 - zc), Math.abs(zp1 - zc)), 0.5, 1.4);
+export function roofProfile(z0, z1, zc, base, shape = 'm') {
+  const v = shape === 'v';
+  const zp0 = v ? z0 : zc + (z0 - zc) * 0.85;
+  const zp1 = v ? z1 : zc + (z1 - zc) * 0.85;
+  const run = Math.max(Math.abs(zp0 - zc), Math.abs(zp1 - zc));
+  const rise = v ? THREE.MathUtils.clamp(0.1 * run, 0.45, 1.1) : THREE.MathUtils.clamp(0.12 * run, 0.5, 1.4);
   const valley = base;
   const peak = base + rise;
-  const eave = peak - 0.35;
-  const pts = [
-    [z0, eave],
-    [zp0, peak],
-    [zc, valley],
-    [zp1, peak],
-    [z1, eave],
-  ];
+  const eave = v ? peak : peak - 0.35;
+  const pts = v
+    ? [
+        [z0, eave],
+        [zc, valley],
+        [z1, eave],
+      ]
+    : [
+        [z0, eave],
+        [zp0, peak],
+        [zc, valley],
+        [zp1, peak],
+        [z1, eave],
+      ];
   /** Underside height of the roof sheets at world z (piecewise linear along the profile). */
   const underside = (z) => {
     if (z <= pts[0][0]) return pts[0][1];
@@ -65,16 +77,16 @@ export function roofProfile(z0, z1, zc, base) {
     }
     return pts[pts.length - 1][1];
   };
-  return { z0, z1, zc, zr: zc, zp0, zp1, rise, ridge: peak, peak, valley, eave, pts, underside };
+  return { shape: v ? 'v' : 'm', z0, z1, zc, zr: zc, zp0, zp1, rise, ridge: peak, peak, valley, eave, pts, underside };
 }
 
 /**
- * Platform-shelter roof over a shelter segment (butterfly profile, valley on the column line at
+ * Platform-shelter roof over a shelter segment (V butterfly profile, valley on the column line at
  * ROOF — the old eave level, so headroom on the platform is unchanged).
  * @param {{ y0: number, y1: number, yc: number }} seg plan y extents and column line
  */
 export function shelterProfile(seg) {
-  return roofProfile(seg.y0 * ZS, seg.y1 * ZS, seg.yc * ZS, ROOF);
+  return roofProfile(seg.y0 * ZS, seg.y1 * ZS, seg.yc * ZS, ROOF, 'v');
 }
 
 /**

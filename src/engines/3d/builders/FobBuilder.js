@@ -54,6 +54,55 @@ export function buildFobs({ groups, materials, labels }) {
    * Riser / tread / flight limits: ENGINEERING REFERENCE REQUIRED – NOT VERIFIED (BIS / RDSO).
    * Returns the walking line (foot → deck) for the passenger journeys.
    */
+  /**
+   * Covered flight, as on Indian Railways FOBs: a roof of the FOB's blue sheets over a staircase or
+   * escalator, parallel to its pitch line COVER m above the nosing (so it meets the deck roof's
+   * eaves at the top), overhanging each side, on steel posts beside the flight with a cross beam
+   * under the sheets at each post and a gutter along both edges. Clear height and post spacing:
+   * ENGINEERING REFERENCE REQUIRED – NOT VERIFIED (Railway Board signage para 2.9 asks 2.5 m clear
+   * under hanging items; COVER keeps well above that).
+   * @param {THREE.Group} g
+   * @param {Array<[number, number]>} line nosing line from the deck down: [plan x, level (m)]
+   * @param {number} a0 @param {number} a1 plan-y edges of the flight
+   */
+  const COVER = 3.3;
+  const OVERHANG = 0.45 / ZS;
+  const POST_EVERY = 4.5;
+  const coverFlight = (g, line, a0, a1) => {
+    const y0 = a0 - OVERHANG;
+    const y1 = a1 + OVERHANG;
+    const roofAt = (x) => {
+      for (let i = 1; i < line.length; i++) {
+        const [xa, ha] = line[i - 1];
+        const [xb, hb] = line[i];
+        if ((x - xa) * (x - xb) <= 0 && xa !== xb) return ha + ((hb - ha) * (x - xa)) / (xb - xa) + COVER;
+      }
+      return line[line.length - 1][1] + COVER;
+    };
+    for (let i = 1; i < line.length; i++) {
+      const [xa, ha] = line[i - 1];
+      const [xb, hb] = line[i];
+      if (Math.abs(xb - xa) < 0.05) continue;
+      addSlope(xa, xb, ha + COVER + 0.06, hb + COVER + 0.06, y0, y1, 0.06, fobSheetMat, g);
+      for (const yy of [y0, y1 - 0.3 / ZS]) addSlope(xa, xb, ha + COVER + 0.1, hb + COVER + 0.1, yy, yy + 0.3 / ZS, 0.16, gutterMat, g);
+    }
+    const xs = line[0][0];
+    const xe = line[line.length - 1][0];
+    const dir = Math.sign(xe - xs) || 1;
+    const len = Math.abs(xe - xs);
+    const n = Math.max(1, Math.round(len / POST_EVERY));
+    // Posts from the second station on (the deck end is carried by the FOB's own roof frame)
+    for (let k = 1; k <= n; k++) {
+      const x = xs + (dir * len * k) / n;
+      const top = roofAt(x - dir * 0.01);
+      addBox(x - 0.06, y0, x + 0.06, y1, top - 0.16, top - 0.02, frameMat, g, false); // cross beam
+      for (const yy of [a0 - OVERHANG * 0.55, a1 + OVERHANG * 0.55]) {
+        const base = baseAt(x, yy);
+        addMesh(new THREE.BoxGeometry(0.14, top - base, 0.14), frameMat, x, base + (top - base) / 2, yy * ZS, g);
+      }
+    }
+  };
+
   const buildStair = (g, xs, Lx, a0, a1, fh) => {
     const dir = Math.sign(Lx); // +1: the stair runs towards +x away from the deck
     const L = Math.abs(Lx);
@@ -107,6 +156,9 @@ export function buildFobs({ groups, materials, labels }) {
     im.castShadow = true;
     im.receiveShadow = true;
     g.add(im);
+
+    // Roof over the whole flight (steps and landings), down to the platform
+    coverFlight(g, [...line, [line[line.length - 1][0] + dir * 1.2, line[line.length - 1][1]]], a0, a1);
 
     // Handrails 1 m above the nosing line on both sides, with posts at every change of slope
     for (let i = 1; i < line.length; i++) {
@@ -399,6 +451,17 @@ export function buildFobs({ groups, materials, labels }) {
           addSlope(x1, x1 + 28, DT + 0.9, PH + 0.9, yy - 0.2, yy + 0.2, 1.0, glassMat, g);
           addSlope(x1, x1 + 28, DT + 1.05, PH + 1.05, yy - 0.12, yy + 0.12, 0.08, escMat, g);
         }
+        // Covered like the stairs: down the incline and over the landing at the foot
+        coverFlight(
+          g,
+          [
+            [x1, DT],
+            [x1 + 28, PH],
+            [x1 + 30.2, PH],
+          ],
+          c.y0,
+          c.y1
+        );
         const zc = ((c.y0 + c.y1) / 2) * ZS;
         const width = (c.y1 - c.y0) * ZS - 0.7;
         addBox(x1 - 1.2, c.y0 + 0.6, x1, c.y1 - 0.6, DT - 0.05, DT + 0.02, escEdgeMat, g, false);

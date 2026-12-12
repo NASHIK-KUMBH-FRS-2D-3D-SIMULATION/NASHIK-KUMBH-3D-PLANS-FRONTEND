@@ -69,21 +69,35 @@ export function buildRoofCover({ x0, x1, pr, group, mats }) {
       group.add(b);
     }
   }
-  // Peak flashing caps, valley gutter and eave gutters
-  for (const z of [pr.zp0, pr.zp1]) addBox(x0, z / ZS - 0.2 / ZS, x1, z / ZS + 0.2 / ZS, pr.peak + 0.04, pr.peak + 0.13, mats.trim, group, false);
+  const v = pr.shape === 'v';
+  // Valley gutter on the column line (the V drains to it); M roofs: peak caps and eave gutters,
+  // V roofs: a fascia board along each high outer edge
   addBox(x0, pr.zc / ZS - 0.25 / ZS, x1, pr.zc / ZS + 0.25 / ZS, pr.valley - 0.14, pr.valley + 0.04, mats.gutter, group, false);
-  for (const z of [pr.z0, pr.z1]) addBox(x0, z / ZS - 0.12 / ZS, x1, z / ZS + 0.12 / ZS, pr.eave - 0.12, pr.eave + 0.04, mats.gutter, group, false);
-  // Gable ends: cladding down to a tie just under the valley
+  if (v) {
+    for (const [z, s] of [
+      [pr.z0, -1],
+      [pr.z1, 1],
+    ]) {
+      addBox(x0 - 0.04, z / ZS + (s * 0.02) / ZS, x1 + 0.04, z / ZS + (s * 0.08) / ZS, pr.eave - 0.22, pr.eave + 0.1, mats.trim, group, false);
+    }
+  } else {
+    for (const z of [pr.zp0, pr.zp1]) addBox(x0, z / ZS - 0.2 / ZS, x1, z / ZS + 0.2 / ZS, pr.peak + 0.04, pr.peak + 0.13, mats.trim, group, false);
+    for (const z of [pr.z0, pr.z1]) addBox(x0, z / ZS - 0.12 / ZS, x1, z / ZS + 0.12 / ZS, pr.eave - 0.12, pr.eave + 0.04, mats.gutter, group, false);
+  }
+  // Ends: a steel end tie just under the valley; M roofs also clad the gable above it (V shelters
+  // stay open at the ends, as on platforms)
   const foot = pr.valley - 0.3;
   const shape = new THREE.Shape([...pr.pts.map(([z, y]) => new THREE.Vector2(z, y - 0.02)), new THREE.Vector2(pr.z1, foot), new THREE.Vector2(pr.z0, foot)]);
   for (const [x, dir] of [
     [x0, -1],
     [x1, 1],
   ]) {
-    const gable = new THREE.Mesh(new THREE.ShapeGeometry(shape).rotateY(-Math.PI / 2), mats.gable);
-    gable.position.x = x + dir * 0.02;
-    gable.receiveShadow = true;
-    group.add(gable);
+    if (!v) {
+      const gable = new THREE.Mesh(new THREE.ShapeGeometry(shape).rotateY(-Math.PI / 2), mats.gable);
+      gable.position.x = x + dir * 0.02;
+      gable.receiveShadow = true;
+      group.add(gable);
+    }
     addBox(x + dir * 0.03 - 0.05, pr.z0 / ZS, x + dir * 0.03 + 0.05, pr.z1 / ZS, foot - 0.18, foot + 0.02, mats.trim, group, false);
   }
 }
@@ -120,8 +134,8 @@ export function buildRoofSteel({ x0, x1, pr, start, spacing, colSpacing, beam, w
     }
     for (const z of nodes) web(x, u(z), z, x, botAt(z), z, 0.046); // verticals
 
-    // Curved/angled fascia eave brackets at both outer wing tips (matching Image 2 right edge)
-    for (const [ze, s] of [
+    // Curved/angled fascia eave brackets at both outer wing tips (M roofs; V wings end at the fascia)
+    for (const [ze, s] of pr.shape === 'v' ? [] : [
       [pr.z0, 1],
       [pr.z1, -1],
     ]) {

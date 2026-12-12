@@ -177,7 +177,7 @@ The 3D view is a model of the whole station — platforms, bridges, buildings, t
 ![The 3D controls](guide/img/3d-callouts.png)
 
 1. **Compass and direction** (top left): which way you are facing, for example *Facing East · PF-4 side*. **Drag** the compass to turn and tilt; **click** it for the standard view (Manmad end on the left).
-2. **Control pad** (bottom left): buttons to move, turn, tilt and zoom (hold a button to keep going). **Move / Turn** at the top chooses what dragging the mouse does. The centre button goes back to the region (or the whole station). **?** shows all the controls.
+2. **Control pad** (bottom left): **Move / Turn** at the top chooses what dragging the mouse does. Below it is the round **360° dial**: it works like the PTZ joystick in a control room. Drag the blue **360°** knob any way: left / right turns the view all the way round, up / down looks up or down; the further you push, the faster it turns; let go and it stops. The buttons under the dial move and zoom (hold a button to keep going). The centre button goes back to the region (or the whole station), the **house** button gives the standard view (Manmad end on the left), and **?** shows all the controls.
 3. **Street View figure** (bottom right): drag it onto the station to walk inside at eye level.
 
 ### Moving around in 3D
@@ -185,7 +185,7 @@ The 3D view is a model of the whole station — platforms, bridges, buildings, t
 | To… | With the mouse | With the keyboard |
 |---|---|---|
 | Move (like a map) | Drag (in **Move** mode) | Arrow keys |
-| Turn and tilt | Right-drag (in Move mode), or drag (in **Turn** mode), or drag the compass | <kbd>Q</kbd> / <kbd>E</kbd> turn, <kbd>R</kbd> / <kbd>F</kbd> tilt |
+| Turn and tilt | The **360° dial** on the control pad, or right-drag (in Move mode), or drag (in **Turn** mode), or drag the compass | <kbd>Q</kbd> / <kbd>E</kbd> turn, <kbd>R</kbd> / <kbd>F</kbd> tilt |
 | Zoom | Mouse wheel | <kbd>+</kbd> / <kbd>−</kbd> |
 | Whole station | Centre pad button, or **Reset** | <kbd>0</kbd> |
 | Standard direction | Click the compass | <kbd>H</kbd> |
@@ -296,10 +296,10 @@ The **Layers** switches at the bottom right turn things on and off. A switch wit
 | Layer | Shows | Starts |
 |---|---|---|
 | **Coverage** | What each camera sees (field of view) | Off |
-| **OFC** | Optical-fibre cable routes and joints | On |
+| **OFC** | Optical-fibre cable routes and joints | Off |
 | **OFC joints** | Cable joints, larger, with their IDs | Off |
 | **JB** | Junction boxes | On |
-| **Cat-6E** | Cable from each junction box to its cameras | On |
+| **Cat-6E** | Cable from each junction box to its cameras | Off |
 | **People** | Passenger routes (2D) or walking people (3D) | On |
 | **Heat map** | How crowded each floor is (3D only) | Off |
 | **Flow** | Which way people walk, per minute (3D only) | Off |

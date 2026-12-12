@@ -12,16 +12,6 @@ import { create } from 'zustand';
 
 /** Follow choice remembered for this browser session ('off' | 'inside' | 'outside'). */
 const FOLLOW_KEY = 'nk-follow';
-/** The 3D "Realistic" look: 'auto' (on unless the GPU is slow), 'on' or 'off'; kept in this browser. */
-const REALISM_KEY = 'nk-realism';
-const readRealism = () => {
-  try {
-    const v = window.localStorage.getItem(REALISM_KEY);
-    return v === 'on' || v === 'off' ? v : 'auto';
-  } catch {
-    return 'auto';
-  }
-};
 const readFollow = () => {
   try {
     const v = window.sessionStorage.getItem(FOLLOW_KEY);
@@ -67,10 +57,11 @@ export const useAppStore = create((set) => ({
   /** @type {LayerVisibility} */
   layers: {
     fov: false,
-    ofc: true,
+    // Cables start hidden (cleaner first look); switch them on in the footer Layers
+    ofc: false,
     joints: false,
     jb: true,
-    cat6: true,
+    cat6: false,
     walk: true,
     labels: true,
     heat: false,
@@ -95,7 +86,11 @@ export const useAppStore = create((set) => ({
   followKind: 'outside',
   /** Live fly-through status reported by the 3D engine. */
   followState: { partName: '', partIndex: 0, totalParts: 6, speed: 1, paused: false, regionId: null, parts: [] },
-  realism: readRealism(),
+  /**
+   * The 3D look is always the classic one (soft contact shadows and smooth edges on the white
+   * studio background), stepping down by itself on slow graphics cards; there is no switch.
+   */
+  realism: 'auto',
   /** Whether the 3D view is drawing the realistic look right now (reported by the engine). */
   realismOn: false,
   rapierEnabled: false,
@@ -222,14 +217,7 @@ export const useAppStore = create((set) => ({
   /** @param {'pause' | 'slower' | 'faster'} action */
   sendFollowCommand: (action, arg = 0) => set((s) => ({ followCommand: { action, seq: s.followCommand.seq + 1, arg } })),
   /** @param {'auto' | 'on' | 'off'} realism */
-  setRealism: (realism) => {
-    try {
-      window.localStorage.setItem(REALISM_KEY, realism);
-    } catch {
-      // storage blocked: the choice still holds for this page
-    }
-    set({ realism });
-  },
+  setRealism: (realism) => set({ realism }),
   setRealismOn: (realismOn) => set({ realismOn }),
   toggleRapierEnabled: () => set((s) => ({ rapierEnabled: !s.rapierEnabled })),
   /** Crowd scenario (SIMULATED): panel open, running state, user's numbers, latest snapshot. */

@@ -1,23 +1,23 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { BAND_NAMES, LANE } from '../../../data/frame.js';
-import { BOARD } from '../../../data/station.js';
 import { PF1_BLOCKS, shelterSegments } from '../../../data/structures.js';
-import { FONT_SANS } from '../../../resources/fonts.js';
 import { PLAN } from '../../../domain/plan.js';
 import { HAIR, KURTA, SAREE, SHIRT, SHOE, SKIN, TROUSER } from '../simulation/peoplePalette.js';
 import { PLATS } from '../../../data/site.js';
 import { isDeckAt, PH, shelterProfile, ZS } from './helpers3d.js';
 import { buildRoofSteel, underSteel } from './roofKit.js';
 import { verandahRoofAt } from './EntranceBuilder.js';
-import { buildCoachGuidance } from './CoachGuidanceBuilder.js';
+import { buildCoachGuidance, stairBoxes } from './CoachGuidanceBuilder.js';
 import { columnBoardXs } from './StationIdentityBuilder.js';
-import { RAKE, trainOn } from './displayRoster.js';
+import { trainOn } from './displayRoster.js';
 
 /**
  * Everyday station detail that makes an Indian platform read as real (SIMULATED furniture and
  * crowd, not surveyed): galvanized butterfly roof trusses, benches, platform-number boards,
- * station naming boards, red LED dot-matrix indicator boards, and passengers seated on benches.
+ * red LED platform display boards and coach guidance boards, and passengers seated on benches.
+ * Station name boards are on the shelter columns, under the eaves and at the platform ends
+ * (StationIdentityBuilder / PlatformBuilder), not hung across the walkway.
  */
 
 function rng(seed) {
@@ -210,6 +210,8 @@ export function buildStationDetail({ groups, materials, humans = null, lifelike 
   // line (columns every 15 m, knee braces), purlins, end-bay bracing (roofKit.js). Chords blue,
   // bracing maroon. Member sizes and spacing: ENGINEERING REFERENCE REQUIRED – NOT VERIFIED.
   const segs = shelterSegments();
+  /** FOB stair / escalator footprints on the platforms: no display board hangs over one. */
+  const openings = stairBoxes();
   const benches = [];
   const stalls = [];
   const battens = [];
@@ -234,11 +236,16 @@ export function buildStationDetail({ groups, materials, humans = null, lifelike 
         battens.push([x, underSteel(pr, z) - 0.25, z]); // hung under the roof steel
       }
     }
-    // Centre-line boards every 38 m, kept clear of the name boards standing at the columns
+    // Platform display boards on the centre line about every 45 m (every third column bay), each
+    // half-way between a column and the next truss, so it hangs from the spine girder and never
+    // meets a column; never over a FOB stair or escalator opening, clear of the name boards at
+    // the columns
     const colBoards = columnBoardXs(seg);
-    for (let x0 = seg.x0 + 18; x0 < seg.x1 - 14; x0 += 38) {
-      const x = colBoards.some((c) => Math.abs(c - x0) < 4) ? x0 + 6 : x0;
-      boards.push({ x, z: zc, band: seg.band, pr, idx: boards.length, x0: seg.x0, x1: seg.x1 });
+    for (let x = seg.x0 + TRUSS_START + 15 + TRUSS_SPACING / 2; x < seg.x1 - 6; x += 45) {
+      const ok = (bx) =>
+        bx < seg.x1 - 6 && !colBoards.some((c) => Math.abs(c - bx) < 3) && !openings.some(([a, b, c, d]) => bx > a && bx < b && seg.yc > c && seg.yc < d);
+      const bx = [x, x + 15, x - 15].find(ok);
+      if (bx != null) boards.push({ x: bx, z: zc, band: seg.band, pr, idx: boards.length, x0: seg.x0, x1: seg.x1 });
     }
   }
   const frameMat = materials.standard(0xaab2bc, { metalness: 0.55, roughness: 0.4 });
@@ -387,56 +394,6 @@ export function buildStationDetail({ groups, materials, humans = null, lifelike 
       g.strokeRect(4, 4, w - 8, h - 8);
     });
 
-  /** At-a-glance board at the platform: the due train and its coach composition from the engine. */
-  const glanceTex = (t, pf) =>
-    materials.canvasTexture(1024, 192, (g, w, h) => {
-      g.fillStyle = '#090b0e';
-      g.fillRect(0, 0, w, h);
-      g.textBaseline = 'middle';
-      g.textAlign = 'left';
-      g.shadowBlur = 8;
-      g.shadowColor = '#ff8a00';
-      g.fillStyle = '#ffb020';
-      g.font = 'bold 50px monospace';
-      g.fillText(`${t.no} ${t.name}`, 18, 48, 640);
-      g.textAlign = 'right';
-      g.fillText(`${t.ad === 'A' ? 'ARR' : 'DEP'} ${t.time}  PF ${pf}`, w - 18, 48);
-      // Coach strip: engine first, each coach in its own box
-      const n = RAKE.length + 1;
-      const cw = (w - 36) / n;
-      g.textAlign = 'center';
-      g.font = 'bold 26px monospace';
-      ['ENG', ...RAKE].forEach((c, i) => {
-        const x = 18 + i * cw;
-        g.shadowColor = c === 'SLRD' ? '#ff8a00' : '#ff1a1a';
-        g.strokeStyle = g.fillStyle = c === 'SLRD' || c === 'ENG' ? '#ffb020' : '#ff3030';
-        g.lineWidth = 3;
-        g.strokeRect(x + 3, 104, cw - 6, 62);
-        g.fillText(c, x + cw / 2, 136, cw - 10);
-      });
-      g.shadowBlur = 0;
-      g.fillStyle = 'rgba(7, 9, 12, 0.65)';
-      for (let x = 0; x < w; x += 5) g.fillRect(x, 0, 1.8, h);
-      for (let y = 0; y < h; y += 5) g.fillRect(0, y, w, 1.8);
-    });
-
-  /** Interior yellow station naming board texture. */
-  const insideNameTex = materials.canvasTexture(512, 224, (g, w, h) => {
-    g.fillStyle = '#f5c400';
-    g.fillRect(0, 0, w, h);
-    g.strokeStyle = '#111827';
-    g.lineWidth = 8;
-    g.strokeRect(4, 4, w - 8, h - 8);
-    g.fillStyle = '#111827';
-    g.textAlign = 'center';
-    g.textBaseline = 'middle';
-    g.font = 'bold 54px "Noto Sans Devanagari", "Mangal", sans-serif';
-    g.fillText(BOARD.mr, w / 2, 54, w - 36);
-    g.fillText(BOARD.hi, w / 2, 114, w - 36);
-    g.font = `800 48px ${FONT_SANS}`;
-    g.fillText(BOARD.enAlt, w / 2, 176, w - 36);
-  });
-  const insideNameMat = materials.standard(0xffffff, { map: insideNameTex, roughness: 0.58 });
   const housingMat = materials.standard(0x14171c, { metalness: 0.45, roughness: 0.5 });
   const rodMat = materials.standard(0x6b7280, { metalness: 0.65, roughness: 0.38 });
 
@@ -505,8 +462,8 @@ export function buildStationDetail({ groups, materials, humans = null, lifelike 
     }
     for (const dz of [-0.55, 0.55]) hang(bd.pr, bd.x, bd.z + dz, ledTop);
 
-    // 2) Platform number boards (white on dark blue) & at-a-glance boards on alternating bays
-    if (bd.idx % 2 === 0) {
+    // 2) Platform number boards (white on dark blue) beside every display board
+    {
       const bx = onTruss(bd, bd.x + 5, bd.z);
       nums.forEach((n, k) => {
         boardMats[n] = boardMats[n] ?? materials.standard(0xffffff, { map: boardTex(n), roughness: 0.6 });
@@ -517,39 +474,8 @@ export function buildStationDetail({ groups, materials, humans = null, lifelike 
         groups.struct.add(m);
         for (const dz of [-0.22, 0.22]) hang(bd.pr, bx, bd.z + off + dz, top);
       });
-    } else {
-      const tx = onTruss(bd, bd.x + 7, bd.z);
-      const tLedTop = hungTop(bd.pr, bd.z - 1.3, bd.z + 1.3, 0.58);
-      const tCab = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.58, 2.75), housingMat);
-      tCab.position.set(tx, tLedTop - 0.29, bd.z);
-      groups.struct.add(tCab);
-      const tMat = ledMatFor(`glance|${pf}`, () => glanceTex(train, pf), 0.78);
-      for (const sx of [-1, 1]) {
-        const tf = new THREE.Mesh(new THREE.PlaneGeometry(2.62, 0.49), tMat);
-        tf.position.set(tx + sx * 0.075, tLedTop - 0.29, bd.z);
-        tf.rotation.y = (sx * Math.PI) / 2;
-        groups.struct.add(tf);
-      }
-      for (const dz of [-1.0, 1.0]) hang(bd.pr, tx, bd.z + dz, tLedTop);
     }
 
-    // 3) Station name board (black on yellow) hung across the platform walkway
-    if (bd.idx % 2 === 0) {
-      const nameOff = nums.length > 1 ? (bd.idx % 4 === 0 ? 4.2 : -4.2) : (bd.band === 'PF1' ? -2.4 : 2.4);
-      const nz = bd.z + nameOff;
-      const nx = onTruss(bd, bd.x - 8, nz);
-      const nTop = hungTop(bd.pr, nz - 1.05, nz + 1.05, 0.92);
-      const nCab = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.92, 2.1), housingMat);
-      nCab.position.set(nx, nTop - 0.46, nz);
-      groups.struct.add(nCab);
-      for (const sx of [-1, 1]) {
-        const nf = new THREE.Mesh(new THREE.PlaneGeometry(2.04, 0.86), insideNameMat);
-        nf.position.set(nx + sx * 0.03, nTop - 0.46, nz);
-        nf.rotation.y = (sx * Math.PI) / 2;
-        groups.struct.add(nf);
-      }
-      for (const dz of [-0.75, 0.75]) hang(bd.pr, nx, nz + dz, nTop);
-    }
   }
 
   // 4) Coach guidance boards along each platform edge with a track

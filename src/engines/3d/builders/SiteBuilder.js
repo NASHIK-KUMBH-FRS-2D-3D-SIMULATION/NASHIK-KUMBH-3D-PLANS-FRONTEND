@@ -1,10 +1,9 @@
 import * as THREE from 'three';
 import { BAND, BAND_NAMES, ENDS, LCS, OHE_LINES, PLAT, TRACK_BAND, X_LIMITS } from '../../../data/frame.js';
 import { AREAS, CROSS_WALKS, GATES, HAX, PLATS, ROADS, WALKS, YARD_TRACKS } from '../../../data/site.js';
-import { BOARD, STATION_ID } from '../../../data/station.js';
+import { STATION_ID } from '../../../data/station.js';
 import { ZM, ZONES } from '../../../data/zones.js';
-import { FONT_SANS } from '../../../resources/fonts.js';
-import { addBox, addMesh, addSlope, baseAt, PH, RL, ROOF, toXZ, ZS } from './helpers3d.js';
+import { addBox, addMesh, addSlope, PH, RL, ROOF, toXZ, ZS } from './helpers3d.js';
 import { titleCase } from './LabelBuilder.js';
 
 /**
@@ -111,50 +110,6 @@ export function buildSite({ groups, materials, labels }) {
       addMesh(new THREE.BoxGeometry(0.9, 0.9, 0.12), yellow, SX, 3.3, SZ, groups.rail);
     }
     labels.add(l.name, l.x, NK ? 250 : TB1 + 8, 9, 'lz lp', l.z);
-  }
-
-  // Station name boards on the platforms (lettering as on the stations' boards: Marathi, Hindi, English)
-  const boardTex = materials.canvasTexture(512, 128, (g, w, h) => {
-    g.fillStyle = '#facc15';
-    g.fillRect(0, 0, w, h);
-    g.strokeStyle = '#111827';
-    g.lineWidth = 8;
-    g.strokeRect(4, 4, w - 8, h - 8);
-    g.fillStyle = '#111827';
-    g.textAlign = 'center';
-    // Lettering as on the station's boards (photographed): Marathi, Hindi, English
-    g.font = 'bold 56px "Noto Sans Devanagari", "Mangal", sans-serif';
-    g.fillText(BOARD.mr, w / 2, 62, w - 30);
-    g.font = 'bold 30px "Noto Sans Devanagari", "Mangal", sans-serif';
-    g.fillText(BOARD.hi, w * 0.28, 108, w * 0.42);
-    g.font = `800 30px ${FONT_SANS}`;
-    g.fillText(BOARD.enAlt, w * 0.7, 108, w * 0.48);
-  });
-  const boardMat = materials.trackMaterial(
-    new THREE.MeshStandardMaterial({ map: boardTex, side: THREE.DoubleSide })
-  );
-  const boardGeo = new THREE.PlaneGeometry(6, 1.5);
-  const boardAt = NK
-    ? [
-        [-60, 92],
-        [300, 92],
-        [-150, 170],
-        [250, 170],
-        [-200, 250],
-        [100, 250],
-        [-443, 253],
-      ]
-    : PLATS.flatMap((p) => {
-        const y = (p.y0 + p.y1) / 2;
-        return [
-          [p.x0 + 12, y],
-          [(p.x0 + p.x1) / 2 + 30, y],
-          [p.x1 - 12, y],
-        ];
-      });
-  for (const [x, y] of boardAt) {
-    const [X, Z] = toXZ(x, y);
-    addMesh(boardGeo, boardMat, X, baseAt(x, y) + 3, Z, groups.struct);
   }
 
   // End signal posts

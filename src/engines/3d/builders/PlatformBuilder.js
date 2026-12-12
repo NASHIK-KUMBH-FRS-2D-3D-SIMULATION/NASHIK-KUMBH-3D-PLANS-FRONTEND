@@ -243,7 +243,7 @@ export function buildPlatforms({ groups, materials }) {
     const len = seg.x1 - seg.x0;
     const pr = shelterProfile(seg);
     const cx = (seg.x0 + seg.x1) / 2;
-    // Butterfly roof: sheets, peak caps, valley and eave gutters, closed gable ends
+    // V butterfly roof: sheets, valley gutter, edge fascias, open ends with an end tie
     buildRoofCover({ x0: seg.x0, x1: seg.x1, pr, group: groups.struct, mats: { sheet: sheetMat, underSheet: underSheetMat, gable: gableMat, trim: bargeMat, gutter: gutterMat } });
     // Sawtooth valance along both eaves
     for (const za of [pr.z0, pr.z1]) {
@@ -270,7 +270,7 @@ export function buildPlatforms({ groups, materials }) {
       [w, -1],
       [e, 1],
     ]) {
-      // Hung centrally under the valley tie of the gable
+      // Hung centrally under the end tie on two drop rods
       const y = end.pr.valley - 1.3;
       const back = new THREE.Mesh(backGeo, bargeMat);
       back.position.set(end.x + dir * 0.1, y, end.pr.zc);
@@ -278,6 +278,13 @@ export function buildPlatforms({ groups, materials }) {
       face.position.set(end.x + dir * 0.14, y, end.pr.zc);
       face.rotation.y = dir * (Math.PI / 2);
       groups.struct.add(back, face);
+      const tieBottom = end.pr.valley - 0.48;
+      const top = y + 0.75;
+      for (const dz of [-1.2, 1.2]) {
+        const rod = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, Math.max(0.05, tieBottom - top), 6), bargeMat);
+        rod.position.set(end.x + dir * 0.03, (tieBottom + top) / 2, end.pr.zc + dz);
+        groups.struct.add(rod);
+      }
     }
   }
 

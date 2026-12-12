@@ -5,41 +5,41 @@ import { PLAN } from '../../domain/plan.js';
 import { buildBim } from './builders/BimBuilder.js';
 import { buildBuildings } from './builders/BuildingBuilder.js';
 import { buildCameras } from './builders/CameraBuilder.js';
-import { buildStationDetail } from './builders/StationDetailBuilder.js';
-import { buildStationIdentity } from './builders/StationIdentityBuilder.js';
 import { buildFobs } from './builders/FobBuilder.js';
 import { LabelBuilder } from './builders/LabelBuilder.js';
 import { buildNetwork } from './builders/NetworkBuilder.js';
+import { buildParking } from './builders/ParkingBuilder.js';
 import { PinBuilder } from './builders/PinBuilder.js';
 import { buildPlatforms } from './builders/PlatformBuilder.js';
-import { buildSite } from './builders/SiteBuilder.js';
-import { buildTracks } from './builders/TrackBuilder.js';
-import { buildParking } from './builders/ParkingBuilder.js';
 import { buildGoodsSheds, buildParcelPassage } from './builders/ShedBuilder.js';
+import { buildSite } from './builders/SiteBuilder.js';
+import { buildStationDetail } from './builders/StationDetailBuilder.js';
+import { buildStationIdentity } from './builders/StationIdentityBuilder.js';
+import { buildTracks } from './builders/TrackBuilder.js';
 import { buildTrains } from './builders/TrainBuilder.js';
 import { AnimationManager } from './core/AnimationManager.js';
 import { CameraManager } from './core/CameraManager.js';
 import { bearingDeg, needleDeg } from './core/heading.js';
-import { FollowMode } from './modes/FollowMode.js';
-import { StreetViewMode } from './modes/StreetViewMode.js';
 import { RendererManager } from './core/RendererManager.js';
 import { SceneManager } from './core/SceneManager.js';
+import { FollowMode } from './modes/FollowMode.js';
+import { StreetViewMode } from './modes/StreetViewMode.js';
 import { MemoryManager } from './optimization/MemoryManager.js';
 import { buildCrowd } from './simulation/CrowdSimulation.js';
 import { buildDenseCrowd } from './simulation/DenseCrowd.js';
 import { buildFlowLayer } from './simulation/FlowLayer.js';
-import { buildHeatMap } from './visualization/HeatMap.js';
+import { HumanModelPool } from './simulation/HumanModelPool.js';
+import { LifelikeCrowd } from './simulation/LifelikeCrowd.js';
 import { buildAiMarks } from './visualization/AiMarks.js';
 import { buildCctvView } from './visualization/CctvView.js';
 import { buildEvacRoutes } from './visualization/EvacRoutes.js';
+import { buildHeatMap } from './visualization/HeatMap.js';
 import { buildIncidentMarks } from './visualization/IncidentMarks.js';
-import { buildSafetyEdges } from './visualization/SafetyEdges.js';
-import { HumanModelPool } from './simulation/HumanModelPool.js';
-import { LifelikeCrowd } from './simulation/LifelikeCrowd.js';
 import { LightingManager } from './visualization/LightingManager.js';
 import { MaterialManager } from './visualization/MaterialManager.js';
-import { SkyManager } from './visualization/SkyManager.js';
+import { buildSafetyEdges } from './visualization/SafetyEdges.js';
 import { SectionManager } from './visualization/SectionManager.js';
+import { SkyManager } from './visualization/SkyManager.js';
 
 /**
  * Public 3D Engine API — the only module React imports.
@@ -154,6 +154,11 @@ export class Engine {
     this.layers = { cat6: false, fov: false, labels: true };
     /** Held pad / key actions, applied every frame (hold-to-repeat). @type {Set<string>} */
     this.held = new Set();
+    /**
+     * 360° dial (control pad): how far it is pushed, x right / y down, each -1…1 (0 = at rest).
+     * Turns and tilts at a steady speed per second while it is held away from the centre.
+     */
+    this.stick = { x: 0, y: 0 };
     this.heading = 0;
 
     this.raycaster = new THREE.Raycaster();
@@ -244,9 +249,9 @@ export class Engine {
     if (following) {
       this.follow.update(dt);
     } else if (this.street.active) {
-      this.street.applyHeld(this.held, Math.min(dt, 0.1));
+      this.street.applyHeld(this.held, Math.min(dt, 0.1), this.stick);
     } else {
-      this.applyHeld();
+      this.applyHeld(Math.min(dt, 0.1));
       this.cameraMgr.update(dt);
     }
     this.street.update(Math.min(dt, 0.1), this.follow.active);
@@ -665,6 +670,17 @@ export class Engine {
     else this.held.delete(action);
   }
 
+  /**
+   * 360° dial: push it any way to turn (left / right, all the way round) and look up / down, like a
+   * PTZ joystick; the further from the centre, the faster. Both values -1…1; (0, 0) stops.
+   * @param {number} x right +
+   * @param {number} y down +
+   */
+  setStick(x, y) {
+    const c = (v) => (Number.isFinite(v) ? Math.max(-1, Math.min(1, v)) : 0);
+    this.stick = { x: c(x), y: c(y) };
+  }
+
   /** Move camera and target together across the ground, relative to the view direction. */
   moveHorizontal(dx, dz) {
     const c = this.cameraMgr.controls;
@@ -680,7 +696,11 @@ export class Engine {
     c.setLookAt(p.x, p.y, p.z, t.x, t.y, t.z, false);
   }
 
-  applyHeld() {
+  /** @param {number} [dt] seconds since the last frame (the 360° dial turns at a steady speed) */
+  applyHeld(dt = 1 / 60) {
+    const { x: sx, y: sy } = this.stick;
+    // 360° dial: right turns right (as the turn-right button), up looks up towards the horizon
+    if (sx || sy) this.cameraMgr.turn(-sx * 1.6 * dt, -sy * 0.7 * dt);
     if (!this.held.size) return;
     const h = this.held;
     if (h.has('up')) this.moveHorizontal(0, 1);
@@ -710,6 +730,7 @@ export class Engine {
     this.street.exit();
     this.region = null;
     this.held.clear();
+    this.stick = { x: 0, y: 0 };
     this.follow.start(kind);
   }
 

@@ -1413,7 +1413,8 @@ table.t tr.grp td {
 @media (max-width: 760px) {
   #help3 {
     left: 14px;
-    bottom: calc(var(--ui-b) + 156px);
+    /* above the control pad, which is 88 px taller with the 360° dial */
+    bottom: calc(var(--ui-b) + 244px);
     max-width: calc(100% - 28px);
   }
 }
@@ -2192,6 +2193,67 @@ table.t tr.grp td {
   background: var(--panel);
   color: var(--accent);
   box-shadow: 0 1px 2px rgba(15, 23, 42, 0.15);
+}
+
+/* ---------- 3D pad: 360° dial (PTZ-style joystick: turn all the way round, look up / down) ---------- */
+.pad-dial {
+  grid-column: 1 / -1;
+  display: flex;
+  justify-content: center;
+  margin: 2px 0 4px;
+  touch-action: none;
+  user-select: none;
+  cursor: grab;
+}
+
+.pad-dial.on {
+  cursor: grabbing;
+}
+
+.pad-dial svg {
+  display: block;
+  overflow: visible;
+}
+
+.pad-dial .dial-ring {
+  fill: var(--paper);
+  stroke: var(--line);
+  stroke-width: 1.5;
+}
+
+.pad-dial:hover .dial-ring {
+  fill: var(--accent-soft);
+}
+
+.pad-dial .dial-track {
+  fill: none;
+  stroke: var(--line);
+  stroke-dasharray: 3 4;
+}
+
+.pad-dial .dial-chev path {
+  fill: none;
+  stroke: var(--ink2);
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.pad-dial .dial-knob {
+  fill: var(--accent);
+  stroke: #fff;
+  stroke-width: 2;
+}
+
+.pad-dial.on .dial-knob {
+  stroke: var(--accent-soft);
+}
+
+.pad-dial .dial-text {
+  fill: #fff;
+  font-size: 10px;
+  font-weight: 700;
+  pointer-events: none;
 }
 
 /* Narrow windows drop the less-used legend items first (cameras, Cat-6E and OFC always stay) */

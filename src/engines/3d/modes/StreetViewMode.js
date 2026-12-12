@@ -417,8 +417,11 @@ export class StreetViewMode {
     this.goTo(p, this.zone);
   }
 
-  /** Pad / keyboard: forward / back walk, left / right turn, zoom changes the field of view. */
-  applyHeld(held, dt) {
+  /**
+   * Pad / keyboard: forward / back walk, left / right turn, zoom changes the field of view; the 360°
+   * dial (`stick`, each -1…1) turns and looks up / down.
+   */
+  applyHeld(held, dt, stick = { x: 0, y: 0 }) {
     if (this.glide) return;
     const fwd = new THREE.Vector3(-Math.sin(this.yaw), 0, -Math.cos(this.yaw));
     const walk = (held.has('up') ? 1 : 0) - (held.has('down') ? 1 : 0);
@@ -435,8 +438,8 @@ export class StreetViewMode {
       }
     }
     const turn = (held.has('left') || held.has('rotL') ? 1 : 0) - (held.has('right') || held.has('rotR') ? 1 : 0);
-    this.yaw += turn * 1.6 * dt;
-    const tilt = (held.has('tiltUp') ? 1 : 0) - (held.has('tiltDn') ? 1 : 0);
+    this.yaw += (turn - stick.x) * 1.6 * dt;
+    const tilt = (held.has('tiltUp') ? 1 : 0) - (held.has('tiltDn') ? 1 : 0) - stick.y;
     this.pitch = THREE.MathUtils.clamp(this.pitch + tilt * dt, -1.2, 1.2);
     const zoom = (held.has('zout') ? 1 : 0) - (held.has('zin') ? 1 : 0);
     if (zoom) {

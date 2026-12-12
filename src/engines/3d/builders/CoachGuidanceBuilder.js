@@ -59,15 +59,16 @@ function boardRows() {
   return rows;
 }
 
-/** FOB stair / ramp footprints [x0, x1, y0, y1]: no board hangs inside a stair opening. */
-const stairBoxes = () =>
+/** FOB stair / ramp / escalator footprints [x0, x1, y0, y1]: no board hangs inside an opening. */
+export const stairBoxes = () =>
   FOBS.flatMap((f) =>
     f.connectors
-      .filter((c) => (c.kind === 'stair' || c.kind === 'framp') && c.band !== 'END' && BAND[c.band])
+      .filter((c) => (c.kind === 'stair' || c.kind === 'framp' || (c.kind === 'esc' && c.y0 != null)) && c.band !== 'END' && BAND[c.band])
       .map((c) => {
-        const xs = c.side > 0 ? f.x + 4 : f.x - 4;
-        const xe = xs + c.side * (c.kind === 'framp' ? 24 : c.length || (c.side > 0 ? 20 : 24));
-        const [a0, a1] = c.kind === 'stair' && c.y0 != null ? [c.y0, c.y1] : [bandMiddle(c.band) - 4, bandMiddle(c.band) + 4];
+        const side = c.kind === 'esc' ? 1 : c.side;
+        const xs = side > 0 ? f.x + 4 : f.x - 4;
+        const xe = xs + side * (c.kind === 'framp' ? 24 : c.kind === 'esc' ? 29 : c.length || (side > 0 ? 20 : 24));
+        const [a0, a1] = (c.kind === 'stair' || c.kind === 'esc') && c.y0 != null ? [c.y0, c.y1] : [bandMiddle(c.band) - 4, bandMiddle(c.band) + 4];
         return [Math.min(xs, xe) - 1.5, Math.max(xs, xe) + 1.5, a0 - 3, a1 + 3];
       })
   );

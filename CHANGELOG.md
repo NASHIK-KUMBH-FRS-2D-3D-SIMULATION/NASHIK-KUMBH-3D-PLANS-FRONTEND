@@ -1192,3 +1192,104 @@ all drawn = surveyed), Details tables and the AutoCAD plan.
 - The one-sheet PDF has a single header row (station name and code) and the caution note as its
   footer; the CSV is the table only. `stationBasis` is removed from `domain/allStations.js`.
 - `reports/All_Stations_Material_Breakdown_09-12-2026.pdf` regenerated.
+
+## 2026-12-12 — 360° dial on the 3D control pad
+
+- The 3D control pad (bottom left) has a round **360° dial**, like the PTZ joystick on a
+  control-room keyboard: drag the knob any way to turn the view all the way round (left / right)
+  and look up / down; the further it is pushed, the faster (full push: a full turn in about 4 s);
+  letting go brings the knob back and stops the view. It also works in Street View.
+- The four turn / tilt buttons are replaced by the dial; Q / E / R / F, right-drag, Turn mode and
+  the compass still turn and tilt as before. A **house** button (standard view, Manmad end on the
+  left; same as clicking the compass or H) takes the freed place.
+- Engine: `Engine.setStick(x, y)` (each -1…1); the dial turns at a steady speed per second, the
+  same on fast and slow computers, and stops when the window loses focus, the 3D view closes or
+  Follow starts. The tilt limits are unchanged.
+- Files: `features/viewer3d/NavControls3D.jsx`, `engines/3d/index.js`,
+  `engines/3d/modes/StreetViewMode.js`, `app/app.css`, `docs/USER_GUIDE.md`.
+
+## 2026-12-12 (2) — Outdoor look for the 3D view (Realistic, light theme)
+
+The 3D view no longer floats on a white sheet when **Real** is on by day: the station stands
+outdoors. Basic and the dark (night) theme are exactly as before, and Real still switches itself
+off on slow graphics cards.
+
+- **Sky, haze and ground** (`visualization/OutdoorEnvironment.js`): three.js `Sky` (turbidity 2.5,
+  Rayleigh 1.5, light clouds), sun at 45° in the south-east (late morning at Nashik, so shadows fall
+  towards the station-building side the views look from); `FogExp2` haze whose colour is measured
+  from the sky's own horizon, so the far ground melts into the sky without a seam; dry ochre earth
+  with dry-grass patches (procedural, no download) as a matte ground (roughness 0.92, metalness 0)
+  that receives the sun's shadows. The Sky shader is scaled to suit AgX at exposure 1.0 (it is made
+  for about 0.5 and otherwise renders almost white).
+- **Image-based light from the same sky** (PMREM), with a sunlit-earth lower half: light from below
+  is ground bounce, so roof undersides, FOB soffits and shade stay shaded.
+- **Cascaded sun shadows** (`visualization/ShadowCascades.js`, three.js `CSM`, 3 cascades to
+  2.4 km, 2048 px; 1024 px on slow cards): sharp near the camera, covering the whole yard from the
+  air. Every lit material is prepared just before it is first drawn (also people and trains loaded
+  later), keeping its own shader changes (weathering); switching off restores the studio sun and
+  every material.
+- **Light and colour**: sun `#fff4e0`, hemisphere sky `#87ceeb` / ground `#5c5346`, about 3 : 1
+  sun to shade; AgX tone mapping at exposure 1.0 (renderer and post-processing); a slightly
+  stronger contrast / colour grade outdoors, as AgX is flat.
+- **Materials** (`visualization/materialTuning.js`), recognised from their relief sets and
+  metal / glass settings, values only (same material objects, so picking and highlighting are
+  unchanged; all restored on switch-off): concrete, paving, roads, ballast, plaster metalness 0,
+  roughness 0.85–0.95; rails and steel metalness 0.85, roughness 0.3; glass roughness 0.08,
+  metalness 0.1, reflection 1.5; painted roof sheets metalness 0.3, roughness 0.42, reflection 1.1,
+  blue toned very slightly. (0.55 was tried for the roof sheets: they mirrored the bright sky and
+  turned pale cyan under AgX, from the air and at eye level; paint over steel reflects like paint.)
+- **Post-processing** (`RealismPipeline.js`): N8AO at metre scale outdoors (radius ≥ 2 m, intensity
+  1.6, falloff 1.0, half resolution), SMAA and the high-threshold bloom as before; the plain
+  backdrop is skipped so the sky shows.
+- HTML pins and labels (FOB-1/2/3, numbered region pins), camera presets, Follow, Street View, the
+  360° dial and click picking work as before.
+- Tests: `visualization/outdoor.test.js` (sun position, material kinds and exact restore, cascade
+  set-up / tear-down keeping each material's own shader hook).
+- Files: `engines/3d/index.js`, `engines/3d/builders/SiteBuilder.js` (returns the ground planes),
+  `engines/3d/visualization/RealismPipeline.js`, the three new modules above, `docs/USER_GUIDE.md`.
+- Note: `package-lock.json` is missing `n8ao` and `postprocessing` (already before this change), so
+  `npm ci` stops; `npm install` works and brings the lock file up to date.
+
+
+## 2026-12-12 (3) — OFC and Cat-6E start hidden
+
+- The footer Layers **OFC** and **Cat-6E** start off (2D and 3D) for a cleaner first look; one
+  click shows them, as before. Highlighting OFC or Cat-6E in the legend still switches its layer on
+  for as long as it is highlighted. (`store/useAppStore.js`; test in `app/App.test.jsx`; layer
+  table in `docs/USER_GUIDE.md`.)
+
+## 2026-12-12 (4) — Classic look only, boards placed as on Indian Railways platforms, covered stairs and escalators
+
+- **Look**: the outdoor look (sky, sun, shine) is removed; the 3D view is always the classic look as
+  it was before (white studio background, soft contact shadows, smooth edges; it steps down by
+  itself on slow graphics cards). The **Basic / Real** switch is removed from the header; an old
+  saved choice is ignored. `index.js`, `RealismPipeline.js` and `SiteBuilder.js` are back to their
+  earlier versions; `visualization/OutdoorEnvironment.js`, `ShadowCascades.js`,
+  `materialTuning.js` and `outdoor.test.js` are no longer used (delete them).
+- **Boards** (`StationDetailBuilder.js`, `SiteBuilder.js`, `CoachGuidanceBuilder.js`):
+  - removed the large yellow name boards that floated above the platforms with no support, and
+    the extra name boards hung across the walkway every 76 m; station name boards stay on the
+    shelter columns, under the eaves on the track side and at the platform ends;
+  - removed the large "train + coach composition" boards from the platforms (one was pierced by a
+    shelter column); the coach guidance boards along each platform edge show each coach, as on
+    Indian Railways platforms;
+  - platform display boards hang from the spine girder half-way between a column and the next
+    truss, about every 45 m, never at a column and never over a FOB stair or escalator, with the
+    platform-number boards beside them.
+- **Covered stairs and escalators** (`FobBuilder.js`): every FOB staircase (and the ramps and the
+  slope shown as stairs) and every escalator has a roof of the FOB's blue sheets, 3.3 m above the
+  nosing line and parallel to it, meeting the deck roof's eaves at the top, overhanging each side,
+  on steel posts every ~4.5 m with a cross beam and gutters. Clear height and spacing: ENGINEERING
+  REFERENCE REQUIRED – NOT VERIFIED.
+
+## 2026-12-12 (5) — Platform shelters: V butterfly roof
+
+- Platform shelter roofs are the Indian Railways single-column **V butterfly** shelter: straight
+  wings from the valley gutter on the column line up to each outer edge (1 in 10), a fascia board
+  along each high edge, the zig-zag valance below it, and open ends with a steel end tie (no boxed
+  gable). The M shape (peak near each edge, then a short drop) and the gable cladding are gone; the
+  valley stays at the same height, so headroom on the platform is unchanged. The gable-end station
+  name boards hang from the end tie on two drop rods. Goods sheds keep their own roof.
+  (`builders/helpers3d.js` `roofProfile(…, 'v')`, `builders/roofKit.js`, `builders/PlatformBuilder.js`;
+  slope: ENGINEERING REFERENCE REQUIRED – NOT VERIFIED.)
+- The small platform-end canopies (modelled from a photograph at Nashik Road) are unchanged.
