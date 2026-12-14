@@ -14,7 +14,6 @@ import { addBox, addMesh, addSlope, baseAt, DECK_D, DT, mergeStatic, PH, roofPro
 export function buildFobs({ groups, materials, labels }) {
   // Palette after Indian Railways FOBs: maroon girders and piers, pale walking surface, white
   // lattice parapets, blue steel roof frame over light sheets
-  const deckMat = materials.standard(0xdce8e2, { roughness: 0.9 });
   const girderMat = materials.standard(0x8a3b2e, { roughness: 0.7, metalness: 0.2 });
   const frameMat = materials.standard(0x7c8794, { metalness: 0.5, roughness: 0.42 });
   const railFMat = materials.standard(0xe9edf0, { metalness: 0.4, roughness: 0.45 });
@@ -286,7 +285,18 @@ export function buildFobs({ groups, materials, labels }) {
   const escEdgeMat = materials.standard(0xfacc15, { roughness: 0.6 });
 
   const stiffMat = materials.standard(0x6e2c22, { roughness: 0.7, metalness: 0.25 });
-  const pedestalMat = materials.standard(0xb9b5ae, { roughness: 0.95 });
+  /** Texture clone with an exact repeat over a face. */
+  const repeated = (base, rx, ry) => {
+    const t = materials.trackTexture(base.clone());
+    t.needsUpdate = true;
+    t.repeat.set(rx, ry);
+    return t;
+  };
+  // Pier pedestals (1.1 m blocks): weathered cast concrete, one photo repeat ≈ 3 m
+  const pedestalMat = materials.standard(0xb9b5ae, { map: repeated(materials.tex.castConcrete(), 0.37, 0.37), roughness: 0.95 });
+  // Round deck piers (0.7 m across, ≈ 2.2 m round): the same maroon as before in worn painted
+  // steel, rain streaks running down the pier, one repeat ≈ 2.2 m
+  const pierMat = materials.standard(0x8a3b2e, { map: repeated(materials.tex.paintedSteel(), 1, 3), metalness: 0.2, roughness: 0.65 });
   const gutterMat = materials.standard(0xd9dde2, { metalness: 0.5, roughness: 0.45 });
   const fobSheetMat = materials.standard(0xffffff, { map: materials.tex.blueSheet(), metalness: 0.22, roughness: 0.42 });
   fobSheetMat.userData.roof = true;
@@ -384,8 +394,13 @@ export function buildFobs({ groups, materials, labels }) {
 
     // Deck: plate girders with bottom flanges and web stiffeners, walking surface on top. The whole
     // structural depth stays within FOB_DECK_SLAB_M so the 6.25 m + 275 mm clearance holds.
-    addBox(x0, f.top, x1, f.bot, DT - DECK_D, DT - 0.06, girderMat, g);
-    addBox(x0, f.top, x1, f.bot, DT - 0.06, DT, deckMat, g);
+    // Plate girders in the same maroon, worn painted steel (streaks run down the web; one repeat
+    // ≈ 2 m along the bridge), and the walking surface in the platforms' worn concrete (≈ 4 m)
+    const deckLen = (f.bot - f.top) * ZS;
+    const girderFace = materials.standard(0x8a3b2e, { map: repeated(materials.tex.paintedSteel(), deckLen / 2, DECK_D / 2), roughness: 0.7, metalness: 0.2 });
+    const deckFace = materials.standard(0xf4f4f2, { map: repeated(materials.tex.concrete(), (x1 - x0) / 4, deckLen / 4), roughness: 0.9 });
+    addBox(x0, f.top, x1, f.bot, DT - DECK_D, DT - 0.06, girderFace, g);
+    addBox(x0, f.top, x1, f.bot, DT - 0.06, DT, deckFace, g);
     for (const [a, b] of [
       [x0 - 0.06, x0 + 0.3],
       [x1 - 0.3, x1 + 0.06],
@@ -541,7 +556,7 @@ export function buildFobs({ groups, materials, labels }) {
         const b = baseAt(x, y);
         const top = DT - DECK_D - 0.2;
         addMesh(new THREE.BoxGeometry(1.1, 0.5, 1.1), pedestalMat, x, b + 0.25, y * ZS, g);
-        addMesh(new THREE.CylinderGeometry(0.35, 0.35, top - b - 0.5, 10), colMat, x, (b + 0.5 + top) / 2, y * ZS, g);
+        addMesh(new THREE.CylinderGeometry(0.35, 0.35, top - b - 0.5, 10), pierMat, x, (b + 0.5 + top) / 2, y * ZS, g);
         addMesh(new THREE.BoxGeometry(1.0, 0.2, 1.0), stiffMat, x, top + 0.1, y * ZS, g, false);
       }
     }

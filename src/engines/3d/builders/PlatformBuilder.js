@@ -60,8 +60,14 @@ export function buildPlatforms({ groups, materials }) {
     t.repeat.set(Math.max(1, w / tile), Math.max(1, d / tile));
     return t;
   };
+  /** Texture clone with an exact repeat (no minimum): `rx` × `ry` repeats over a face. */
+  const repeated = (base, rx, ry) => {
+    const t = materials.trackTexture(base.clone());
+    t.needsUpdate = true;
+    t.repeat.set(rx, ry);
+    return t;
+  };
   const faceMat = materials.standard(0x7b2e24, { roughness: 0.9 });
-  const copingMat = materials.standard(0xe9e7e2, { roughness: 0.8 });
   const edgeMat = materials.standard(0xf2c230, { roughness: 0.7 });
   const lineMat = materials.standard(0xf7f7f5, { roughness: 0.7 });
   const tactileMat = materials.standard(0xe0b11c, { roughness: 0.85 });
@@ -69,7 +75,8 @@ export function buildPlatforms({ groups, materials }) {
   const colMat = materials.standard(0xaab2bc, { metalness: 0.55, roughness: 0.4 });
   const bandMat = materials.standard(0xf2c230, { roughness: 0.6 });
   const plateMat = materials.standard(0x7c8590, { metalness: 0.6, roughness: 0.42 });
-  const pedMat = materials.standard(0xc8c4bc, { roughness: 0.92 });
+  // Shelter-column pedestals (≈ 0.75 m cubes): weathered cast concrete, one photo repeat ≈ 3 m
+  const pedMat = materials.standard(0xc8c4bc, { map: repeated(materials.tex.castConcrete(), 0.25, 0.25), roughness: 0.92 });
 
   const ramp = PH * 6; // 1 in 6 from ground to platform level
   const rails = [];
@@ -79,6 +86,8 @@ export function buildPlatforms({ groups, materials }) {
     const len = p.x1 - p.x0;
     const wid = (p.y1 - p.y0) * ZS;
     const deckMat = materials.standard(0xf4f4f2, { map: tiled(materials.tex.concrete(), len, wid, 4), roughness: 0.9 });
+    // Coping (0.5 m wide strips along the whole platform): weathered cast concrete, one repeat ≈ 3 m
+    const copingMat = materials.standard(0xe9e7e2, { map: repeated(materials.tex.castConcrete(), len / 3, 0.5 / 3), roughness: 0.8 });
     const faces = (TRACK_FACES[p.z] ?? []).map((k) => p[k]);
     const sw = RAMP_W / ZS; // strip width in plan units
     /** Track-face strips (plan y intervals) that are ramped at the platform ends. */

@@ -63,6 +63,50 @@ export function createTextures(materials) {
     return c;
   };
 
+  /**
+   * A photographed colour map re-coloured to a flat `base` (sRGB 0–255) keeping the photo's own
+   * light and dark (wear, stains, chips, streaks) at `contrast`, darkened by the set's ambient
+   * occlusion (strength `aoK`, when preloaded), then `draw` on top (e.g. expansion joints). Used
+   * so the station keeps its own colours (platform grey, Indian Railways maroon) while the
+   * surface reads as real weathered concrete or painted steel.
+   */
+  const photo = (base, contrast, aoUrl, aoK, draw) => (img) => {
+    const c = document.createElement('canvas');
+    c.width = img.width;
+    c.height = img.height;
+    const g = c.getContext('2d', { willReadFrequently: true });
+    if (!g) return c;
+    g.drawImage(img, 0, 0);
+    const d = g.getImageData(0, 0, c.width, c.height);
+    const px = d.data;
+    let ao = null;
+    const aoImg = aoUrl ? materials.loadedImage(aoUrl) : null;
+    if (aoImg) {
+      const a = document.createElement('canvas');
+      a.width = c.width;
+      a.height = c.height;
+      const ag = a.getContext('2d', { willReadFrequently: true });
+      if (ag) {
+        ag.drawImage(aoImg, 0, 0, c.width, c.height);
+        ao = ag.getImageData(0, 0, c.width, c.height).data;
+      }
+    }
+    let mean = 0;
+    for (let i = 0; i < px.length; i += 4) mean += 0.299 * px[i] + 0.587 * px[i + 1] + 0.114 * px[i + 2];
+    mean /= px.length / 4;
+    for (let i = 0; i < px.length; i += 4) {
+      const l = (0.299 * px[i] + 0.587 * px[i + 1] + 0.114 * px[i + 2] - mean) * contrast;
+      const k = ao ? 1 - aoK * (1 - ao[i] / 255) : 1;
+      px[i] = Math.max(0, Math.min(255, (base[0] + l) * k));
+      px[i + 1] = Math.max(0, Math.min(255, (base[1] + l) * k));
+      px[i + 2] = Math.max(0, Math.min(255, (base[2] + l) * k));
+    }
+    g.putImageData(d, 0, 0);
+    draw?.(g, c.width, c.height);
+    return c;
+  };
+  const PBR = (set, map) => `/textures/pbr/${set}/${map}.jpg`;
+
   /** Speckle noise helper. */
   const speckle = (g, w, h, n, colors, rMin, rMax, seed) => {
     const r = rng(seed);
@@ -118,27 +162,64 @@ export function createTextures(materials) {
         }
       }),
 
-    /** Platform / pavement concrete with subtle wear and expansion joints. */
-    concrete: () =>
-      relief(make('concrete', 256, 256, (g, w, h) => {
-        g.fillStyle = '#c9c6c0';
-        g.fillRect(0, 0, w, h);
-        speckle(g, w, h, 1800, ['#bdb9b2', '#d3d0ca', '#b4b0a9', '#cfccc6'], 0.6, 2.2, 11);
-        g.strokeStyle = 'rgba(90,86,80,0.35)';
-        g.lineWidth = 1.5;
-        for (let x = 0; x <= w; x += 64) {
-          g.beginPath();
-          g.moveTo(x, 0);
-          g.lineTo(x, h);
-          g.stroke();
-        }
-        for (let y = 0; y <= h; y += 128) {
-          g.beginPath();
-          g.moveTo(0, y);
-          g.lineTo(w, y);
-          g.stroke();
-        }
-      }), 'concrete_floor_02', 2, 0.55, 0.035),
+    /**
+     * Platform / pavement concrete with expansion joints every 1 m × 2 m: the photographed worn
+     * concrete floor (Poly Haven concrete_floor_worn_001: scuffs, stains, hairline cracks, its
+     * ambient occlusion baked in) in the platforms' own light grey; one repeat ≈ 4 m.
+     */
+    concrete: () => {
+      if (!cache.has('concrete')) {
+        const set = 'concrete_floor_worn_001';
+        const joints = (g, w, h) => {
+          g.strokeStyle = 'rgba(90,86,80,0.38)';
+          g.lineWidth = 4;
+          for (let x = 0; x <= w; x += w / 4) {
+            g.beginPath();
+            g.moveTo(x, 0);
+            g.lineTo(x, h);
+            g.stroke();
+          }
+          for (let y = 0; y <= h; y += h / 2) {
+            g.beginPath();
+            g.moveTo(0, y);
+            g.lineTo(w, y);
+            g.stroke();
+          }
+        };
+        const t = materials.imageTexture(PBR(set, 'diff'), photo([201, 198, 192], 1.25, PBR(set, 'ao'), 0.5, joints));
+        cache.set('concrete', relief(t, set, 1, 0.55, 0.035));
+      }
+      return cache.get('concrete');
+    },
+
+    /**
+     * Weathered cast concrete for copings and pedestals (Poly Haven concrete_wall_008: pores,
+     * stains, form-panel joints, ambient occlusion baked in), a near-white detail map so the
+     * material keeps its own light grey; one repeat ≈ 3 m.
+     */
+    castConcrete: () => {
+      if (!cache.has('castConcrete')) {
+        const set = 'concrete_wall_008';
+        const t = materials.imageTexture(PBR(set, 'diff'), photo([238, 238, 238], 1.1, PBR(set, 'ao'), 0.45));
+        cache.set('castConcrete', relief(t, set, 1, 0.6));
+      }
+      return cache.get('castConcrete');
+    },
+
+    /**
+     * Worn painted steel (Poly Haven rusty_painted_metal: chipped paint, rain streaks, small rust
+     * blisters, ambient occlusion baked in) as a near-white detail map, so girders and piers keep
+     * their exact Indian Railways maroon and only darken where the paint has weathered; streaks run
+     * down the texture's v axis (fit it to run down the member). One repeat ≈ 2 m.
+     */
+    paintedSteel: () => {
+      if (!cache.has('paintedSteel')) {
+        const set = 'rusty_painted_metal';
+        const t = materials.imageTexture(PBR(set, 'diff'), photo([246, 246, 246], 0.6, PBR(set, 'ao'), 0.35));
+        cache.set('paintedSteel', relief(t, set, 1, 0.45));
+      }
+      return cache.get('paintedSteel');
+    },
 
     /** Road asphalt. */
     asphalt: () =>

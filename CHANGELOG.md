@@ -1340,3 +1340,25 @@ off on slow graphics cards.
 - Tests: `builders/fobRoof.test.js` (V shape about 1 in 10 on every deck at all five stations, every
   sheet a closed slab facing outward, roof clear above the 3.3 m tie).
 - Files: `engines/3d/builders/FobBuilder.js`, `engines/3d/builders/fobRoof.test.js`, `CHANGELOG.md`.
+
+## 2026-12-14 (3) — Photographed concrete and painted steel on the platforms and FOBs (Poly Haven)
+
+Three CC0 texture sets from Poly Haven, 1k (4.2 MB together), in `public/textures/pbr/`, each with
+its colour, normal, roughness and ambient-occlusion maps. Their wear is laid over the station's own
+colours (re-coloured in the app, ambient occlusion baked in), so the Indian Railways colours stay
+exactly as they were; thin members (truss bars, lattice, rails) are unchanged.
+
+- **Platform floors, station-building floors and FOB decks**: worn concrete
+  (`concrete_floor_worn_001`) in the platforms' grey, with the 1 m × 2 m expansion joints; the FOB
+  walking surface is now the same concrete instead of a flat pale tint.
+- **Platform copings, shelter-column pedestals, FOB-pier pedestals**: weathered cast concrete
+  (`concrete_wall_008`).
+- **FOB plate girders and round piers**: worn painted steel (`rusty_painted_metal`) as a near-white
+  detail map: the same maroon, with light chips and rain streaks running down the steel.
+- Textures are tiled to real size per platform and per bridge (concrete ≈ 4 m, cast concrete ≈ 3 m,
+  steel ≈ 2 m a repeat); they load before the scene is built, as the other photographed textures.
+- `concrete_floor_02` is no longer loaded (its files stay in `public/textures/pbr/`).
+- `public/textures/pbr/CREDITS.md` lists the new sets.
+- Files: `engines/3d/visualization/MaterialManager.js`, `engines/3d/visualization/Textures.js`,
+  `engines/3d/builders/PlatformBuilder.js`, `engines/3d/builders/FobBuilder.js`,
+  `public/textures/pbr/CREDITS.md`, `CHANGELOG.md`.

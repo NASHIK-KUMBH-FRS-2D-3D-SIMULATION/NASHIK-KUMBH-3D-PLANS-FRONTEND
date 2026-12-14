@@ -7,8 +7,10 @@ const IMAGES = new Map();
 
 /** Every photographed texture file the station uses (public/textures/pbr, Poly Haven CC0). */
 const TEXTURE_FILES = [
-  ...['concrete_floor_02', 'asphalt_02', 'corrugated_iron_02', 'white_plaster_rough_02', 'box_profile_metal_sheet'].flatMap((d) => [`${d}/nor`, `${d}/rough`]),
+  ...['asphalt_02', 'corrugated_iron_02', 'white_plaster_rough_02', 'box_profile_metal_sheet'].flatMap((d) => [`${d}/nor`, `${d}/rough`]),
   ...['gravel_floor_02', 'interlocking_concrete_pavers'].flatMap((d) => [`${d}/diff`, `${d}/nor`, `${d}/rough`]),
+  // Platform and FOB structure: worn concrete floor, weathered cast concrete, worn painted steel
+  ...['concrete_floor_worn_001', 'concrete_wall_008', 'rusty_painted_metal'].flatMap((d) => [`${d}/diff`, `${d}/nor`, `${d}/rough`, `${d}/ao`]),
 ].map((f) => `/textures/pbr/${f}.jpg`);
 
 /**
@@ -143,6 +145,17 @@ export class MaterialManager {
     tex.anisotropy = 4;
     this.textures.push(tex);
     return tex;
+  }
+
+  /**
+   * A photographed image from /public already loaded by preloadTextureImages, or null (not listed,
+   * still loading or failed): for re-colouring that combines two maps of a set (e.g. ambient
+   * occlusion baked into a colour map).
+   * @param {string} url
+   * @returns {HTMLImageElement | null}
+   */
+  loadedImage(url) {
+    return IMAGES.get(url) ?? null;
   }
 
   /**
