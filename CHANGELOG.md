@@ -1458,3 +1458,22 @@ Checked the plan as a CCTV field team and a railway inspector would, at all five
   clear of the waiting crowd, so nobody stands in the doorways.
   (`simulation/PedestrianSimulation.js` `nashikJourneys()`; `simulation/walkSpace.js`
   obstacle `'doorway apron'`.)
+
+## 2026-12-14 (7) — Trains: LHB rakes as run by Central Railway, with coach positions and route boards
+- **Livery.** Passenger coaches are now in the Indian Railways LHB red-grey livery: red body, light
+  grey window band edged in black, black-framed tinted windows with a sheen, sliding doors at both
+  ends with a door window and grab handles, panel seams, "भारतीय रेल / INDIAN RAILWAYS", the zone
+  and coach code (e.g. CR LWACCN 3A). Twice the texture detail of before (2048 × 256 per side).
+- **Windows by coach type.** AC 3-tier (B), AC 2-tier (A, fewer wider bays), AC chair car (C),
+  second sitting 2S (D), sleeper (S) and general (GS) with louvre shutters and bars, pantry car
+  (PC), and the SLRD at each end (Divyangjan compartment windows, two luggage doors, guard's
+  window, wheelchair sign). One emergency window on each passenger coach side is marked in red.
+  AC coaches carry roof AC units; non-AC coaches carry roof ventilators.
+- **Real rakes.** Head-on-generation rakes: an SLRD at both ends, general coaches next to them,
+  then the reserved coaches in order. The train at each Nasik Road platform is the one on its
+  indication board: PF-1 12110 Panchavati Express (2S and AC chair cars), PF-2 12137 Punjab Mail
+  and, in a crowd scenario, PF-4 12141 Patliputra Express (sleepers, AC 3-tier, AC 2-tier, pantry).
+  Every coach shows its position code (D1, C2, S3, B1, A1, GS, SLRD, PC) beside both doors and
+  the white route board (number, route and name in Hindi and English) at mid-length, both sides.
+  Compositions are representative, not the official rake charts. (`builders/TrainBuilder.js`
+  `RAKES`, `positionCodes()`, `addDecals()`; `visualization/Textures.js` `coachSide`.)

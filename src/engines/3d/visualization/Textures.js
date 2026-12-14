@@ -361,97 +361,184 @@ export function createTextures(materials) {
      * both ends as on LHB stock). Type sets the windows: sealed AC windows, barred sleeper /
      * general windows, a power car's louvres, a pantry car's vents, a MEMU car's wide windows.
      * @param {'red' | 'blue' | 'white'} livery
-     * @param {'ac' | 'sleeper' | 'general' | 'power' | 'pantry' | 'memu' | 'parcel'} type
+     * @param {'ac' | 'ac2' | 'chair' | 'seater' | 'sleeper' | 'general' | 'slrd' | 'power' | 'pantry' | 'memu' | 'parcel'} type
      */
     coachSide: (livery = 'red', type = 'ac') =>
-      make(`coach-${livery}-${type}`, 1024, 128, (g, w, h) => {
-        const body = { red: '#b3261e', blue: '#1f4fa3', white: '#eef1f4' }[livery];
-        const band = { red: '#8f1d17', blue: '#d9dde2', white: '#6d28d9' }[livery];
-        const line = { red: '#d9b44a', blue: '#e5e7eb', white: '#1e293b' }[livery];
-        const glass = '#14181f';
+      make(`coach-${livery}-${type}`, 2048, 256, (g, w, h) => {
+        // One texture spans a coach side: 23.54 m × 2.8 m (body 1.10–3.90 m above rail), ≈ 87 px/m.
+        // Indian Railways LHB livery: red body with a light grey window band (Mail / Express,
+        // red-grey); MEMU: white with a violet band. Windows by type as on LHB stock.
+        const PX = w / 23.54;
+        const Y = (m) => Math.round((3.9 - m) * (h / 2.8)); // height above rail (m) → texture row
+        const memu = livery === 'white';
+        const body = memu ? '#eef1f4' : livery === 'blue' ? '#1f4fa3' : '#a3241d';
+        const bandC = memu ? '#6d28d9' : livery === 'blue' ? '#cfd6de' : '#b9bec4';
+        const glass = '#10151c';
         g.fillStyle = body;
         g.fillRect(0, 0, w, h);
-        // Window band and a thin line below it, end to end
-        g.fillStyle = band;
-        g.fillRect(0, 32, w, 38);
-        g.fillStyle = line;
-        g.fillRect(0, 76, w, 3);
-        // Roof gutter line and the underframe edge
-        g.fillStyle = 'rgba(0,0,0,0.25)';
-        g.fillRect(0, 0, w, 4);
-        g.fillRect(0, h - 6, w, 6);
-        const win = (x, y, ww, hh, bars) => {
+        // Window band, with thin dark lines at its edges
+        const b0 = Y(2.98);
+        const b1 = Y(2.02);
+        g.fillStyle = bandC;
+        g.fillRect(0, b0, w, b1 - b0);
+        g.fillStyle = 'rgba(0,0,0,0.35)';
+        g.fillRect(0, b0 - 2, w, 2);
+        g.fillRect(0, b1, w, 2);
+        // Roof gutter (top) and sole bar edge (bottom); panel seams every ~2.4 m
+        g.fillStyle = 'rgba(0,0,0,0.3)';
+        g.fillRect(0, 0, w, 5);
+        g.fillRect(0, h - 8, w, 8);
+        g.fillStyle = 'rgba(0,0,0,0.08)';
+        for (let x = 2.6; x < 21; x += 2.4) g.fillRect(Math.round(x * PX), 5, 2, b0 - 7);
+        /** A window: dark tinted glass in a black rounded frame, reflection streak, optional bars. */
+        const win = (xm, wm, y0m, y1m, opts = {}) => {
+          const x = xm * PX;
+          const ww = wm * PX;
+          const y = Y(y1m);
+          const hh = Y(y0m) - y;
+          g.fillStyle = '#1d2026';
+          g.beginPath();
+          g.roundRect(x - 3, y - 3, ww + 6, hh + 6, 7);
+          g.fill();
           g.fillStyle = glass;
-          g.fillRect(x, y, ww, hh);
-          g.fillStyle = 'rgba(255,255,255,0.14)';
-          g.fillRect(x + 2, y + 2, Math.max(4, ww * 0.35), hh - 4);
-          if (bars) {
-            g.fillStyle = 'rgba(205,210,216,0.85)';
-            for (let k = 1; k <= bars; k++) g.fillRect(x, y + (hh * k) / (bars + 1) - 1, ww, 2);
+          g.beginPath();
+          g.roundRect(x, y, ww, hh, 5);
+          g.fill();
+          const sheen = g.createLinearGradient(x, y, x + ww, y + hh);
+          sheen.addColorStop(0, 'rgba(255,255,255,0.22)');
+          sheen.addColorStop(0.45, 'rgba(255,255,255,0.04)');
+          sheen.addColorStop(1, 'rgba(255,255,255,0.12)');
+          g.fillStyle = sheen;
+          g.fillRect(x + 2, y + 2, ww - 4, hh - 4);
+          if (opts.shutter) {
+            // Non-AC: steel louvre shutter half raised in the upper part
+            g.fillStyle = '#8d949c';
+            g.fillRect(x, y, ww, hh * 0.38);
+            g.fillStyle = '#6b727a';
+            for (let k = 1; k < 4; k++) g.fillRect(x, y + (hh * 0.38 * k) / 4, ww, 1.5);
+          }
+          if (opts.bars) {
+            g.fillStyle = 'rgba(210,214,220,0.9)';
+            for (let k = 1; k <= opts.bars; k++) g.fillRect(x, y + (hh * k) / (opts.bars + 1) - 1, ww, 2.5);
+          }
+          if (opts.emergency) {
+            g.strokeStyle = '#e11d48';
+            g.lineWidth = 4;
+            g.strokeRect(x - 5, y - 5, ww + 10, hh + 10);
           }
         };
-        if (type === 'ac' || type === 'memu') {
-          const n = type === 'memu' ? 9 : 11;
-          const pitch = type === 'memu' ? 84 : 72;
-          for (let i = 0; i < n; i++) win(120 + i * pitch, 36, type === 'memu' ? 60 : 50, 30, 0);
-        } else if (type === 'sleeper' || type === 'general') {
-          // Small openable windows with bars and a shutter frame above, as on non-AC coaches
-          for (let i = 0; i < 18; i++) {
-            const x = 112 + i * 44;
-            g.fillStyle = 'rgba(0,0,0,0.25)';
-            g.fillRect(x - 2, 33, 32, 4);
-            win(x, 38, 28, 28, 3);
+        const evenly = (n, wm, from, to, y0m, y1m, opts = {}, emergencyAt = -1) => {
+          const step = (to - from - wm) / (n - 1);
+          for (let i = 0; i < n; i++) win(from + i * step, wm, y0m, y1m, { ...opts, emergency: i === emergencyAt });
+        };
+        if (type === 'ac') evenly(11, 1.18, 2.75, 20.8, 2.12, 2.88, {}, 5); // AC 3-tier: sealed, tinted
+        else if (type === 'ac2') evenly(9, 1.45, 2.75, 20.8, 2.1, 2.9, {}, 4); // AC 2-tier: fewer, wider bays
+        else if (type === 'chair') evenly(14, 1.0, 2.75, 20.8, 2.15, 2.9, {}, 7); // AC chair car: a window per seat row
+        else if (type === 'seater') evenly(15, 0.86, 2.75, 20.8, 2.12, 2.88, { shutter: true, bars: 4 }, 7); // 2S second sitting
+        else if (type === 'slrd') {
+          // Luggage-cum-guard and Divyangjan coach: Divyangjan compartment windows, two wide
+          // luggage doors, the guard's window and the wheelchair sign by the Divyangjan door
+          evenly(4, 1.0, 2.75, 8.2, 2.12, 2.88, { bars: 3 });
+          for (const xm of [10.2, 14.2]) {
+            const x = xm * PX;
+            g.fillStyle = 'rgba(0,0,0,0.4)';
+            g.fillRect(x - 3, Y(3.4) - 3, 2.2 * PX + 6, Y(1.3) - Y(3.4) + 6);
+            g.fillStyle = body;
+            g.fillRect(x, Y(3.4), 2.2 * PX, Y(1.3) - Y(3.4));
+            g.fillStyle = bandC;
+            g.fillRect(x, Y(2.98), 2.2 * PX, Y(2.02) - Y(2.98));
+            g.fillStyle = '#c0c6cc';
+            g.fillRect(x + 1.1 * PX - 2, Y(3.4), 4, Y(1.3) - Y(3.4));
+          }
+          win(18.6, 0.8, 2.2, 2.85, { bars: 2 });
+          // Wheelchair sign (white on blue) beside the Divyangjan door
+          const sx = 2.1 * PX;
+          g.fillStyle = '#1d4ed8';
+          g.fillRect(sx, Y(3.6), 0.5 * PX, 0.5 * PX);
+          g.strokeStyle = '#ffffff';
+          g.lineWidth = 4;
+          g.beginPath();
+          g.arc(sx + 0.25 * PX, Y(3.6) + 0.3 * PX, 0.12 * PX, 0, Math.PI * 2);
+          g.stroke();
+          g.fillStyle = '#ffffff';
+          g.beginPath();
+          g.arc(sx + 0.23 * PX, Y(3.6) + 0.08 * PX, 4, 0, Math.PI * 2);
+          g.fill();
+        }
+        else if (type === 'memu') evenly(9, 1.35, 2.75, 20.8, 2.0, 2.9);
+        else if (type === 'sleeper') evenly(12, 1.02, 2.75, 20.8, 2.1, 2.88, { shutter: true, bars: 4 }, 6);
+        else if (type === 'general') evenly(13, 0.95, 2.75, 20.8, 2.1, 2.88, { shutter: true, bars: 4 }, 6);
+        else if (type === 'pantry') {
+          evenly(4, 1.1, 2.75, 9.5, 2.12, 2.88);
+          g.fillStyle = '#9aa1a9';
+          for (let i = 0; i < 5; i++) {
+            const x = (11 + i * 2.0) * PX;
+            g.fillRect(x, Y(2.8), 1.3 * PX, Y(2.25) - Y(2.8));
+            g.fillStyle = '#6b727a';
+            for (let k = 1; k < 6; k++) g.fillRect(x, Y(2.8) + k * 9, 1.3 * PX, 2);
+            g.fillStyle = '#9aa1a9';
           }
         } else if (type === 'power') {
-          // Generator room louvres and two small windows (LHB end-on-generation power car)
-          g.fillStyle = '#9aa0a8';
-          for (const x of [150, 330, 560, 740]) {
-            g.fillRect(x, 26, 130, 60);
-            g.fillStyle = '#6b7178';
-            for (let k = 0; k < 8; k++) g.fillRect(x + 4, 30 + k * 7, 122, 3);
-            g.fillStyle = '#9aa0a8';
+          // Generator car: louvred radiator panels, two small windows
+          for (const xm of [3.0, 6.4, 13.5, 16.9]) {
+            const x = xm * PX;
+            g.fillStyle = '#9aa1a9';
+            g.fillRect(x, Y(3.4), 2.6 * PX, Y(1.75) - Y(3.4));
+            g.fillStyle = '#6b727a';
+            for (let k = 1; k < 16; k++) g.fillRect(x + 4, Y(3.4) + k * 9, 2.6 * PX - 8, 2.5);
           }
-          win(470, 38, 40, 26, 2);
-          win(880, 38, 34, 26, 2);
+          win(10.3, 0.7, 2.2, 2.8, { bars: 2 });
+          win(11.6, 0.7, 2.2, 2.8, { bars: 2 });
         } else if (type === 'parcel') {
-          // Parcel van: no passenger windows, two wide sliding cargo doors each side
-          for (const x of [300, 640]) {
-            g.fillStyle = 'rgba(0,0,0,0.3)';
-            g.fillRect(x - 3, 18, 96, 104);
+          for (const xm of [7.2, 14.6]) {
+            const x = xm * PX;
+            g.fillStyle = 'rgba(0,0,0,0.35)';
+            g.fillRect(x - 3, Y(3.5) - 3, 1.8 * PX + 6, Y(1.35) - Y(3.5) + 6);
             g.fillStyle = body;
-            g.fillRect(x, 20, 90, 100);
+            g.fillRect(x, Y(3.5), 1.8 * PX, Y(1.35) - Y(3.5));
             g.fillStyle = '#c0c6cc';
-            g.fillRect(x + 4, 20, 3, 100);
-            g.fillRect(x + 83, 20, 3, 100);
+            g.fillRect(x + 8, Y(3.4), 4, Y(1.45) - Y(3.4));
           }
-          g.fillStyle = band;
-          g.fillRect(0, 32, 280, 38);
-        } else if (type === 'pantry') {
-          for (let i = 0; i < 5; i++) win(140 + i * 88, 38, 44, 26, 0);
-          g.fillStyle = '#9aa0a8';
-          for (let i = 0; i < 4; i++) g.fillRect(600 + i * 80, 40, 56, 24);
         }
-        // Sliding entrance doors near both ends, each with its window and grab handle
-        for (const x of [30, w - 82]) {
-          g.fillStyle = 'rgba(0,0,0,0.28)';
-          g.fillRect(x - 2, 16, 56, 108);
-          g.fillStyle = body;
-          g.fillRect(x, 18, 52, 104);
+        // Entrance doors near both ends (one per end each side, as LHB), with window, handles, step
+        for (const xm of [0.75, 23.54 - 0.75 - 0.86]) {
+          const x = xm * PX;
+          const dw = 0.86 * PX;
+          const y = Y(3.3);
+          const dh = Y(1.15) - y;
+          g.fillStyle = 'rgba(0,0,0,0.45)';
+          g.fillRect(x - 3, y - 3, dw + 6, dh + 6);
+          g.fillStyle = memu ? '#d8dde3' : body;
+          g.fillRect(x, y, dw, dh);
+          g.fillStyle = bandC;
+          g.fillRect(x, Y(2.98), dw, Y(2.02) - Y(2.98));
+          g.fillStyle = '#1d2026';
+          g.beginPath();
+          g.roundRect(x + dw * 0.2 - 2, Y(2.95) - 2, dw * 0.6 + 4, Y(2.45) - Y(2.95) + 4, 6);
+          g.fill();
           g.fillStyle = glass;
-          g.fillRect(x + 10, 30, 32, 30);
-          g.fillStyle = '#c0c6cc';
-          g.fillRect(x + 44, 64, 3, 30);
+          g.fillRect(x + dw * 0.2, Y(2.95), dw * 0.6, Y(2.45) - Y(2.95));
+          // Grab handles either side of the door, and the door's own handle
+          g.fillStyle = '#d9dde2';
+          g.fillRect(x - 10, Y(2.6), 4, Y(1.3) - Y(2.6));
+          g.fillRect(x + dw + 6, Y(2.6), 4, Y(1.3) - Y(2.6));
+          g.fillRect(x + dw - 16, Y(2.2), 10, 4);
         }
-        // Lettering: Indian Railways in Hindi and English, and the coach type
-        g.fillStyle = livery === 'white' ? '#1e293b' : '#f5e6c8';
+        // Lettering below the window band: भारतीय रेल / INDIAN RAILWAYS, zone and coach code
+        const ink = memu ? '#1e293b' : '#f6ead2';
+        g.fillStyle = ink;
         g.textAlign = 'center';
-        g.font = 'bold 11px "Noto Sans Devanagari", sans-serif';
-        g.fillText('भारतीय रेल', w * 0.4, 96);
-        g.font = 'bold 10px sans-serif';
-        g.fillText('INDIAN RAILWAYS', w * 0.6, 96);
-        const label = { ac: 'AC 3 TIER', sleeper: 'SLEEPER', general: 'GENERAL', power: 'POWER CAR', pantry: 'PANTRY CAR', memu: 'MEMU', parcel: 'PARCEL VAN' }[type];
-        g.font = 'bold 9px sans-serif';
-        g.fillText(label, w * 0.5, 112);
+        g.textBaseline = 'middle';
+        g.font = 'bold 30px "Noto Sans Devanagari", "Mangal", sans-serif';
+        g.fillText('भारतीय रेल', 7.2 * PX, Y(1.75));
+        g.font = '800 24px "Plus Jakarta Sans", Arial, sans-serif';
+        g.fillText('INDIAN RAILWAYS', 16.3 * PX, Y(1.75));
+        const code = { ac: 'LWACCN  3A', ac2: 'LWACCW  2A', chair: 'LWSCZAC  CC', seater: 'LW2S  2S', sleeper: 'LWS  SL', general: 'LWS  GS', slrd: 'LWSLRD  SLRD', power: 'LWLRRM  EOG', pantry: 'LWCBAC  PC', memu: 'MEMU  DMC', parcel: 'LVPH  PARCEL' }[type];
+        g.font = 'bold 15px "Plus Jakarta Sans", Arial, sans-serif';
+        g.textAlign = 'left';
+        g.fillText(`CR  ${code}`, 2.0 * PX, Y(1.42));
+        g.textAlign = 'right';
+        g.fillText(memu ? 'BSL' : 'LHB', 21.5 * PX, Y(1.42));
       }),
 
     /** WAP-7 electric locomotive side: crisp white body, continuous red stripe, black skirt, भारतीय रेल 30809 livery. */

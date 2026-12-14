@@ -31,9 +31,40 @@ const LOCO_L = 20.56;
 const LHB = { L: 23.54, pitch: 24.0, W: 3.24, bc: 7.45, ax: 1.28, wr: 0.4575 };
 const MEMU = { L: 21.34, pitch: 21.9, W: 3.24, bc: 7.3, ax: 1.45, wr: 0.457 };
 const BOXN = { L: 10.0, pitch: 10.71, W: 3.2, bc: 3.26, ax: 1.0, wr: 0.5 };
-/** Mail rake order from the locomotive (LHB): power car, general, sleepers, AC, pantry … power car. */
-const MAIL_ORDER = ['power', 'general', 'general', 'sleeper', 'sleeper', 'sleeper', 'sleeper', 'ac', 'ac', 'ac', 'pantry', 'ac', 'ac', 'sleeper', 'general', 'power'];
-const EXPRESS_ORDER = ['power', 'general', 'sleeper', 'sleeper', 'sleeper', 'ac', 'ac', 'pantry', 'ac', 'ac', 'sleeper', 'general', 'power', 'general'];
+/**
+ * Rakes as run by Central Railway with head-on generation (HOG): an SLRD (luggage, guard and
+ * Divyangjan coach) at both ends, general (GS) coaches next to them, then the reserved coaches in
+ * their marked positions. Coach types: slrd, general (GS), seater (2S, D), chair (AC chair car, C),
+ * sleeper (S), ac (AC 3-tier, B), ac2 (AC 2-tier, A), pantry (PC). Train numbers and names are
+ * those on the station's indication boards (displayRoster); compositions are representative.
+ */
+const RAKES = {
+  // 12110 Manmad – Mumbai CSMT Panchavati Express: day train, second sitting and AC chair cars
+  panchavati: {
+    no: '12110', hi: 'मनमाड – मुंबई सीएसएमटी पंचवटी एक्सप्रेस', en: 'MANMAD – MUMBAI CSMT  PANCHAVATI EXP',
+    order: ['slrd', 'general', 'general', 'seater', 'seater', 'seater', 'seater', 'seater', 'seater', 'seater', 'seater', 'chair', 'chair', 'chair', 'general', 'slrd'],
+  },
+  // 12137 Mumbai CSMT – Firozpur Punjab Mail
+  punjab: {
+    no: '12137', hi: 'मुंबई सीएसएमटी – फिरोजपुर पंजाब मेल', en: 'MUMBAI CSMT – FIROZPUR  PUNJAB MAIL',
+    order: ['slrd', 'general', 'general', 'sleeper', 'sleeper', 'sleeper', 'sleeper', 'sleeper', 'pantry', 'ac', 'ac', 'ac', 'ac2', 'slrd'],
+  },
+  // 12141 Lokmanya Tilak T – Patliputra Express
+  patliputra: {
+    no: '12141', hi: 'लोकमान्य तिलक ट. – पाटलिपुत्र एक्सप्रेस', en: 'LOKMANYA TILAK T – PATLIPUTRA EXP',
+    order: ['slrd', 'general', 'general', 'sleeper', 'sleeper', 'sleeper', 'sleeper', 'sleeper', 'sleeper', 'ac', 'ac', 'ac', 'ac', 'ac2', 'general', 'slrd'],
+  },
+};
+/** Which rake runs where: Nasik Road by platform (as its indication boards); elsewhere by direction. */
+const rakeFor = (run) => (run.pf === 'PF1' ? RAKES.panchavati : run.pf === 'PF2' ? RAKES.punjab : run.pf === 'PF4' ? RAKES.patliputra : run.dir > 0 ? RAKES.panchavati : RAKES.punjab);
+/** Coach position code painted on each coach (S1, B2, GS …), counting each type from the locomotive. */
+const positionCodes = (order) => {
+  const n = {};
+  const pre = { sleeper: 'S', ac: 'B', ac2: 'A', chair: 'C', seater: 'D' };
+  return order.map((t) => (pre[t] ? `${pre[t]}${(n[t] = (n[t] ?? 0) + 1)}` : { general: 'GS', slrd: 'SLRD', pantry: 'PC', power: 'EOG' }[t] ?? ''));
+};
+/** Stabled rake without its locomotive (generic). */
+const STABLED_ORDER = ['slrd', 'general', 'sleeper', 'sleeper', 'sleeper', 'ac', 'ac', 'pantry', 'ac', 'slrd'];
 
 const APPROACH_M = 700; // braking distance shown on screen
 const APPROACH_S = 55;
@@ -239,14 +270,16 @@ export function buildTrains({ groups, materials }) {
     (P[key] ??= []).push(at(bodyGeo(D.L, 2.8, D.W), cx, 2.5)); // body side 1.10–3.90 m
     // Curved roof up to 4.04 m above rail
     P.roof.push(at(new THREE.CylinderGeometry(D.W / 2, D.W / 2, D.L, 18, 1, false, 0, Math.PI).rotateZ(Math.PI / 2).scale(1, 0.29, 1), cx, 3.9));
-    if (type === 'ac' || type === 'pantry' || opts.memu) {
+    if (type === 'ac' || type === 'ac2' || type === 'chair' || type === 'pantry' || opts.memu) {
       // Roof-mounted AC package units near both ends
       for (const vx of [-D.L / 2 + 3.4, D.L / 2 - 3.4]) {
         P.roof.push(at(box(2.6, 0.3, 1.7), cx + vx, 4.18));
         for (const k of [-0.6, 0.6]) P.dark.push(at(cylY(0.32, 0.05, 14), cx + vx + k, 4.34));
       }
-    } else if (type !== 'power' && type !== 'parcel') {
+    } else if (type !== 'power' && type !== 'parcel' && type !== 'slrd') {
       for (let k = 0; k < 7; k++) P.roof.push(at(cylY(0.2, 0.2, 10), cx - D.L / 2 + 3 + k * 2.95, 4.08)); // roof ventilators
+    } else if (type === 'slrd') {
+      for (let k = 0; k < 4; k++) P.roof.push(at(cylY(0.2, 0.2, 10), cx - D.L / 2 + 4 + k * 2.95, 4.08)); // ventilators over the seating
     } else {
       P.dark.push(at(box(3.2, 0.35, 1.4), cx - 4, 4.12)); // generator exhaust housings
       for (const k of [-1.2, 1.2]) P.steel.push(at(cylY(0.15, 0.6, 10), cx - 4 + k, 4.45));
@@ -281,6 +314,8 @@ export function buildTrains({ groups, materials }) {
       P.dark.push(at(box(0.1, 0.55, 2.8).rotateZ(s * 0.4), ex + s * 0.35, 0.45)); // cowcatcher
     }
     if (opts.panto) pantograph(P, cx + 3, 4.0, opts.panto !== 'down');
+    // Coach position code beside both doors, and the route board at mid-length, both sides
+    if (opts.code || opts.route) (P.decals ??= []).push({ cx, L: D.L, W: D.W, code: opts.code, route: opts.route });
     // Gangway bellows to the next vehicle
     if (!opts.last) P.dark.push(at(box(D.pitch - D.L + 0.3, 2.2, 1.35), x - D.L - (D.pitch - D.L) / 2, 2.35));
     // Rear of the train: red tail lamp and the "X" board
@@ -311,7 +346,7 @@ export function buildTrains({ groups, materials }) {
   /** Merge each part list into one mesh with its material, under group g. */
   const addMeshes = (g, P) => {
     for (const [k, list] of Object.entries(P)) {
-      if (!list.length) continue;
+      if (k === 'decals' || !list.length) continue;
       const merged = mergeGeometries(list, false);
       for (const geo of list) geo.dispose();
       const mat = k.startsWith('body:') ? coachMat(...k.slice(5).split('-')) : mats[k];
@@ -319,6 +354,86 @@ export function buildTrains({ groups, materials }) {
       m.castShadow = k !== 'lamp' && k !== 'glass' && k !== 'red';
       g.add(m);
     }
+  };
+  /**
+   * Coach position codes (white stencil on a dark panel, beside each door, as painted on IR
+   * coaches) and route boards (white board, black lettering: number, route and name in Hindi and
+   * English) on both sides of every coach of a group, as one mesh each.
+   */
+  const codeTex = {};
+  const routeTex = {};
+  const addDecals = (g, P) => {
+    const list = P.decals ?? [];
+    if (!list.length) return;
+    const codes = [...new Set(list.map((d) => d.code).filter(Boolean))].sort();
+    const n = Math.max(1, Math.ceil(Math.sqrt(codes.length)));
+    const key = codes.join(',');
+    const atlas = (codeTex[key] ??= materials.basic(0xffffff, {
+      map: materials.canvasTexture(n * 128, n * 64, (c) => {
+        codes.forEach((t, i) => {
+          const x = (i % n) * 128;
+          const y = Math.floor(i / n) * 64;
+          c.fillStyle = '#1b1e23';
+          c.fillRect(x + 2, y + 2, 124, 60);
+          c.strokeStyle = '#f2c230';
+          c.lineWidth = 3;
+          c.strokeRect(x + 5, y + 5, 118, 54);
+          c.fillStyle = '#ffffff';
+          c.textAlign = 'center';
+          c.textBaseline = 'middle';
+          c.font = `800 ${t.length > 3 ? 30 : 40}px "Plus Jakarta Sans", Arial, sans-serif`;
+          c.fillText(t, x + 64, y + 34, 112);
+        });
+      }),
+    }));
+    const geos = [];
+    const routeGeos = {};
+    const plane = (w, h, x, y, z, flip) => {
+      const pg = new THREE.PlaneGeometry(w, h);
+      if (flip) pg.rotateY(Math.PI);
+      return pg.translate(x, y, z);
+    };
+    for (const d of list) {
+      for (const sz of [1, -1]) {
+        const z = sz * (d.W / 2 + 0.006);
+        if (d.code) {
+          const i = codes.indexOf(d.code);
+          const u0 = (i % n) / n;
+          const v1 = 1 - Math.floor(i / n) / n;
+          for (const dx of [-d.L / 2 + 2.25, d.L / 2 - 2.25]) {
+            const pg = plane(0.62, 0.31, d.cx + dx, 3.42, z, sz < 0);
+            const uv = pg.attributes.uv;
+            for (let k = 0; k < uv.count; k++) uv.setXY(k, u0 + uv.getX(k) / n, v1 - (1 - uv.getY(k)) / n);
+            geos.push(pg);
+          }
+        }
+        if (d.route) (routeGeos[d.route.no] ??= { rake: d.route, list: [] }).list.push(plane(3.2, 0.36, d.cx, 1.74, z, sz < 0));
+      }
+    }
+    if (geos.length) g.add(new THREE.Mesh(mergeGeometries(geos), atlas));
+    for (const { rake, list: rg } of Object.values(routeGeos)) {
+      const m = (routeTex[rake.no] ??= materials.basic(0xffffff, {
+        map: materials.canvasTexture(1024, 116, (c, w, h) => {
+          c.fillStyle = '#f8fafc';
+          c.fillRect(0, 0, w, h);
+          c.strokeStyle = '#111827';
+          c.lineWidth = 5;
+          c.strokeRect(3, 3, w - 6, h - 6);
+          c.fillStyle = '#111827';
+          c.textBaseline = 'middle';
+          c.textAlign = 'left';
+          c.font = '800 54px "Plus Jakarta Sans", Arial, sans-serif';
+          c.fillText(rake.no, 16, h / 2 + 2);
+          c.textAlign = 'center';
+          c.font = 'bold 36px "Noto Sans Devanagari", "Mangal", sans-serif';
+          c.fillText(rake.hi, 600, 36, 790);
+          c.font = '800 32px "Plus Jakarta Sans", Arial, sans-serif';
+          c.fillText(rake.en, 600, 86, 790);
+        }),
+      }));
+      g.add(new THREE.Mesh(mergeGeometries(rg), m));
+    }
+    for (const x of [...geos, ...Object.values(routeGeos).flatMap((r) => r.list)]) x.dispose();
   };
   const newParts = () => ({ body: [], loco: [], locoFront1: [], locoFront2: [], roof: [], dark: [], steel: [], panto: [], glass: [], lamp: [], red: [], band: [], white: [], yellow: [], insul: [], wagon: [], violet: [] });
 
@@ -329,6 +444,7 @@ export function buildTrains({ groups, materials }) {
     const P = newParts();
     for (let i = 0; i < 2; i++) coach(P, PARCEL_BUFFER_X - 1.2 - i * LHB.pitch, 'parcel', 'red', { last: i === 1 });
     addMeshes(g, P);
+    addDecals(g, P);
     groups.struct.add(g);
   }
 
@@ -347,10 +463,11 @@ export function buildTrains({ groups, materials }) {
     for (let i = 0; i < n; i++) {
       const last = i === n - 1;
       if (memu) coach(P, x, 'memu', 'white', { memu: true, cab: i === 0 ? 1 : last ? -1 : 0, panto: i % 4 === 0 ? 'down' : false, last });
-      else coach(P, x, EXPRESS_ORDER[i % EXPRESS_ORDER.length], 'blue', { last });
+      else coach(P, x, STABLED_ORDER[i % STABLED_ORDER.length], 'red', { last, code: positionCodes(STABLED_ORDER)[i % STABLED_ORDER.length] });
       x -= memu ? MEMU.pitch : LHB.pitch;
     }
     addMeshes(g, P);
+    addDecals(g, P);
     groups.struct.add(g);
   }
 
@@ -380,16 +497,19 @@ export function buildTrains({ groups, materials }) {
           x -= BOXN.pitch;
         }
       } else {
-        const order = run.kind === 'express' ? EXPRESS_ORDER : MAIL_ORDER;
-        const livery = run.kind === 'express' ? 'blue' : 'red';
+        // LHB rake in the red-grey livery, as the train on the station's indication board
+        const rake = rakeFor(run);
+        const codes = positionCodes(rake.order);
         for (let i = 0; i < run.coaches; i++) {
-          coach(P, x, order[i % order.length], livery, { last: i === run.coaches - 1 });
+          const k = i % rake.order.length;
+          coach(P, x, rake.order[k], 'red', { last: i === run.coaches - 1, code: codes[k], route: rake });
           x -= LHB.pitch;
         }
       }
     }
 
     addMeshes(g, P);
+    addDecals(g, P);
 
     const length = -x;
     // Turn (not mirror) trains running towards -x so liveries and lettering read correctly
