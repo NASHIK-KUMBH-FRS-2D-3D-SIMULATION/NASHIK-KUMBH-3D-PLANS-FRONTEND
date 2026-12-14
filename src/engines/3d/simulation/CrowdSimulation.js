@@ -9,7 +9,6 @@ import { buildStationJourneys, sampleJourney } from './PedestrianSimulation.js';
 import { walkSpeedFor } from './HumanModelPool.js';
 import { FACES, LANES, WAITING } from './platformLanes.js';
 import { OBSTACLE_SPACE, trackFaces, WALK_SPACE } from './walkSpace.js';
-import { PersonalSpace } from './PersonalSpace.js';
 import { HAIR, KURTA, SAREE, SHIRT, SHOE, SKIN, TROUSER } from './peoplePalette.js';
 
 /**
@@ -104,7 +103,7 @@ function partGeometries() {
  *   fobJourneys: Array<{ pts: [number, number, number][], col: number, n: number, back: number }>,
  *   humans?: import('./HumanModelPool.js').HumanModelPool | null }} deps
  */
-export function buildCrowd({ groups, materials, fobJourneys, humans = null, lifelike = null, space = null }) {
+export function buildCrowd({ groups, materials, fobJourneys, humans = null, lifelike = null }) {
   const r = rng(2026);
   const pick = (arr) => arr[Math.floor(r() * arr.length)];
 
@@ -725,8 +724,6 @@ export function buildCrowd({ groups, materials, fobJourneys, humans = null, life
         continue;
       }
       if (p.still) {
-        // Someone waiting: others walk round them (personal space)
-        space?.add(p, p.pos.x, p.pos.y, p.pos.z, p.yaw ?? 0, 0);
         const d2s = p.pos.distanceToSquared(camPos);
         if (useHumans && d2s < nearR2) {
           nearCandidates.push([d2s, i]);
@@ -739,12 +736,9 @@ export function buildCrowd({ groups, materials, fobJourneys, humans = null, life
         }
         continue;
       }
-      // Personal space: slowed behind someone in the way (worked out last frame)
-      const ps = space ? PersonalSpace.state(p) : null;
-      const brake = ps ? ps.brake : 1;
-      move(p, p.speed * pace[p.area] * walkK * step * brake);
-      const v = p.hold ? 0 : p.speed * pace[p.area] * walkK * (p.rt.pace ?? 1) * brake;
-      const mode = p.hold || v < 0.05 ? 'stand' : 'walk';
+      move(p, p.speed * pace[p.area] * walkK * step);
+      const v = p.hold ? 0 : p.speed * pace[p.area] * walkK * (p.rt.pace ?? 1);
+      const mode = p.hold ? 'stand' : 'walk';
       const d2 = p.pos.distanceToSquared(camPos);
       // People far from the camera are posed every 4th frame (they are a few pixels tall)
       const isFar = d2 > 250 * 250;
@@ -765,13 +759,6 @@ export function buildCrowd({ groups, materials, fobJourneys, humans = null, life
       p.yaw += Math.sign(d) * turn;
       offsetAt(p, pos, offsetOf(p));
       p.pos.copy(blendIn(p, pos, step * k));
-      // Stepped aside to pass someone (personal space), and registered for the next frame's check
-      if (ps) {
-        p.pos.x += ps.ox;
-        p.pos.z += ps.oz;
-        pos.copy(p.pos);
-        space.add(p, pos.x, pos.y, pos.z, p.yaw, v);
-      }
 
       // Gait: one full cycle per stride, so steps match the ground speed
       p.phase += ((step * k * v) / STRIDE) * Math.PI * 2;

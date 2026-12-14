@@ -1556,3 +1556,9 @@ photographs: ENGINEERING REFERENCE REQUIRED – NOT VERIFIED.
   shed. A new field check confirms that no track runs under or into any passenger or goods
   platform at any of the five stations (`domain/fieldChecks.test.js`). The CAD drawing of Nasik
   Road is regenerated.
+
+## 2026-12-14 (12) — Personal space taken out again
+- At the station team's request the crowd walks as it did before entry (11): the personal-space
+  behaviour (`simulation/PersonalSpace.js`) is removed and `CrowdSimulation.js` / `DenseCrowd.js`
+  are back to their earlier versions. The smooth outside fly-through, its flicker fix and the
+  goods platform fix from entry (11) stay.

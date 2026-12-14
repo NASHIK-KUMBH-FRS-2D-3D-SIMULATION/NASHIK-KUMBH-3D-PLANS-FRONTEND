@@ -5,7 +5,6 @@ import { KY, LCS, MAIN_LINES_Y, X_LIMITS } from '../../../data/frame.js';
 import { AREAS, BLDS, PLATS, YARD_TRACKS } from '../../../data/site.js';
 import { MAIN_HALL, PF1_BLOCKS, shelterSegments } from '../../../data/structures.js';
 import { FACES } from './platformLanes.js';
-import { PersonalSpace } from './PersonalSpace.js';
 import { deckSpan, END_RAMP, OBSTACLE_SPACE, stairFeet, trackFaces, WALK_SPACE } from './walkSpace.js';
 import { DT, PH, ZS } from '../builders/helpers3d.js';
 import { HAIR, KURTA, SAREE, SHIRT, SHOE, SKIN, TROUSER } from './peoplePalette.js';
@@ -230,7 +229,7 @@ vec3 dcPose(vec3 p, float w) {
 /**
  * @param {{ groups: Record<string, THREE.Group>, materials: any }} deps
  */
-export function buildDenseCrowd({ groups, materials, lifelike = null, space = null }) {
+export function buildDenseCrowd({ groups, materials, lifelike = null }) {
   const r = rng(77);
   /** @type {Record<string, Array<{ x: number, h: number, z: number, yaw: number, walk: [number, number] }>>} */
   const cells = { PF1: [], PF23: [], PF4: [], FOB: [], HALL: [], HOLD: [], STAFF: [] };
@@ -691,8 +690,7 @@ export function buildDenseCrowd({ groups, materials, lifelike = null, space = nu
    */
   const update = (elapsed, camPos) => {
     // Own clock, so a change of walking speed carries on smoothly instead of jumping
-    const dClock = Math.max(0, Math.min(0.25, elapsed - lastElapsed)) * walkK;
-    clock += dClock;
+    clock += Math.max(0, Math.min(0.25, elapsed - lastElapsed)) * walkK;
     lastElapsed = elapsed;
     uniforms.uTime.value = clock;
     if (lifelike?.ready) {
@@ -714,35 +712,21 @@ export function buildDenseCrowd({ groups, materials, lifelike = null, space = nu
         let z = c.z;
         let yaw = c.yaw;
         let ph = 0;
-        // Personal space: held back behind someone in the way (the lost distance is carried as a
-        // lag on the lane loop, so the person resumes from where they stopped), and stepped aside
-        const ps = space ? PersonalSpace.state(c) : null;
-        if (ps) {
-          ps.lag = (ps.lag ?? 0) + dClock * spd * (1 - ps.brake);
-        }
         if (spd > 0.01) {
           // Same lane loop as the GPU figures (laneAt): along the lane, half-circle turns
           const L = Math.max(0.5, range);
-          const dist = clock * spd - (ps?.lag ?? 0);
-          const lane = laneAt(c.walk, dist + c.phase * (2 * L + 2 * Math.PI * TURN_R), laneOut);
+          const lane = laneAt(c.walk, clock * spd + c.phase * (2 * L + 2 * Math.PI * TURN_R), laneOut);
           const s = Math.sin(c.yaw);
           const co = Math.cos(c.yaw);
           x += co * lane.lat + s * lane.along;
           z += -s * lane.lat + co * lane.along;
           yaw += lane.hd;
-          ph = (dist / STRIDE_M) * Math.PI * 2 + c.phase * Math.PI * 2;
-        }
-        let v = spd;
-        if (ps) {
-          x += ps.ox;
-          z += ps.oz;
-          v = spd * ps.brake;
-          space.add(c, x, c.h, z, yaw, v);
+          ph = ((clock * spd) / STRIDE_M) * Math.PI * 2 + c.phase * Math.PI * 2;
         }
         const dx = x - camPos.x;
         const dz = z - camPos.z;
         const dy = c.h - camPos.y;
-        lifelike.add(c.kind, c.seed, x, c.h, z, yaw, c.scale, v > 0.05 ? 'walk' : 'stand', ph, dx * dx + dy * dy + dz * dz);
+        lifelike.add(c.kind, c.seed, x, c.h, z, yaw, c.scale, spd > 0.01 ? 'walk' : 'stand', ph, dx * dx + dy * dy + dz * dz);
       }
       return;
     }

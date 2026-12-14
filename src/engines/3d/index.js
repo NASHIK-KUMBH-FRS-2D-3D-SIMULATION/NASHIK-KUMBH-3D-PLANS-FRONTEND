@@ -27,7 +27,6 @@ import { StreetViewMode } from './modes/StreetViewMode.js';
 import { MemoryManager } from './optimization/MemoryManager.js';
 import { buildCrowd } from './simulation/CrowdSimulation.js';
 import { buildDenseCrowd } from './simulation/DenseCrowd.js';
-import { PersonalSpace } from './simulation/PersonalSpace.js';
 import { buildFlowLayer } from './simulation/FlowLayer.js';
 import { HumanModelPool } from './simulation/HumanModelPool.js';
 import { LifelikeCrowd } from './simulation/LifelikeCrowd.js';
@@ -96,10 +95,8 @@ export class Engine {
     this.identity = buildStationIdentity(deps);
 
     // Walking passengers on every platform, FOB, forecourt and holding area (instanced + lifelike GLB pool)
-    // Personal space: nobody walks through anybody else (walkers and the waiting crowd together)
-    this.space = new PersonalSpace();
-    this.crowd = buildCrowd({ ...deps, fobJourneys: this.fobs.journeys, humans: this.humans, lifelike: this.lifelike, space: this.space });
-    this.dense = buildDenseCrowd({ ...deps, lifelike: this.lifelike, space: this.space });
+    this.crowd = buildCrowd({ ...deps, fobJourneys: this.fobs.journeys, humans: this.humans, lifelike: this.lifelike });
+    this.dense = buildDenseCrowd({ ...deps, lifelike: this.lifelike });
     // Crowd heat map (persons/m² on every walkable floor), shown with the "Heat map" layer
     this.heat = buildHeatMap(deps);
     // People per minute each way at the entries / exits and on the bridges, shown with the "Flow" layer
@@ -296,10 +293,8 @@ export class Engine {
     this.humans.beginFrame();
     this.lifelike.begin();
     this.crowd.setTrains(this.trains.spans());
-    this.space.begin(this.camera.position);
     this.crowd.update(dt, this.camera.position);
     this.dense.update(elapsed, this.camera.position);
-    this.space.resolve(dt);
     this.heat.update(dt, [this.crowd, live ? this.dense : null], live?.density ?? null, this.camera.position.y);
     this.flowLayer.update(dt, live?.flow ?? null, this.camera.position);
     this.safetyEdges.update(dt, live?.edge ?? null);
