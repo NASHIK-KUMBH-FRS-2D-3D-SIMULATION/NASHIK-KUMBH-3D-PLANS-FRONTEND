@@ -1477,3 +1477,12 @@ Checked the plan as a CCTV field team and a railway inspector would, at all five
   the white route board (number, route and name in Hindi and English) at mid-length, both sides.
   Compositions are representative, not the official rake charts. (`builders/TrainBuilder.js`
   `RAKES`, `positionCodes()`, `addDecals()`; `visualization/Textures.js` `coachSide`.)
+
+## 2026-12-14 (8) — No shimmer or flicker when zooming out
+- Surfaces lying very close together (lines painted on the platforms, lettering and boards on
+  coaches and buildings, roof sheets on purlins) could flicker or shimmer as the 3D view zoomed
+  out: with the near clip plane fixed at 0.3 m, the depth buffer could not tell them apart at a few
+  hundred metres. The near plane now follows the orbit distance and the camera height (0.3 m up
+  close, up to 8 m from far away, always well short of anything in view), so depth precision stays
+  fine at every zoom. Street view and follow mode keep the 0.3 m near plane.
+  (`engines/3d/index.js` `fitNearPlane()`.)

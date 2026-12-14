@@ -240,6 +240,28 @@ export class Engine {
     this.renderer.shadowMap.needsUpdate = true;
   }
 
+  /**
+   * Keep the depth buffer's precision where the view needs it, so coplanar-close surfaces (lines
+   * painted on the platform, lettering and boards on coaches and buildings, roof sheets on their
+   * purlins) do not shimmer or flicker as the view zooms out. The near clip plane follows the
+   * orbit distance and the camera's height (it never clips what is in view: it stays well under
+   * both); walking views (street view, follow) keep the close 0.3 m near plane.
+   * @param {boolean} walking
+   */
+  fitNearPlane(walking) {
+    const cam = this.camera;
+    let near = 0.3;
+    if (!walking) {
+      const dist = this.cameraMgr.controls.distance;
+      const reach = Math.min(dist, Math.max(1, cam.position.y));
+      near = Math.min(8, Math.max(0.3, reach * 0.02));
+    }
+    if (Math.abs(near - cam.near) > 0.02 * cam.near) {
+      cam.near = near;
+      cam.updateProjectionMatrix();
+    }
+  }
+
   tick(dt, elapsed) {
     this.checkQuality(dt);
     // Refresh shadows every 4th frame (moving trains, lifts and people); halves GPU cost
@@ -255,6 +277,7 @@ export class Engine {
       this.cameraMgr.update(dt);
     }
     this.street.update(Math.min(dt, 0.1), this.follow.active);
+    this.fitNearPlane(following || this.street.active);
     this.bim.update(dt);
     this.fobs.update(elapsed);
     // Crowd scenario (SIMULATED): trains and crowd follow the model while it runs
