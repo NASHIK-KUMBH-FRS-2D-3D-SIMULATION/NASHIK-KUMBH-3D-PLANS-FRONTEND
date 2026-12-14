@@ -327,9 +327,13 @@ export function createTextures(materials) {
         g.fillRect(0, h * 0.36, w, 2);
       }),
 
-    /** Plastered facade with framed windows (white-washed, as on Indian station buildings). */
+    /**
+     * Plastered facade with framed windows (white-washed, as on Indian station buildings), with the
+     * surface relief of weathered plaster (Poly Haven plastered_wall_02: trowel marks, pores, hairline
+     * cracks) at ≈ 2.25 m a repeat both ways (one facade repeat is 9 m × 3.6 m), and light grime.
+     */
     facade: () =>
-      make('facade', 256, 128, (g, w, h) => {
+      relief(make('facade', 256, 128, (g, w, h) => {
         g.fillStyle = '#f2eee6';
         g.fillRect(0, 0, w, h);
         speckle(g, w, h, 500, ['#ebe6dc', '#f7f4ee', '#e5dfd3'], 1, 3, 41);
@@ -350,7 +354,7 @@ export function createTextures(materials) {
         dirt.addColorStop(1, 'rgba(120,105,85,0.25)');
         g.fillStyle = dirt;
         g.fillRect(0, 0, w, h);
-      }),
+      }), 'plastered_wall_02', [4, 1.6], 0.9, 0.07),
 
     /**
      * Indian Railways coach side (one texture spans a whole coach side, 23.5 m × 2.8 m; doors near

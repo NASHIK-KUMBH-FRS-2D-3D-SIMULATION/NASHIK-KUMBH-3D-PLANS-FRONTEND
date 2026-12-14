@@ -12,7 +12,13 @@ import { personGeometry } from './StationDetailBuilder.js';
  *  - PF-1 exit back-side parking and the holding-area parking: cars, autorickshaws waiting in a
  *    line, two-wheelers, drivers by their autos and passengers walking to their vehicles;
  *  - FOB parking on the PF-4 side: a row of two-wheelers and autos.
- * Vehicles are merged per colour and people into one vertex-coloured mesh: a few draw calls.
+ * Vehicles look as they do in an Indian station car park: mostly white and silver cars in glossy
+ * paint that picks up the sky, tinted glass with pillars and door lines, chrome or alloy rims,
+ * white private number plates (yellow on autos and goods vehicles), two-wheelers leaning on their
+ * side stands, and a soft contact shadow under every vehicle. Each is parked a little off the bay
+ * centre and a few degrees off square, as drivers do.
+ * Vehicles are merged per colour and finish, and people into one vertex-coloured mesh: a few draw
+ * calls.
  */
 
 function rng(seed) {
@@ -29,11 +35,32 @@ const RIM = 0xc0c4ca;
 const LAMP = 0xfff4d6;
 const TAIL = 0xb91c1c;
 const LOAD = [0x2f5d8a, 0x9a6a2c, 0x3b6b3a, 0x7b2f2f, 0xb8a27a];
+const PLATE_PVT = 0xf8fafc; // private vehicles: white plate, black letters
+const PLATE_COM = 0xf5d142; // commercial (autos, goods vehicles): yellow plate
+const TRIM = 0x26282c; // black plastic: bumper lips, grilles, arch liners, door handles
+/** Surface finishes: glossy paint reflects the sky like real car paint; tinted glass; chrome. */
+const FINISH = {
+  paint: { roughness: 0.38, metalness: 0.3, clearcoat: 1, clearcoatRoughness: 0.08 }, // lacquered
+  glass: { roughness: 0.06, metalness: 0.65 },
+  chrome: { roughness: 0.22, metalness: 0.9 },
+  rubber: { roughness: 0.92, metalness: 0 },
+  lamp: { roughness: 0.15, metalness: 0.2 },
+  matte: { roughness: 0.7, metalness: 0.05 },
+};
+/** Car colours as seen in Indian car parks: about half white or silver. */
+const CAR_COLOURS = [
+  [0xf8fafc, 30], [0xe5e7eb, 8], [0xb8bcc2, 14], [0x9ca3af, 8], [0x4b5563, 8], [0x111827, 8],
+  [0x991b1b, 9], [0x1e40af, 7], [0x7c2d12, 5], [0x6b5b45, 3],
+];
 
 export function buildParking({ groups, materials }) {
   const r = rng(29);
-  /** @type {Record<number, THREE.BufferGeometry[]>} colour → vehicle parts */
+  /** @type {Record<string, THREE.BufferGeometry[]>} "colour|finish" → vehicle parts */
   const parts = {};
+  /** @type {THREE.BufferGeometry[]} soft contact shadows under the vehicles */
+  const shadows = [];
+  /** Lean of the vehicle being built about its long axis (two-wheelers on their side stands). */
+  let roll = 0;
   /** @type {THREE.BufferGeometry[]} */
   const people = [];
   const m4 = new THREE.Matrix4();
@@ -41,10 +68,25 @@ export function buildParking({ groups, materials }) {
   const up = new THREE.Vector3(0, 1, 0);
   const one = new THREE.Vector3(1, 1, 1);
   const at = (px, py, yaw) => m4.compose(new THREE.Vector3(px, 0, py * ZS), q.setFromAxisAngle(up, yaw), one);
+  const finishOf = (color) => (color === GLASS ? 'glass' : color === RIM ? 'chrome' : color === TYRE ? 'rubber' : color === LAMP || color === TAIL ? 'lamp' : 'matte');
   /** A part in vehicle space (x across, z along, y up), placed at plan (px, py) turned by yaw. */
-  const put = (geo, color, lx, ly, lz, px, py, yaw) => {
-    const g = geo.clone().translate(lx, ly, lz).applyMatrix4(at(px, py, yaw));
-    (parts[color] ??= []).push(g.index ? g.toNonIndexed() : g);
+  const put = (geo, color, lx, ly, lz, px, py, yaw, finish = finishOf(color)) => {
+    const g = geo.clone().translate(lx, ly, lz);
+    if (roll) g.rotateZ(roll);
+    g.applyMatrix4(at(px, py, yaw));
+    (parts[`${color}|${finish}`] ??= []).push(g.index ? g.toNonIndexed() : g);
+  };
+  /** Soft dark patch on the ground under a vehicle (w across, l along), as ambient occlusion. */
+  const shadow = (px, py, yaw, w, l, zc = 0) => {
+    const g = new THREE.PlaneGeometry(w + 0.3, l + 0.3).rotateX(-Math.PI / 2).translate(0, 0.025, zc);
+    shadows.push(g.applyMatrix4(at(px, py, yaw)));
+  };
+  /** Where a driver actually stops in a bay: a little off centre and a few degrees off square. */
+  const parked = (px, py, yaw) => [px + (r() - 0.5) * 0.35, py + ((r() - 0.5) * 0.5) / ZS, yaw + (r() - 0.5) * 0.08];
+  const weighted = (list) => {
+    let u = r() * list.reduce((t, [, w]) => t + w, 0);
+    for (const [v, w] of list) if ((u -= w) < 0) return v;
+    return list[0][0];
   };
   /** A standing person at plan (px, py) facing yaw (also listed for the lifelike figures). */
   const standing = [];
@@ -75,19 +117,23 @@ export function buildParking({ groups, materials }) {
     put(new THREE.CylinderGeometry(r0 * 0.6, r0 * 0.6, 0.03, 14).rotateZ(Math.PI / 2), RIM, x + sx * (w / 2 + 0.005), y, z, px, py, yaw);
     put(new THREE.CylinderGeometry(r0 * 0.18, r0 * 0.18, 0.04, 8).rotateZ(Math.PI / 2), 0x4b5563, x + sx * (w / 2 + 0.02), y, z, px, py, yaw);
   };
-  /** Head and tail lamps, number plates, at the vehicle's ends. */
-  const lamps = (px, py, yaw, zf, zr, yF, yR, half) => {
+  /** Head and tail lamps, number plates (white private / yellow commercial), at the vehicle's ends. */
+  const lamps = (px, py, yaw, zf, zr, yF, yR, half, plate = PLATE_PVT) => {
     for (const x of [-half, half]) {
       put(box(0.34, 0.14, 0.05), LAMP, x, yF, zf, px, py, yaw);
       put(box(0.3, 0.12, 0.05), TAIL, x, yR, zr, px, py, yaw);
     }
-    put(box(0.5, 0.12, 0.03), 0xf8fafc, 0, yF - 0.22, zf + 0.01, px, py, yaw);
-    put(box(0.5, 0.12, 0.03), 0xf5d142, 0, yR - 0.1, zr - 0.01, px, py, yaw);
+    put(box(0.52, 0.12, 0.03), plate, 0, yF - 0.22, zf + 0.01, px, py, yaw);
+    put(box(0.52, 0.12, 0.03), plate, 0, yR - 0.1, zr - 0.01, px, py, yaw);
+    // Registration lettering as a dark strip across each plate
+    put(box(0.4, 0.05, 0.035), 0x111111, 0, yF - 0.22, zf + 0.015, px, py, yaw);
+    put(box(0.4, 0.05, 0.035), 0x111111, 0, yR - 0.1, zr - 0.015, px, py, yaw);
   };
 
   /** Passenger car: sedan / hatchback / SUV with a glass house, mirrors, lamps and alloy rims. */
-  const car = (px, py, yaw) => {
-    const c = pick([0xf8fafc, 0xe5e7eb, 0x9ca3af, 0x991b1b, 0x1f2937, 0x1e40af, 0x7c2d12, 0xb8bcc2]);
+  const car = (bx, by, byaw) => {
+    const [px, py, yaw] = parked(bx, by, byaw);
+    const c = weighted(CAR_COLOURS);
     const kind = r();
     const suv = kind < 0.3;
     const hatch = !suv && kind < 0.65;
@@ -98,30 +144,45 @@ export function buildParking({ groups, materials }) {
     const belt = suv ? 1.12 : 0.92;
     const top = suv ? 1.78 : 1.45;
     // Lower body: bumper, bonnet line, waist and boot / hatch
-    put(prof([[f, 0.3], [f + 0.04, 0.62], [f - 0.12, belt - 0.12], [f - 0.95, belt], [b + (hatch ? 0.25 : 0.7), belt + 0.02], [b + (hatch ? 0.05 : 0.15), belt - 0.06], [b, 0.62], [b + 0.08, 0.3]], W, 0.08), c, 0, 0, 0, px, py, yaw);
+    put(prof([[f, 0.3], [f + 0.04, 0.62], [f - 0.12, belt - 0.12], [f - 0.95, belt], [b + (hatch ? 0.25 : 0.7), belt + 0.02], [b + (hatch ? 0.05 : 0.15), belt - 0.06], [b, 0.62], [b + 0.08, 0.3]], W, 0.08), c, 0, 0, 0, px, py, yaw, 'paint');
     // Glass house (raked windscreen and rear glass), slightly narrower than the body
     const gf = f - 1.0;
     const gb = hatch ? b + 0.32 : suv ? b + 0.35 : b + 0.85;
     put(prof([[gf, belt - 0.02], [gf - 0.55, top - 0.05], [gb + (hatch || suv ? 0.12 : 0.45), top - 0.03], [gb, belt - 0.02]], W - 0.14, 0.05), GLASS, 0, 0, 0, px, py, yaw);
-    // Roof panel and pillars in body colour
-    put(prof([[gf - 0.62, top - 0.06], [gf - 0.58, top], [gb + (hatch || suv ? 0.18 : 0.5), top], [gb + (hatch || suv ? 0.14 : 0.47), top - 0.06]], W - 0.12, 0.04), c, 0, 0, 0, px, py, yaw);
-    for (const x of [-(W / 2 - 0.08), W / 2 - 0.08]) put(box(0.06, top - belt, 0.08), c, x, (belt + top) / 2 - 0.02, (gf + gb) / 2 - 0.1, px, py, yaw);
-    // Mirrors, bumpers' dark lower lips, lamps and wheels (in arches)
-    for (const x of [-W / 2 - 0.08, W / 2 + 0.08]) put(box(0.14, 0.1, 0.18), c, x, belt + 0.06, gf - 0.1, px, py, yaw);
-    put(box(W - 0.1, 0.12, 0.12), 0x26282c, 0, 0.32, f - 0.02, px, py, yaw);
-    put(box(W - 0.1, 0.12, 0.12), 0x26282c, 0, 0.32, b + 0.06, px, py, yaw);
+    // Roof panel and pillars in body colour; black window surrounds
+    put(prof([[gf - 0.62, top - 0.06], [gf - 0.58, top], [gb + (hatch || suv ? 0.18 : 0.5), top], [gb + (hatch || suv ? 0.14 : 0.47), top - 0.06]], W - 0.12, 0.04), c, 0, 0, 0, px, py, yaw, 'paint');
+    const midZ = (gf - 0.55 + gb) / 2; // B-pillar, between the front and rear doors
+    for (const sx of [-1, 1]) {
+      const xs = sx * (W / 2 - 0.08);
+      put(box(0.06, top - belt, 0.12), TRIM, xs, (belt + top) / 2 - 0.02, midZ, px, py, yaw); // B-pillar
+      if (suv || !hatch) put(box(0.06, top - belt - 0.1, 0.1), TRIM, xs, (belt + top) / 2 - 0.05, gb + 0.35, px, py, yaw); // C-pillar
+      put(box(0.03, 0.025, gf - gb), TRIM, sx * (W / 2 - 0.045), belt + 0.01, (gf + gb) / 2, px, py, yaw); // window line
+      // Door shut lines and handles on the body side
+      for (const z of [gf + 0.05, midZ, gb + 0.15]) put(box(0.02, belt - 0.42, 0.015), TRIM, sx * (W / 2 + 0.005), (belt + 0.38) / 2, z, px, py, yaw);
+      for (const z of [midZ + 0.25, gb + 0.35]) put(box(0.03, 0.04, 0.16), TRIM, sx * (W / 2 + 0.01), belt - 0.14, z, px, py, yaw);
+      // Dark wheel-arch liners behind the tyres
+      for (const z of [f - 0.8, b + 0.75]) put(box(0.04, 0.5, 0.86), TRIM, sx * (W / 2 - 0.02), suv ? 0.5 : 0.44, z, px, py, yaw);
+    }
+    // Mirrors, front grille, bumpers' dark lower lips, lamps and wheels (in arches)
+    for (const x of [-W / 2 - 0.08, W / 2 + 0.08]) put(box(0.14, 0.1, 0.18), c, x, belt + 0.06, gf - 0.1, px, py, yaw, 'paint');
+    put(box(W * 0.45, 0.16, 0.04), TRIM, 0, 0.56, f + 0.03, px, py, yaw); // grille
+    put(box(W * 0.45, 0.02, 0.045), RIM, 0, 0.6, f + 0.035, px, py, yaw); // chrome grille bar
+    put(box(W - 0.1, 0.12, 0.12), TRIM, 0, 0.32, f - 0.02, px, py, yaw);
+    put(box(W - 0.1, 0.12, 0.12), TRIM, 0, 0.32, b + 0.06, px, py, yaw);
     lamps(px, py, yaw, f + 0.02, b - 0.01, 0.68, belt - 0.12, W / 2 - 0.3);
     const rw = suv ? 0.36 : 0.31;
     for (const z of [f - 0.8, b + 0.75]) for (const x of [-(W / 2 - 0.08), W / 2 - 0.08]) tyre(px, py, yaw, x, rw, z, rw);
+    shadow(px, py, yaw, W, L);
   };
 
   /** Autorickshaw (Bajaj RE type): black body, yellow canopy, single front wheel, open sides. */
-  const auto = (px, py, yaw) => {
+  const auto = (bx, by, byaw) => {
+    const [px, py, yaw] = parked(bx, by, byaw);
     const Y = 0xf4c20d;
     const K = 0x1c1f24;
     // Front cowl and floor pan, rear body with the engine housing under the seat
-    put(prof([[1.3, 0.3], [1.38, 0.62], [1.32, 1.0], [1.05, 1.08], [0.9, 0.48], [-1.0, 0.48], [-1.05, 0.3]], 0.92, 0.05), K, 0, 0, 0, px, py, yaw);
-    put(prof([[-0.25, 0.48], [-0.25, 0.95], [-1.05, 0.98], [-1.12, 0.6], [-1.08, 0.45]], 1.34, 0.06), K, 0, 0, 0, px, py, yaw);
+    put(prof([[1.3, 0.3], [1.38, 0.62], [1.32, 1.0], [1.05, 1.08], [0.9, 0.48], [-1.0, 0.48], [-1.05, 0.3]], 0.92, 0.05), K, 0, 0, 0, px, py, yaw, 'paint');
+    put(prof([[-0.25, 0.48], [-0.25, 0.95], [-1.05, 0.98], [-1.12, 0.6], [-1.08, 0.45]], 1.34, 0.06), K, 0, 0, 0, px, py, yaw, 'paint');
     put(box(1.2, 0.12, 0.5), 0x3f3f46, 0, 1.0, -0.55, px, py, yaw); // rear seat
     // Windscreen and the curved canopy over the cab
     put(box(1.05, 0.62, 0.04), GLASS, 0, 1.38, 1.08, px, py, yaw);
@@ -133,22 +194,38 @@ export function buildParking({ groups, materials }) {
     }
     put(box(0.2, 0.14, 0.05), LAMP, 0, 0.95, 1.37, px, py, yaw);
     put(box(0.6, 0.06, 0.06), 0x9ca3af, 0, 1.12, 0.98, px, py, yaw); // handlebar
+    put(box(0.16, 0.2, 0.1), 0x111827, 0.42, 1.2, 0.95, px, py, yaw); // fare meter
+    put(box(0.13, 0.08, 0.11), 0xdc2626, 0.42, 1.27, 0.96, px, py, yaw); // meter flag
+    put(box(0.3, 0.05, 0.42), K, 0, 0.5, 1.05, px, py, yaw); // front mudguard
+    for (const x of [-0.3, 0.3]) put(box(0.12, 0.08, 0.03), RIM, x, 1.25, 1.1, px, py, yaw); // mirrors
+    put(box(0.42, 0.12, 0.03), PLATE_COM, 0, 0.62, 1.39, px, py, yaw);
+    put(box(0.42, 0.12, 0.03), PLATE_COM, 0, 0.62, -1.13, px, py, yaw);
+    for (const x of [-0.5, 0.5]) put(box(0.12, 0.08, 0.04), TAIL, x, 0.8, -1.13, px, py, yaw);
     tyre(px, py, yaw, 0, 0.22, 1.05, 0.22, 0.12);
     for (const x of [-0.6, 0.6]) tyre(px, py, yaw, x, 0.22, -0.78, 0.22, 0.12);
+    shadow(px, py, yaw, 1.3, 2.6, 0.1);
   };
 
   /** Motorcycle / scooter: wheels with tyres, frame and tank, seat, handlebar, lamp. */
-  const bike = (px, py, yaw) => {
-    const c = pick([0x111827, 0x991b1b, 0x1d4ed8, 0x6b7280, 0xf8fafc]);
+  const bike = (bx, by, byaw) => {
+    const px = bx + (r() - 0.5) * 0.15;
+    const py = by + ((r() - 0.5) * 0.4) / ZS;
+    const yaw = byaw + (r() - 0.5) * 0.25;
+    const c = pick([0x111827, 0x111827, 0x991b1b, 0x1d4ed8, 0x6b7280, 0xf8fafc, 0x9ca3af]);
     const scooter = r() < 0.45;
+    shadow(px, py, yaw, 0.7, 1.9);
+    roll = 0.13; // leaning left on the side stand
     for (const z of [0.66, -0.64]) {
       put(new THREE.TorusGeometry(0.27, 0.055, 8, 18).rotateY(Math.PI / 2), TYRE, 0, 0.32, z, px, py, yaw);
       put(new THREE.CylinderGeometry(0.17, 0.17, 0.05, 12).rotateZ(Math.PI / 2), RIM, 0, 0.32, z, px, py, yaw);
     }
     if (scooter) {
-      put(prof([[0.72, 0.35], [0.72, 1.05], [0.45, 1.1], [0.38, 0.45], [-0.3, 0.45], [-0.75, 0.6], [-0.78, 0.85], [-0.2, 0.86], [-0.15, 0.7]], 0.34, 0.06), c, 0, 0, 0, px, py, yaw);
+      put(prof([[0.72, 0.35], [0.72, 1.05], [0.45, 1.1], [0.38, 0.45], [-0.3, 0.45], [-0.75, 0.6], [-0.78, 0.85], [-0.2, 0.86], [-0.15, 0.7]], 0.34, 0.06), c, 0, 0, 0, px, py, yaw, 'paint');
+      put(box(0.2, 0.05, 0.4), c, 0, 0.62, 0.66, px, py, yaw, 'paint'); // front mudguard
     } else {
-      put(prof([[0.35, 0.95], [0.2, 1.05], [-0.15, 1.02], [-0.2, 0.75], [0.3, 0.72]], 0.3, 0.06), c, 0, 0, 0, px, py, yaw); // tank
+      put(prof([[0.35, 0.95], [0.2, 1.05], [-0.15, 1.02], [-0.2, 0.75], [0.3, 0.72]], 0.3, 0.06), c, 0, 0, 0, px, py, yaw, 'paint'); // tank
+      put(box(0.16, 0.04, 0.42), RIM, 0, 0.64, 0.64, px, py, yaw); // front mudguard
+      put(box(0.2, 0.05, 0.5), c, 0, 0.72, -0.72, px, py, yaw, 'paint'); // tail panel
       put(bar([0, 0.32, 0.66], [0, 1.05, 0.48], 0.03), 0x9ca3af, 0, 0, 0, px, py, yaw); // fork
       put(bar([0, 0.4, -0.64], [0, 0.85, -0.1], 0.03), 0x4b5563, 0, 0, 0, px, py, yaw); // swing arm
       put(box(0.26, 0.3, 0.45), 0x374151, 0, 0.55, 0.05, px, py, yaw); // engine
@@ -157,31 +234,43 @@ export function buildParking({ groups, materials }) {
     put(box(0.28, 0.1, 0.62), 0x1f2937, 0, scooter ? 0.92 : 1.02, -0.3, px, py, yaw); // seat
     put(box(0.68, 0.04, 0.04), 0x9ca3af, 0, scooter ? 1.12 : 1.12, scooter ? 0.6 : 0.45, px, py, yaw); // handlebar
     put(box(0.14, 0.12, 0.06), LAMP, 0, scooter ? 1.0 : 1.0, scooter ? 0.74 : 0.56, px, py, yaw);
+    for (const x of [-0.27, 0.27]) {
+      put(box(0.015, 0.22, 0.015), 0x4b5563, x, 1.24, scooter ? 0.58 : 0.43, px, py, yaw); // mirror stalk
+      put(box(0.1, 0.06, 0.02), RIM, x, 1.36, scooter ? 0.58 : 0.43, px, py, yaw); // mirror
+    }
+    put(box(0.1, 0.06, 0.04), TAIL, 0, 0.88, -0.86, px, py, yaw);
+    put(box(0.22, 0.13, 0.02), PLATE_PVT, 0, 0.74, -0.88, px, py, yaw);
+    roll = 0;
+    // Side stand down to the ground on the left
+    put(bar([-0.32, 0.02, -0.05], [-0.04, 0.42, 0.02], 0.015), 0x4b5563, 0, 0, 0, px, py, yaw);
   };
 
   /** Parcel mini-truck (Tata Ace type): forward cab, drop-side cargo deck, tarp-covered load. */
-  const miniTruck = (px, py, yaw) => {
+  const miniTruck = (bx, by, byaw) => {
+    const [px, py, yaw] = parked(bx, by, byaw);
     const cab = pick([0xf1f5f9, 0xf5c542, 0xe2e8f0, 0x3f7cc4]);
-    put(prof([[1.95, 0.45], [2.0, 0.95], [1.8, 1.75], [1.15, 1.8], [1.1, 0.45]], 1.5, 0.07), cab, 0, 0, 0, px, py, yaw);
+    put(prof([[1.95, 0.45], [2.0, 0.95], [1.8, 1.75], [1.15, 1.8], [1.1, 0.45]], 1.5, 0.07), cab, 0, 0, 0, px, py, yaw, 'paint');
     put(prof([[1.93, 1.0], [1.76, 1.68], [1.4, 1.7], [1.4, 1.02]], 1.44, 0.03), GLASS, 0, 0, 0, px, py, yaw);
     put(box(1.55, 0.12, 2.35), 0x374151, 0, 0.62, -0.1, px, py, yaw); // deck
     for (const x of [-0.75, 0.75]) put(box(0.05, 0.4, 2.35), 0x6b7280, x, 0.88, -0.1, px, py, yaw); // drop sides
     put(box(1.5, 0.4, 0.05), 0x6b7280, 0, 0.88, -1.25, px, py, yaw);
     if (r() < 0.8) put(prof([[1.0, 0.7], [1.0, 1.3], [0.7, 1.45], [-1.0, 1.45], [-1.2, 1.3], [-1.2, 0.7]], 1.44, 0.08), pick(LOAD), 0, 0, 0, px, py, yaw);
-    lamps(px, py, yaw, 2.0, -1.27, 0.85, 0.75, 0.55);
+    lamps(px, py, yaw, 2.0, -1.27, 0.85, 0.75, 0.55, PLATE_COM);
     for (const z of [1.4, -0.85]) for (const x of [-0.7, 0.7]) tyre(px, py, yaw, x, 0.3, z, 0.3, 0.18);
+    shadow(px, py, yaw, 1.5, 3.3, 0.35);
   };
 
   /** Covered goods truck (Eicher Pro type): tilt cab, curved tarpaulin body on a flatbed. */
   const truck = (px, py, yaw) => {
     const cab = pick([0x2563eb, 0xf59e0b, 0xf8fafc]);
-    put(prof([[3.3, 0.7], [3.35, 1.45], [3.15, 2.55], [2.2, 2.65], [1.6, 2.6], [1.6, 0.7]], 2.2, 0.1), cab, 0, 0, 0, px, py, yaw);
+    put(prof([[3.3, 0.7], [3.35, 1.45], [3.15, 2.55], [2.2, 2.65], [1.6, 2.6], [1.6, 0.7]], 2.2, 0.1), cab, 0, 0, 0, px, py, yaw, 'paint');
     put(prof([[3.33, 1.6], [3.16, 2.45], [2.95, 2.47], [2.98, 1.6]], 2.12, 0.04), GLASS, 0, 0, 0, px, py, yaw);
     put(box(2.25, 0.3, 5.0), 0x1f2937, 0, 0.85, -0.9, px, py, yaw); // chassis and deck
     put(prof([[1.45, 1.0], [1.45, 2.6], [1.2, 2.95], [-3.1, 2.95], [-3.35, 2.6], [-3.35, 1.0]], 2.3, 0.12), pick([0x1f5130, 0xd9a520, 0x1e3a8a]), 0, 0, 0, px, py, yaw);
     for (const z of [0.6, -0.6, -1.8]) put(box(2.34, 0.05, 0.06), 0x111827, 0, 1.9, z - 0.9, px, py, yaw); // tarp ropes
     put(box(2.0, 0.3, 0.1), 0x9ca3af, 0, 0.9, 3.36, px, py, yaw); // bumper
-    lamps(px, py, yaw, 3.38, -3.37, 1.05, 1.1, 0.85);
+    lamps(px, py, yaw, 3.38, -3.37, 1.05, 1.1, 0.85, PLATE_COM);
+    shadow(px, py, yaw, 2.3, 6.8);
     for (const [z, dual] of [[2.6, false], [-1.6, true], [-2.7, true]]) {
       for (const x of [-0.95, 0.95]) tyre(px, py, yaw, x, 0.45, z, 0.45, dual ? 0.36 : 0.25);
     }
@@ -272,13 +361,29 @@ export function buildParking({ groups, materials }) {
 
   const yard = new THREE.Group();
   yard.name = 'parking';
-  for (const [color, list] of Object.entries(parts)) {
-    const c = Number(color);
-    const mesh = new THREE.Mesh(mergeGeometries(list), materials.standard(c, { roughness: c === GLASS ? 0.2 : 0.7 }));
+  for (const [key, list] of Object.entries(parts)) {
+    const [color, finish] = key.split('|');
+    const mat = finish === 'paint' ? materials.physical(Number(color), FINISH.paint) : materials.standard(Number(color), FINISH[finish]);
+    const mesh = new THREE.Mesh(mergeGeometries(list), mat);
     mesh.castShadow = true;
     mesh.receiveShadow = true;
     yard.add(mesh);
     list.forEach((g) => g.dispose());
+  }
+  if (shadows.length) {
+    const tex = materials.canvasTexture(64, 64, (g, w, h) => {
+      const grad = g.createRadialGradient(w / 2, h / 2, 4, w / 2, h / 2, w / 2);
+      grad.addColorStop(0, 'rgba(0,0,0,0.55)');
+      grad.addColorStop(0.7, 'rgba(0,0,0,0.35)');
+      grad.addColorStop(1, 'rgba(0,0,0,0)');
+      g.fillStyle = grad;
+      g.fillRect(0, 0, w, h);
+    });
+    const ao = new THREE.Mesh(mergeGeometries(shadows), materials.basic(0xffffff, { map: tex, transparent: true, depthWrite: false }));
+    ao.name = 'vehicle contact shadows';
+    ao.renderOrder = 1;
+    yard.add(ao);
+    shadows.forEach((g) => g.dispose());
   }
   let crowd = null;
   if (people.length) {

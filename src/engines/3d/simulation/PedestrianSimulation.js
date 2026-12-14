@@ -285,11 +285,17 @@ function nashikJourneys(journeys) {
     [212.6, 253.5, slopeH(212.6), 1.2],
     [204, 253.5, PH, 1],
     // Along Platform 1 midway between the post-office block and the CCTV pole (1 m from each),
-    // past the end canopy's column, then between FOB-3's stair (0.6 m) and the RPF / washroom
-    // blocks (0.8 m), past the CCTV poles at the stair's feet, onto the shelter lane
+    // then between FOB-3's stair (0.6 m) and the RPF block (0.8 m): the only way past the stair.
+    // Clear of the stair's foot, people step out to the middle of the platform (3 m off the
+    // washrooms) and walk past the washroom block there, not along its doorways, slipping between
+    // the name-board pole and the CCTV pole (0.3 m each side), onto the shelter lane
     [189, 253.5, PH, 1],
     [184, 254, PH, 0.8],
-    [136, 254, PH, 0.8],
+    [151, 254, PH, 0.8],
+    [146, 248.05, PH, 1],
+    [141.5, 248.05, PH, 0.2],
+    [138, 248.05, PH, 0.2],
+    [133, 249, PH, 1],
     [129, 250.5, PH, 1.2],
   ];
   for (const [z, ex, xx] of [

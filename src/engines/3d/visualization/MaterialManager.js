@@ -7,7 +7,7 @@ const IMAGES = new Map();
 
 /** Every photographed texture file the station uses (public/textures/pbr, Poly Haven CC0). */
 const TEXTURE_FILES = [
-  ...['asphalt_02', 'corrugated_iron_02', 'white_plaster_rough_02', 'box_profile_metal_sheet'].flatMap((d) => [`${d}/nor`, `${d}/rough`]),
+  ...['asphalt_02', 'corrugated_iron_02', 'white_plaster_rough_02', 'box_profile_metal_sheet', 'plastered_wall_02'].flatMap((d) => [`${d}/nor`, `${d}/rough`]),
   ...['gravel_floor_02', 'interlocking_concrete_pavers'].flatMap((d) => [`${d}/diff`, `${d}/nor`, `${d}/rough`]),
   // Platform and FOB structure: worn concrete floor, weathered cast concrete, worn painted steel
   ...['concrete_floor_worn_001', 'concrete_wall_008', 'rusty_painted_metal'].flatMap((d) => [`${d}/diff`, `${d}/nor`, `${d}/rough`, `${d}/ao`]),
@@ -210,7 +210,8 @@ export class MaterialManager {
    * texture set in /public/textures/pbr/<dir>/ (nor.jpg, rough.jpg).
    * @param {THREE.Texture} tex
    * @param {string | null} dir relief set (null: weathering only)
-   * @param {number} k relief repeats per colour-texture repeat (real-world scale match)
+   * @param {number | [number, number]} k relief repeats per colour-texture repeat (real-world scale
+   *   match), or [across, up] for a colour repeat that is not square
    * @param {number} scale normal map strength
    * @param {number} [weather] large-scale weathering strength (see weathering.js), 0 for none
    * @param {number} [sheets] tone difference between roof sheets (one texture repeat each)
@@ -230,8 +231,9 @@ export class MaterialManager {
       this.textures.push(t);
       e[kind] = t;
     }
-    const rx = map.repeat.x * e.k;
-    const ry = map.repeat.y * e.k;
+    // k: one number, or [across, up] when a colour repeat is not square (e.g. a 9 m × 3.6 m facade)
+    const rx = map.repeat.x * (Array.isArray(e.k) ? e.k[0] : e.k);
+    const ry = map.repeat.y * (Array.isArray(e.k) ? e.k[1] : e.k);
     const key = `${e.dir}:${kind}:${rx.toFixed(4)}:${ry.toFixed(4)}:${map.offset.x.toFixed(3)}:${map.offset.y.toFixed(3)}:${map.rotation.toFixed(3)}`;
     if (!this.pbrTiled.has(key)) {
       const t = e[kind].clone();

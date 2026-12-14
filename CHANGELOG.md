@@ -1362,3 +1362,99 @@ exactly as they were; thin members (truss bars, lattice, rails) are unchanged.
 - Files: `engines/3d/visualization/MaterialManager.js`, `engines/3d/visualization/Textures.js`,
   `engines/3d/builders/PlatformBuilder.js`, `engines/3d/builders/FobBuilder.js`,
   `public/textures/pbr/CREDITS.md`, `CHANGELOG.md`.
+
+## 2026-12-14 (4) — Field checks: JBs on columns and camera poles, canopies clear of cameras, runs within 90 m
+
+Checked the plan as a CCTV field team and a railway inspector would, at all five stations.
+
+- **Platform JBs hang on a structure already standing there** (`domain/junctionBoxes.js`): a
+  shelter column under the roof, or the pole of a camera (one it serves first), whichever keeps its
+  Cat-6E shortest, within 12 m of where the grouping put it and never making a camera run longer
+  than 90 m; two JBs never share a mount. 92 platform JBs stood on an extra pole of their own in the
+  passenger area (a pole the BOM's GI-pole count did not include), e.g. JB-PF23-9 in the middle of
+  Nasik Road PF-2/3's Devlali end, now on camera P016's pole. 10 keep their own pole, where nothing
+  suitable stands within reach. The fibre tap runs from the nearest point of the JB's OFC route.
+  In 3D a fixed JB hangs on the side of its column / pole facing away from the track, on two steel
+  straps, with **2.05 m clear under it** (IRWM Jan 2026 para 410(2)(a): ≥ 2000 mm under hanging
+  items) and no pole of its own (`NetworkBuilder.js`); the crowd keeps off the JB poles that remain
+  (`walkSpace.js`).
+- **No two JBs in one place**: pairs that sat on the same route point (a 4K analytics JB and its Full
+  HD JB, e.g. Nasik Road JB-HA1-1 / JB-HA1-2, Odha JB-HA1-3 / JB-HA1-6) move apart along their own
+  OFC route in 1.5 m steps (no extra fibre tap).
+- **Every Cat-6E run within 90 m**: two approach-road groups were over (Devlali P117 → JB-APD-4
+  95 m, Kherwadi P068 → JB-APM-6 101 m, past the 100 m Ethernet channel); a group whose farthest
+  camera is too far now places its JB along its OFC route where the longest run is shortest (87 m,
+  88 m). No JB added.
+- **End canopies clear of the CCTV** (`StationIdentityBuilder.js`, `endCanopies`): Nasik Road
+  camera P028's pole went through the PF-4 Devlali-end canopy roof, and eight platform-end PTZ poles
+  at Devlali and Kasbe Sukene stood 0.1–0.5 m from a canopy roof edge (blocking part of the PTZ's
+  view). A canopy (a model placement, not survey) now moves along the platform, inward first, up to
+  6 m, to stand 3 m clear of every camera and JB, the shelters, the FOB stairs / escalators / lifts
+  and the end ramps; where no such place exists (Kasbe Sukene PF-1, east end, between the FOB-1
+  stair landing and PTZ P009) there is no canopy. Surveyed cameras never move.
+- **Quantities**: camera, GI-pole, JB, switch, LIU, pigtail and splicing quantities unchanged.
+  Cat-6E (Sch-A 25 / 26) changes slightly: Nasik Road 13,990 → 14,000 m, Devlali 6,980 → 6,920 m,
+  Odha unchanged, Kherwadi 4,420 → 4,410 m, Kasbe Sukene 4,440 → 4,520 m.
+- **CAD plans regenerated** (`cad/data/*.json`, `cad/plans/*.dxf`, `*.pdf`): JB positions, fibre
+  taps and splice markers as in the app (DXF audit: 0 errors; JB, tap and joint counts match).
+- **Survey mount note, not changed**: 164 surveyed cameras are recorded on a "shelter column",
+  "column / wall bracket" or "boundary wall / fence post" where the model has no such structure at
+  that spot (the model's shelters are placements, not surveyed), so the 3D model draws them on a
+  pole that the BOM does not count. Needs the shelter / wall extents from the survey photos, or a
+  decision to count those poles.
+- Tests: `domain/fieldChecks.test.js` (JB mounts, one JB per mount, no overlaps, runs ≤ 90 m,
+  canopies 3 m clear, 2 m under fixed JBs); `bom.test.js` and `cabling.test.js` updated to 14,000 m.
+
+## 2026-12-14 (5) — Photographed plaster on station buildings; concrete on platform faces, lift rooms, stair slabs
+
+- **Station-building walls**: weathered plaster relief (Poly Haven `plastered_wall_02`, normal and
+  roughness, 1k; trowel marks, pores, hairline cracks) with light grime, ≈ 2.25 m a repeat; windows
+  and colours unchanged (`Textures.js` facade; `MaterialManager` relief tiling can now differ
+  across and up a non-square colour repeat).
+- **Platform faces** (the maroon walls down to the track), **lift machine rooms** and **stair waist
+  slabs**: weathered cast concrete (`concrete_wall_008`, added earlier today) in their own colours.
+- Not used, and why: Poly Haven's gravel sets are fine gravel, brown soil or compacted limestone,
+  not the angular grey granite ballast of Indian Railways track, so the drawn ballast stays;
+  `metal_plate` (diamond chequer plate) is not used, as the escalator landings are the yellow
+  safety comb plates.
+
+## 2026-12-14 (6) — Station-name boards at the platform ends, no buffer stops at Nasik Road, drinking water and stalls, realistic parked vehicles
+- **Platform-end name boards.** The small platform-end canopies are gone (there are none at the real
+  station). In their place, at both ends of every platform, stands the Indian Railways RCC
+  station-name board: a yellow board between two yellow RCC posts with black base bands, the
+  station name in black in Marathi on the first line and Hindi and English on the second. Each
+  board stands 10 m in from the platform end, across the platform so the name faces along the
+  track (towards an arriving train and people walking along the platform), as near the centre line
+  as allows: its track-side post behind the yellow line (2.3 m from the edge), its back post off
+  the back edge and neither post on the shelter column line. It keeps 2 m clear of cameras, poles
+  and junction boxes. People walk under the board between the posts and round the posts. (`builders/StationIdentityBuilder.js`
+  `NAME_BOARD`, `endCanopies()`; sizes: ENGINEERING REFERENCE REQUIRED – NOT VERIFIED.)
+- **No buffer stops at Nasik Road.** The red buffer stops at the yard / stabling line ends and the
+  parcel siding are no longer drawn at Nasik Road, which has none. The other stations keep them.
+  (`builders/TrackBuilder.js`.)
+- **Drinking-water booths.** Between the shelter columns, two bays on from each stall: a
+  white-tiled wall with four push taps over a stainless trough and drain on a granite plinth, a
+  stainless water cooler at one end and a blue "पेय जल · DRINKING WATER" board. The taps face the
+  walking lane, kept clear of cameras as the benches are, and the crowd walks round the booth
+  (`walkSpace` obstacle `'water booth'`, 2.6 m × 1.2 m).
+- **Catering and book stalls.** Each stall is now a closed steel kiosk: plinth, cabinet with a red
+  fascia band, granite counter with a glass display case, three shelves of goods, side panels,
+  roller-shutter box, roof, and a bilingual name board on top. Tea / snacks / cold drinks and
+  books / newspapers stalls alternate. Same places and footprint as before.
+  (`builders/StationDetailBuilder.js` `shelterFurniture()` now returns `water` too; amenity
+  locations are SIMULATED, not survey data.)
+- **Parked vehicles.** Cars in glossy lacquered paint that reflects the sky, mostly white and silver
+  as in Indian car parks; tinted glass with B and C pillars, window lines, door shut lines and
+  handles, grille with a chrome bar, dark wheel-arch liners. Number plates are white on private
+  cars and two-wheelers and yellow on autos and goods vehicles. Autos have a fare meter, mirrors
+  and a front mudguard; motorcycles and scooters lean on their side stands with mirrors,
+  mudguards and a tail lamp. Every vehicle is parked a little off the bay centre and a few degrees
+  off square, with a soft contact shadow under it. (`builders/ParkingBuilder.js`; visual only.)
+- **PF-1 washrooms (Nasik Road).** Pilgrims released from the holding areas onto PF-1 used to walk
+  in single file 0.8 m along the washroom doorways, as if queueing into them. They still pass the
+  FOB-3 stair beside the RPF block (the only way past it), but once clear of the stair foot they
+  step out to the middle of the platform, 3 m off the washrooms, pass between the name-board pole
+  and the CCTV pole, and join the shelter lane. The 1.5 m in front of the washroom block is kept
+  clear of the waiting crowd, so nobody stands in the doorways.
+  (`simulation/PedestrianSimulation.js` `nashikJourneys()`; `simulation/walkSpace.js`
+  obstacle `'doorway apron'`.)

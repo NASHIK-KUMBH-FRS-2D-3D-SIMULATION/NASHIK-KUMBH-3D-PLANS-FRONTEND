@@ -67,7 +67,6 @@ export function buildPlatforms({ groups, materials }) {
     t.repeat.set(rx, ry);
     return t;
   };
-  const faceMat = materials.standard(0x7b2e24, { roughness: 0.9 });
   const edgeMat = materials.standard(0xf2c230, { roughness: 0.7 });
   const lineMat = materials.standard(0xf7f7f5, { roughness: 0.7 });
   const tactileMat = materials.standard(0xe0b11c, { roughness: 0.85 });
@@ -86,6 +85,9 @@ export function buildPlatforms({ groups, materials }) {
     const len = p.x1 - p.x0;
     const wid = (p.y1 - p.y0) * ZS;
     const deckMat = materials.standard(0xf4f4f2, { map: tiled(materials.tex.concrete(), len, wid, 4), roughness: 0.9 });
+    // Platform faces (the maroon walls down to the track and round the ends): the same maroon on
+    // weathered cast concrete, one repeat ≈ 3 m along the platform
+    const faceMat = materials.standard(0x7b2e24, { map: repeated(materials.tex.castConcrete(), len / 3, (PH - 0.06) / 3), roughness: 0.9 });
     // Coping (0.5 m wide strips along the whole platform): weathered cast concrete, one repeat ≈ 3 m
     const copingMat = materials.standard(0xe9e7e2, { map: repeated(materials.tex.castConcrete(), len / 3, 0.5 / 3), roughness: 0.8 });
     const faces = (TRACK_FACES[p.z] ?? []).map((k) => p[k]);

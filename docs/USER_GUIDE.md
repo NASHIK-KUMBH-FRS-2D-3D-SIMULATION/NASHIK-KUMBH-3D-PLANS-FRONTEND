@@ -164,7 +164,7 @@ Switch on **Coverage** in the Layers to see each camera's field of view as a col
 ### Cables and junction boxes
 
 - **OFC** (optical fibre): solid where measured in the survey, dashed where estimated. Small diamonds are cable joints.
-- **JB**: junction boxes (blue squares marked JB). Each feeds a few cameras.
+- **JB**: junction boxes (blue squares marked JB). Each feeds a few cameras. On the platforms a junction box hangs on a shelter column or on one of its cameras' poles, 2 m clear above the floor, as a field team fixes it; only where nothing stands close by does it have a pole of its own.
 - **Cat-6E**: the network cable from each junction box to its cameras.
 - **People**: arrows for the passenger routes, with the entry and exit gates.
 

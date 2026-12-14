@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { LCS } from '../../../data/frame.js';
 import { FB } from '../../../data/fobs.js';
 import { CR } from '../../../data/ofc.js';
-import { BLDS } from '../../../data/site.js';
+import { BLDS, PLATS } from '../../../data/site.js';
 import { OFC_JOINTS } from '../../../domain/ofcJoints.js';
 import { PLAN } from '../../../domain/plan.js';
 import { CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
@@ -160,9 +160,18 @@ export function buildNetwork({ groups, materials, labels, ptPos }) {
   for (const j of PLAN.jbs) {
     const d = isDeckAt(j.x, j.y);
     const b = d ? DT : baseAt(j.x, j.y);
-    const [X, Z] = toXZ(j.x, j.y);
-    // FOB boxes hang under the FOB roof; platform boxes sit on the shelter column under the roof
-    const top = d ? DT + 3.0 : b + (j.underRoof ? 2.5 : 2.1);
+    const [X, Zm] = toXZ(j.x, j.y);
+    // Platform boxes fixed to a shelter column or a camera pole (j.mount) hang on its side facing
+    // the platform's middle (away from the track), on two steel straps; no pole of their own
+    const mounted = !d && j.mount && j.mount.kind !== 'own pole';
+    const pl = PLATS.find((q) => j.x >= q.x0 && j.x <= q.x1 && j.y >= q.y0 && j.y <= q.y1);
+    const side = pl && (pl.y0 + pl.y1) / 2 < j.y ? -1 : 1;
+    const off = mounted ? (j.mount.kind === 'shelter column' ? 0.5 : 0.38) * side : 0;
+    const Z = Zm + off;
+    // FOB boxes hang under the FOB roof. A box fixed to a column or camera pole in the passenger
+    // area keeps 2.05 m clear under it (IRWM Jan 2026 410(2)(a): ≥ 2000 mm under hanging items);
+    // a box on its own pole stands over that pole's foot, at 2.5 m under a roof or 2.1 m in the open
+    const top = d ? DT + 3.0 : mounted ? b + 3.05 : b + (j.underRoof ? 2.5 : 2.1);
     /** Height of the under-roof cable run (null = drops run at ground / platform level). */
     const runH = d ? DT + 3.22 : j.underRoof ? underAt(X, Z) : null;
 
@@ -181,21 +190,21 @@ export function buildNetwork({ groups, materials, labels, ptPos }) {
     }
 
     if (j.tap && !d) {
-      const tapMesh = addBox(
-        Math.min(j.tap.x, j.x) - 0.12,
-        Math.min(j.tap.y, j.y) - 0.3,
-        Math.max(j.tap.x, j.x) + 0.12,
-        Math.max(j.tap.y, j.y) + 0.3,
-        b + 0.04,
-        b + 0.16,
-        ofcS,
-        groups.ofc,
-        false
-      );
-      routeMeshes.get(j.routeId)?.meshes.push(tapMesh);
+      // Fibre tap from the route to the foot of the box's mount: across the platform, then along it
+      const legs = [
+        [j.tap.x, j.tap.y, j.tap.x, j.y],
+        [j.tap.x, j.y, j.x, j.y],
+      ].filter(([ax, ay, bx, by]) => Math.abs(ax - bx) > 0.01 || Math.abs(ay - by) > 0.01);
+      for (const [ax, ay, bx, by] of legs) {
+        const tapMesh = addBox(Math.min(ax, bx) - 0.12, Math.min(ay, by) - 0.3, Math.max(ax, bx) + 0.12, Math.max(ay, by) + 0.3, b + 0.04, b + 0.16, ofcS, groups.ofc, false);
+        routeMeshes.get(j.routeId)?.meshes.push(tapMesh);
+      }
     }
 
-    if (!d) {
+    if (mounted) {
+      // Two steel straps round the column / pole, holding the box at its back
+      for (const h of [top - 0.6, top + 0.05]) addMesh(new THREE.BoxGeometry(0.34, 0.05, Math.abs(off) + 0.12), jbMountMat, X, h, Zm + off / 2, groups.jb, false);
+    } else if (!d) {
       const poleH = (j.underRoof ? underAt(X, Z) + 0.12 : top - 0.55) - b;
       addMesh(
         new THREE.CylinderGeometry(j.underRoof ? 0.16 : 0.06, j.underRoof ? 0.16 : 0.08, poleH, j.underRoof ? 10 : 8),
@@ -209,7 +218,7 @@ export function buildNetwork({ groups, materials, labels, ptPos }) {
     }
 
     addMesh(jbBodyGeo, jbBody, X, top - 0.25, Z, groups.jb);
-    addMesh(jbDoorGeo, jbDoor, X, top - 0.25, Z + 0.285, groups.jb, false);
+    addMesh(jbDoorGeo, jbDoor, X, top - 0.25, Z + (mounted ? side : 1) * 0.285, groups.jb, false);
     addMesh(jbBandGeo, jbBand, X, top + 0.2, Z, groups.jb, false);
     addMesh(jbHoodGeo, trayMat, X, top + 0.28, Z, groups.jb, false);
 

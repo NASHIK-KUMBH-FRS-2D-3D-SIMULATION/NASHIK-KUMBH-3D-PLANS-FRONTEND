@@ -6,8 +6,9 @@ All CC0 (public domain) from Poly Haven — https://polyhaven.com — downloaded
 | --- | --- | --- |
 | `concrete_floor_02/` (nor, rough) | concrete_floor_02 | Earlier relief on platform and floor concrete (no longer loaded; kept for reference) |
 | `concrete_floor_worn_001/` (diff, nor, rough, ao) | concrete_floor_worn_001 | Platform, FOB-deck and building-floor concrete (re-toned to the platforms' grey, joints drawn on) |
-| `concrete_wall_008/` (diff, nor, rough, ao) | concrete_wall_008 | Weathered cast concrete: platform copings, shelter-column and FOB-pier pedestals |
+| `concrete_wall_008/` (diff, nor, rough, ao) | concrete_wall_008 | Weathered cast concrete: platform copings and faces, shelter-column and FOB-pier pedestals, lift machine rooms, stair waist slabs |
 | `rusty_painted_metal/` (diff, nor, rough, ao) | rusty_painted_metal | Worn painted steel: FOB plate girders and round piers (a near-white detail map, so the maroon stays exact) |
+| `plastered_wall_02/` (nor, rough) | plastered_wall_02 | Relief on the station-building plaster facades |
 | `asphalt_02/` (nor, rough) | asphalt_02 | Surface relief on roads and parking |
 | `gravel_floor_02/` (diff, nor, rough) | gravel_floor_02 | Railway-yard gravel |
 | `corrugated_iron_02/` (nor, rough) | corrugated_iron_02 | Relief on galvanised corrugated sheets |

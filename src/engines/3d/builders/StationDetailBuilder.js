@@ -121,8 +121,8 @@ export function personGeometry(r, seated) {
 export const FURNITURE_OFFSET_M = 1.6;
 
 /**
- * Benches and stalls between the shelter columns of one shelter segment: mostly benches back to
- * back, a stall in every fifth bay, each on one side of the column line (drawn by `r`), none
+ * Benches, stalls and drinking-water booths between the shelter columns of one shelter segment:
+ * mostly benches back to back, a stall in every fifth bay and a water booth two bays on, each on one side of the column line (drawn by `r`), none
  * next to a camera. Shared by the 3D model and the crowd, so people keep clear of them.
  * `r` is consumed exactly as the model has always drawn it (one draw per bay that is not next to
  * a camera). On a narrow strip behind the column line, where a bench would overhang the platform's
@@ -130,12 +130,13 @@ export const FURNITURE_OFFSET_M = 1.6;
  * @param {{ x0: number, x1: number, y0: number, y1: number, yc: number }} seg
  * @param {() => number} r
  * @param {(x: number, y: number, m: number) => boolean} nearCamera
- * @returns {{ benches: Array<[number, number]>, stalls: Array<[number, number, number]> }} x and world z (and stall yaw)
+ * @returns {{ benches: Array<[number, number]>, stalls: Array<[number, number, number]>, water: Array<[number, number, number]> }} x and world z (and yaw)
  */
 export function shelterFurniture(seg, r, nearCamera) {
   const zc = seg.yc * ZS;
   const benches = [];
   const stalls = [];
+  const water = [];
   const plat = PLATS.find((p) => seg.x0 >= p.x0 - 1 && seg.x1 <= p.x1 + 1 && seg.yc >= p.y0 && seg.yc <= p.y1);
   // Room from the column line to each long edge of the platform (m)
   const roomLo = plat ? (seg.yc - plat.y0) * ZS : Infinity;
@@ -148,10 +149,14 @@ export function shelterFurniture(seg, r, nearCamera) {
     if (s < 0 && roomLo < NEED && roomHi >= NEED) s = 1;
     else if (s > 0 && roomHi < NEED && roomLo >= NEED) s = -1;
     const z = zc + s * FURNITURE_OFFSET_M;
-    if (slot % 5 === 2) stalls.push([x, z, z > zc ? 0 : Math.PI]); // counter faces the walking lane
+    // Counter / taps face the walking lane. Catering and book stalls in every fifth bay; a
+    // drinking-water booth two bays on from each (SIMULATED locations: amenity positions are not
+    // in the survey)
+    if (slot % 5 === 2) stalls.push([x, z, z > zc ? 0 : Math.PI]);
+    else if (slot % 5 === 4) water.push([x, z, z > zc ? 0 : Math.PI]);
     else benches.push([x, z]);
   }
-  return { benches, stalls };
+  return { benches, stalls, water };
 }
 
 /**
@@ -214,6 +219,7 @@ export function buildStationDetail({ groups, materials, humans = null, lifelike 
   const openings = stairBoxes();
   const benches = [];
   const stalls = [];
+  const water = [];
   const battens = [];
   const boards = [];
   const webs = [];
@@ -230,6 +236,7 @@ export function buildStationDetail({ groups, materials, humans = null, lifelike 
     const fit = shelterFurniture(seg, r, nearCamera);
     benches.push(...fit.benches);
     stalls.push(...fit.stalls);
+    water.push(...fit.water);
     for (let x = seg.x0 + 7.75; x <= seg.x1 - 3; x += 7.5) {
       for (const k of [-0.5, 0.5]) {
         const z = pr.zr + (pr.z1 - pr.zr) * k * 2 * 0.55;
@@ -286,14 +293,33 @@ export function buildStationDetail({ groups, materials, humans = null, lifelike 
   benchIM.castShadow = true;
   groups.struct.add(benchIM);
 
-  // ---- Modular platform stalls (SIMULATED locations): blue counter body, yellow canopy ----
+  // ---- Platform catering / book stalls (SIMULATED locations), as on Indian Railways platforms ----
+  // A closed steel kiosk: plinth, steel cabinet with a red fascia band, granite counter with a glass
+  // display case, shelves of goods behind, side panels, roof with the roller-shutter box over the
+  // counter, and a bilingual name board on top. Counter faces the walking lane (+z before yaw).
+  // Within the 2.6 m × 1.9 m footprint the crowd keeps clear of (walkSpace).
+  const goods = [0xd97706, 0x16a34a, 0xdc2626, 0x2563eb, 0xfacc15, 0x7c3aed, 0xf97316, 0x0ea5e9];
+  const shelfGoods = [];
+  for (const [h, k0] of [[1.37, 0], [1.72, 3], [2.07, 5]]) {
+    for (let k = 0; k < 7; k++) {
+      const w = 0.16 + ((k * 7 + k0) % 3) * 0.05;
+      const ht = 0.16 + ((k + k0) % 3) * 0.06;
+      shelfGoods.push(tint(new THREE.BoxGeometry(w, ht, 0.22).translate(-0.95 + k * 0.31, h + ht / 2, -0.52), goods[(k + k0) % goods.length]));
+    }
+  }
   const stallGeo = mergeGeometries(
     [
-      tint(new THREE.BoxGeometry(2.2, 1.05, 1.5).translate(0, 0.525, 0), 0x2f6fb0),
-      tint(new THREE.BoxGeometry(2.26, 0.06, 1.56).translate(0, 1.08, 0), 0xe5e7eb),
-      tint(new THREE.BoxGeometry(2.1, 0.9, 0.06).translate(0, 1.6, -0.72), 0x2f6fb0),
-      ...[-1.05, 1.05].flatMap((x) => [-0.72, 0.72].map((z) => tint(new THREE.BoxGeometry(0.06, 1.25, 0.06).translate(x, 1.7, z), 0x6b7280))),
-      tint(new THREE.BoxGeometry(2.5, 0.28, 1.8).translate(0, 2.42, 0), 0xe9c46a),
+      tint(new THREE.BoxGeometry(2.3, 0.1, 1.6).translate(0, 0.05, 0), 0x8b8f94), // plinth
+      tint(new THREE.BoxGeometry(2.3, 0.88, 1.5).translate(0, 0.54, 0), 0xc2c8cf), // steel cabinet
+      tint(new THREE.BoxGeometry(2.32, 0.2, 0.02).translate(0, 0.82, 0.76), 0xb91c1c), // fascia band
+      tint(new THREE.BoxGeometry(2.4, 0.05, 1.6).translate(0, 1.0, 0), 0x2b2b2e), // granite counter
+      tint(new THREE.BoxGeometry(0.9, 0.42, 0.48).translate(-0.55, 1.24, 0.45), 0xa9d3ea), // display case
+      tint(new THREE.BoxGeometry(2.3, 1.42, 0.06).translate(0, 1.73, -0.72), 0xd7dbe0), // back panel
+      ...[1.35, 1.7, 2.05].map((h) => tint(new THREE.BoxGeometry(2.2, 0.03, 0.36).translate(0, h, -0.52), 0x9aa1a9)),
+      ...shelfGoods,
+      ...[-1.16, 1.16].map((x) => tint(new THREE.BoxGeometry(0.05, 1.42, 1.5).translate(x, 1.73, 0), 0xc2c8cf)), // sides
+      tint(new THREE.BoxGeometry(2.5, 0.12, 1.8).translate(0, 2.5, 0), 0xf3f4f6), // roof
+      tint(new THREE.BoxGeometry(2.4, 0.24, 0.24).translate(0, 2.32, 0.78), 0x6b7280), // shutter box
     ],
     false
   );
@@ -308,6 +334,98 @@ export function buildStationDetail({ groups, materials, humans = null, lifelike 
   });
   stallIM.castShadow = true;
   groups.struct.add(stallIM);
+
+  /** A bilingual board texture: Hindi line over English, on `bg`. */
+  const signTex = (bg, fg, hi, en) =>
+    materials.canvasTexture(512, 96, (g, w, h) => {
+      g.fillStyle = bg;
+      g.fillRect(0, 0, w, h);
+      g.fillStyle = fg;
+      g.textAlign = 'center';
+      g.textBaseline = 'middle';
+      g.font = 'bold 40px "Noto Sans Devanagari", "Mangal", sans-serif';
+      g.fillText(hi, w / 2, 30, w - 24);
+      g.font = '800 30px "Plus Jakarta Sans", "Segoe UI", Arial, sans-serif';
+      g.fillText(en, w / 2, 72, w - 24);
+    });
+  // Stall name boards: tea & snacks and book stalls alternate
+  const stallSigns = [
+    materials.standard(0xffffff, { map: signTex('#b91c1c', '#ffffff', 'चाय · नाश्ता · शीतल पेय', 'TEA · SNACKS · COLD DRINKS'), roughness: 0.6 }),
+    materials.standard(0xffffff, { map: signTex('#14532d', '#ffffff', 'पुस्तकें · समाचार पत्र', 'BOOKS · NEWSPAPERS'), roughness: 0.6 }),
+  ];
+  const signGeo = new THREE.PlaneGeometry(2.3, 0.43).translate(0, 2.79, 0.87);
+  for (const [k, sMat] of stallSigns.entries()) {
+    const list = stalls.filter((_, i) => i % 2 === k);
+    const im = new THREE.InstancedMesh(signGeo, sMat, Math.max(1, list.length));
+    im.count = list.length;
+    list.forEach(([x, z, yaw], i) => {
+      dummy.position.set(x, PH, z);
+      dummy.rotation.set(0, yaw, 0);
+      dummy.scale.setScalar(1);
+      dummy.updateMatrix();
+      im.setMatrixAt(i, dummy.matrix);
+    });
+    groups.struct.add(im);
+  }
+  const signBackGeo = new THREE.BoxGeometry(2.34, 0.47, 0.04).translate(0, 2.79, 0.84);
+  const signBackIM = new THREE.InstancedMesh(signBackGeo, materials.standard(0x374151, { roughness: 0.6 }), Math.max(1, stalls.length));
+  signBackIM.count = stalls.length;
+  stalls.forEach(([x, z, yaw], i) => {
+    dummy.position.set(x, PH, z);
+    dummy.rotation.set(0, yaw, 0);
+    dummy.scale.setScalar(1);
+    dummy.updateMatrix();
+    signBackIM.setMatrixAt(i, dummy.matrix);
+  });
+  groups.struct.add(signBackIM);
+
+  // ---- Drinking-water booths (SIMULATED locations), as on Indian Railways platforms ----
+  // A white-tiled back wall with a row of push taps over a stainless trough on a granite plinth,
+  // a stainless water cooler at one end, and the blue "पेय जल · DRINKING WATER" board on the wall.
+  // Taps face the walking lane. Within the 2.6 m × 1.2 m footprint the crowd keeps clear of.
+  const taps = [];
+  for (let k = 0; k < 4; k++) {
+    const x = -0.95 + k * 0.42;
+    taps.push(tint(new THREE.CylinderGeometry(0.03, 0.03, 0.12, 8).rotateX(Math.PI / 2).translate(x, 1.12, -0.27), 0xd1d5db));
+    taps.push(tint(new THREE.CylinderGeometry(0.018, 0.018, 0.1, 6).translate(x, 1.06, -0.2), 0xd1d5db));
+    taps.push(tint(new THREE.BoxGeometry(0.05, 0.04, 0.06).translate(x, 1.18, -0.24), 0x1f2937)); // push button
+  }
+  const waterGeo = mergeGeometries(
+    [
+      tint(new THREE.BoxGeometry(2.4, 0.12, 1.0).translate(0, 0.06, 0), 0x3f3f46), // granite plinth
+      tint(new THREE.BoxGeometry(2.4, 2.0, 0.16).translate(0, 1.0, -0.42), 0xeef2f5), // tiled back wall
+      tint(new THREE.BoxGeometry(2.4, 0.08, 0.17).translate(0, 2.04, -0.42), 0x9ca3af), // coping
+      tint(new THREE.BoxGeometry(1.7, 0.14, 0.42).translate(-0.33, 0.82, -0.13), 0xc7cdd4), // trough
+      tint(new THREE.BoxGeometry(1.7, 0.7, 0.06).translate(-0.33, 0.42, 0.06), 0x9ca3af), // trough apron
+      tint(new THREE.BoxGeometry(1.7, 0.04, 0.12).translate(-0.33, 0.14, 0.22), 0x52525b), // drain channel
+      ...taps,
+      tint(new THREE.BoxGeometry(0.55, 1.35, 0.5).translate(0.85, 0.8, -0.1), 0xc7cdd4), // water cooler
+      tint(new THREE.BoxGeometry(0.4, 0.3, 0.02).translate(0.85, 1.2, 0.16), 0x1e3a8a), // cooler panel
+    ],
+    false
+  );
+  const waterIM = new THREE.InstancedMesh(waterGeo, benchMat, Math.max(1, water.length));
+  waterIM.count = water.length;
+  water.forEach(([x, z, yaw], i) => {
+    dummy.position.set(x, PH, z);
+    dummy.rotation.set(0, yaw, 0);
+    dummy.scale.setScalar(1);
+    dummy.updateMatrix();
+    waterIM.setMatrixAt(i, dummy.matrix);
+  });
+  waterIM.castShadow = true;
+  groups.struct.add(waterIM);
+  const waterSign = materials.standard(0xffffff, { map: signTex('#1d4ed8', '#ffffff', 'पेय जल', 'DRINKING WATER'), roughness: 0.6 });
+  const waterSignIM = new THREE.InstancedMesh(new THREE.PlaneGeometry(2.0, 0.38).translate(-0.2, 1.68, -0.335), waterSign, Math.max(1, water.length));
+  waterSignIM.count = water.length;
+  water.forEach(([x, z, yaw], i) => {
+    dummy.position.set(x, PH, z);
+    dummy.rotation.set(0, yaw, 0);
+    dummy.scale.setScalar(1);
+    dummy.updateMatrix();
+    waterSignIM.setMatrixAt(i, dummy.matrix);
+  });
+  groups.struct.add(waterSignIM);
 
   // ---- LED battens under the shelter rafters (lux levels per RB letter 2008/Elect(G)/172/1/Pt.I —
   // NOT VERIFIED; fitting type and spacing are assumptions) ----

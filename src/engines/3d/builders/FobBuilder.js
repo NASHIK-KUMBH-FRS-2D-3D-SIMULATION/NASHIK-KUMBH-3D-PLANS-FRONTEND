@@ -30,9 +30,11 @@ export function buildFobs({ groups, materials, labels }) {
   const liftGlassMat = materials.trackMaterial(
     new THREE.MeshStandardMaterial({ color: 0x7fb8d6, transparent: true, opacity: 0.55, roughness: 0.08, metalness: 0.3 })
   );
-  const liftHeadMat = materials.standard(0xb4573f, { roughness: 0.7 });
+  // Lift machine rooms (8 m × 1.1 m blocks on top of the shafts): their own colour on weathered
+  // cast concrete (texture set up below with the other photographed surfaces)
+  let liftHeadMat = materials.standard(0xb4573f, { roughness: 0.7 });
   const stepMat = materials.standard(0xe5e7eb);
-  const stairSlabMat = materials.standard(0x94a3b8);
+  let stairSlabMat = materials.standard(0x94a3b8);
   const escMat = materials.standard(0x334155, { metalness: 0.4, roughness: 0.4 });
   const carMat = materials.standard(0xcbd5e1, { metalness: 0.5 });
 
@@ -292,6 +294,9 @@ export function buildFobs({ groups, materials, labels }) {
     t.repeat.set(rx, ry);
     return t;
   };
+  liftHeadMat = materials.standard(0xb4573f, { map: repeated(materials.tex.castConcrete(), 8 / 3, 1.1 / 3), roughness: 0.7 });
+  // Stair waist slabs under each flight: cast concrete, ≈ 3 m a repeat along a typical flight
+  stairSlabMat = materials.standard(0x94a3b8, { map: repeated(materials.tex.castConcrete(), 3, 1), roughness: 0.85 });
   // Pier pedestals (1.1 m blocks): weathered cast concrete, one photo repeat ≈ 3 m
   const pedestalMat = materials.standard(0xb9b5ae, { map: repeated(materials.tex.castConcrete(), 0.37, 0.37), roughness: 0.95 });
   // Round deck piers (0.7 m across, ≈ 2.2 m round): the same maroon as before in worn painted

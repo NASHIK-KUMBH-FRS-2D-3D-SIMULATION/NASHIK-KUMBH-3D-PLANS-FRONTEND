@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { STATION_ID } from '../../../data/station.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { LCS, MAIN_LINES_Y, OHE_LINES, X_LIMITS } from '../../../data/frame.js';
 import { CONTACT_WIRE_HEIGHT_M } from '../../../data/structures.js';
@@ -159,18 +160,21 @@ export function buildTracks({ groups, materials }) {
     }
   }
 
-  // Yard tracks and their turnouts (OSM positions), buffer stops at the dead ends
+  // Yard tracks and their turnouts (OSM positions), buffer stops at the dead ends. Nashik Road
+  // has no such buffer stops at its stabling lines, goods line, yards or parcel siding (station
+  // team, 14-12-2026), so none are drawn there
+  const stops = STATION_ID !== 'nashik';
   for (const t of YARD_TRACKS) {
     track([[t.x0, t.y], [t.x1, t.y]]);
-    if (t.stop0) addBox(t.x0 - 3, t.y - 4, t.x0, t.y + 4, 0, 1.2, red, groups.rail);
-    if (t.stop1) addBox(t.x1, t.y - 4, t.x1 + 3, t.y + 4, 0, 1.2, red, groups.rail);
+    if (stops && t.stop0) addBox(t.x0 - 3, t.y - 4, t.x0, t.y + 4, 0, 1.2, red, groups.rail);
+    if (stops && t.stop1) addBox(t.x1, t.y - 4, t.x1 + 3, t.y + 4, 0, 1.2, red, groups.rail);
   }
   for (const l of YARD_LINKS) track(l.pts);
   // Parcel siding with its buffer stop at the parcel office end (Nashik Road)
   if (PARCEL_SIDING.length) {
     const yb = PARCEL_SIDING[0][1];
     track(PARCEL_SIDING);
-    addBox(PARCEL_BUFFER_X - 1, yb - 4, PARCEL_BUFFER_X + 2, yb + 4, 0, 1.2, red, groups.rail);
+    if (stops) addBox(PARCEL_BUFFER_X - 1, yb - 4, PARCEL_BUFFER_X + 2, yb + 4, 0, 1.2, red, groups.rail);
   }
 
   // Normalize attributes before merging ExtrudeGeometry + BoxGeometry

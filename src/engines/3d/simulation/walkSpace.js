@@ -2,11 +2,11 @@ import { BAND, cy, KY, LANE, MAIN_LINES_Y } from '../../../data/frame.js';
 import { FOBS } from '../../../data/fobs.js';
 import { SAFETY_LINE_M, TRACK_FACES } from '../../../data/platformEdges.js';
 import { AREAS, BLDS, PLATS, ROADS, YARD_TRACKS } from '../../../data/site.js';
-import { CROSSINGS, ENTRANCE, PF1_BLOCKS, PLATFORM_LEVEL_M, POST_PF1, shelterSegments } from '../../../data/structures.js';
+import { CROSSINGS, ENTRANCE, PF1_BLOCKS, PLATFORM_LEVEL_M, POST_PF1, shelterSegments, WASHROOM_PF1 } from '../../../data/structures.js';
 import { STATION_ID } from '../../../data/station.js';
 import { PLAN } from '../../../domain/plan.js';
 import { coachBoardSpots } from '../builders/CoachGuidanceBuilder.js';
-import { columnBoardXs, endCanopies } from '../builders/StationIdentityBuilder.js';
+import { columnBoardXs, endCanopies, NAME_BOARD } from '../builders/StationIdentityBuilder.js';
 import { FURNITURE_OFFSET_M, lampPosts, nearCameraPoint, shelterFurniture } from '../builders/StationDetailBuilder.js';
 
 /**
@@ -60,9 +60,10 @@ function platformObstacles() {
   // Benches (two back to back) and stalls beside the columns: the same draws as the 3D model
   const r = rng(404);
   for (const seg of segs) {
-    const { benches, stalls } = shelterFurniture(seg, r, nearCameraPoint);
+    const { benches, stalls, water } = shelterFurniture(seg, r, nearCameraPoint);
     for (const [x, z] of benches) out.push(around(x, z / KY, 0.95, 0.75, 'bench'));
     for (const [x, z] of stalls) out.push(around(x, z / KY, 1.3, 0.95, 'stall'));
+    for (const [x, z] of water) out.push(around(x, z / KY, 1.3, 0.6, 'water booth'));
     // Shelter columns every 15 m (pedestals), name-board plinths at some of them
     for (let x = seg.x0 + 4; x <= seg.x1 - 3; x += 15) out.push(around(x, seg.yc, 0.45, 0.45, 'column'));
     for (const x of columnBoardXs(seg)) out.push(around(x, seg.yc, 0.85, 0.85, 'plinth'));
@@ -109,8 +110,14 @@ function platformObstacles() {
       for (const x of [x0 + 0.6, x1 - 0.6]) out.push(around(x, y, 0.8, 0.8, 'pier'));
     }
   }
+  // Junction boxes on a pole of their own on the platform (most hang on a shelter column or a
+  // camera pole, already obstacles above)
+  for (const j of PLAN.jbs) if (j.mount?.kind === 'own pole' && PLATS.some((q) => j.x >= q.x0 && j.x <= q.x1 && j.y >= q.y0 && j.y <= q.y1)) out.push(around(j.x, j.y, 0.35, 0.35, 'jb pole'));
   // Buildings standing on Platform 1 (Nashik Road: washrooms, RPF, post office)
   for (const b of PF1_BLOCKS ?? []) out.push({ x0: b.x0, x1: b.x1, y0: b.y0, y1: b.y1, kind: 'pf building' });
+  // Nobody stands waiting in the washroom doorways: keep 1.5 m in front of the washroom block's
+  // platform face (its doors) clear of the waiting crowd
+  if (WASHROOM_PF1) out.push({ x0: WASHROOM_PF1.x0, x1: WASHROOM_PF1.x1, y0: WASHROOM_PF1.y0 - 1.5 / KY, y1: WASHROOM_PF1.y0, kind: 'doorway apron' });
   // The post office's red letter box sticks out ~0.25 m from its platform face (StationIdentityBuilder)
   if (POST_PF1) out.push({ x0: POST_PF1.x0 + 3.3, x1: POST_PF1.x0 + 3.9, y0: POST_PF1.y0 - 0.25 / KY, y1: POST_PF1.y0, kind: 'letter box' });
   // Cast-iron verandah columns along a heritage building's platform verandah (EntranceBuilder)
@@ -120,8 +127,9 @@ function platformObstacles() {
     const n = Math.max(2, Math.round((V.x1 - V.x0) / 4.5));
     for (let i = 0; i <= n; i++) out.push(around(V.x0 + 0.4 + ((V.x1 - V.x0 - 0.8) * i) / n, yc, 0.35, 0.35, 'verandah column'));
   }
-  // Platform-end canopies (StationIdentityBuilder): a central column near each platform end
-  for (const [x, y] of endCanopies()) out.push(around(x, y, 0.5, 0.5, 'canopy column'));
+  // RCC station-name boards at the platform ends (StationIdentityBuilder): their two posts
+  // (the board stands across the platform, so its posts are apart across it)
+  for (const [x, y] of endCanopies()) for (const dy of [-NAME_BOARD.postGap / 2, NAME_BOARD.postGap / 2]) out.push(around(x, y + dy / KY, NAME_BOARD.postW / 2 + 0.1, NAME_BOARD.postW / 2 + 0.1, 'board post'));
   // Foot-crossing notches (the landing and the ramp down to it)
   for (const n of CROSSINGS) out.push({ x0: Math.min(n.ramp[0], n.land[0]) - 0.3, x1: Math.max(n.ramp[1], n.land[1]) + 0.3, y0: n.y0 - 0.2 / KY, y1: n.y1 + 0.2 / KY, kind: 'crossing' });
   return out;
@@ -258,7 +266,7 @@ function build() {
   };
 
   /** Small things a walk can step round: poles, columns, pillars, posts. */
-  const SMALL = new Set(['camera', 'letter box', 'lamp', 'board pole', 'column', 'plinth', 'pier', 'verandah column', 'canopy column', 'gate pillar', 'porch column', 'canopy post', 'board post']);
+  const SMALL = new Set(['camera', 'jb pole', 'letter box', 'lamp', 'board pole', 'column', 'plinth', 'pier', 'verandah column', 'canopy column', 'gate pillar', 'porch column', 'canopy post', 'board post']);
   const smallP = index(P_OBS.filter((o) => SMALL.has(o.kind)));
   const smallG = index(G_OBS.filter((o) => SMALL.has(o.kind)));
   /** A straight walk passes no pole, column or pillar on its level ('p' platform, 'g' ground). */
