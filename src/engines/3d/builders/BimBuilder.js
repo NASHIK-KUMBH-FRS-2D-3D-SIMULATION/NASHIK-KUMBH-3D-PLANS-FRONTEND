@@ -138,6 +138,11 @@ export function buildBim({ groups, materials, labels }) {
       side: THREE.DoubleSide,
     }),
     mullion: materials.standard(0x6b7280, { metalness: 0.6, roughness: 0.35 }),
+    ext: materials.standard(0xa8c6d4, { roughness: 0.88 }),
+    trim: materials.standard(0xf1f5f7, { roughness: 0.8 }),
+    winGlass: materials.physical(0x26323a, { roughness: 0.1, metalness: 0.3, clearcoat: 0.5 }),
+    canopy: materials.standard(0x2b3138, { roughness: 0.55, metalness: 0.35 }),
+    roofSheet: materials.standard(0x8d9aa3, { roughness: 0.6, metalness: 0.4 }),
     duct: materials.standard(0x2f80ed, { roughness: 0.45, metalness: 0.25 }),
     ductDark: materials.standard(0x1f5fbf, { roughness: 0.5, metalness: 0.25 }),
     tray: materials.standard(0xf2c230, { roughness: 0.5, metalness: 0.3 }),
@@ -300,16 +305,52 @@ export function buildBim({ groups, materials, labels }) {
     for (let x = X0; x <= X1; x += 1.75)
       A.box(M.mullion, x - 0.04, x + 0.04, 0.9, 2.6, Z0 + 0.05, Z0 + 0.2);
 
-    // Road side (+Z) and Devlali end (+X) — removable in cutaway
-    C.box(M.glass, X0, X1, 0, ceil, Z1 - 0.12, Z1 - 0.04);
-    C.box(M.glass, X1 - 0.12, X1 - 0.04, 0, ceil, Z0, Z1);
-    for (let x = X0; x <= X1 + 0.01; x += 1.75)
-      C.box(M.mullion, x - 0.05, x + 0.05, 0, ceil, Z1 - 0.16, Z1);
-    for (let z = Z0; z <= Z1 + 0.01; z += 1.6)
-      C.box(M.mullion, X1 - 0.16, X1, 0, ceil, z - 0.05, z + 0.05);
-    for (const y of [0.05, 1.1, ceil - 0.05]) {
-      C.box(M.mullion, X0, X1, y - 0.04, y + 0.04, Z1 - 0.16, Z1);
-      C.box(M.mullion, X1 - 0.16, X1, y - 0.04, y + 0.04, Z0, Z1);
+    // Road side (+Z) and Devlali end (+X) — removable in cutaway. As in Street View: pale blue
+    // painted walls with rows of punched windows (dark glass, white sills), not a glass wall;
+    // the entrance bay at the Manmad end is glazed on the ground floor under a dark canopy.
+    const wallT = 0.25;
+    const WIN = { w: 1.6, pitch: 3.5, y0: 0.95, y1: 2.35 };
+    const entrance = f === 0 ? [X0 + 2, X0 + 16] : null;
+    if (entrance) C.box(M.ext, entrance[1], X1, 0, WIN.y0, Z1 - wallT, Z1);
+    else C.box(M.ext, X0, X1, 0, WIN.y0, Z1 - wallT, Z1);
+    C.box(M.ext, X0, X1, WIN.y1, ceil, Z1 - wallT, Z1);
+    C.box(M.ext, X1 - wallT, X1, 0, WIN.y0, Z0, Z1);
+    C.box(M.ext, X1 - wallT, X1, WIN.y1, ceil, Z0, Z1);
+    // Piers between the windows (road side), glazing and sills
+    let xa = X0;
+    for (let x = X0 + 1.6; x + WIN.w <= X1 - 0.8; x += WIN.pitch) {
+      if (entrance && x < entrance[1] + 0.6) {
+        xa = entrance[1];
+        continue;
+      }
+      C.box(M.ext, xa, x, WIN.y0, WIN.y1, Z1 - wallT, Z1);
+      C.box(M.winGlass, x, x + WIN.w, WIN.y0, WIN.y1, Z1 - 0.16, Z1 - 0.1);
+      C.box(M.trim, x - 0.1, x + WIN.w + 0.1, WIN.y0 - 0.08, WIN.y0, Z1 - 0.02, Z1 + 0.14);
+      xa = x + WIN.w;
+    }
+    C.box(M.ext, xa, X1, WIN.y0, WIN.y1, Z1 - wallT, Z1);
+    if (entrance) {
+      // Glazed entrance bay with dark frames, the floor above carried on the wall band
+      C.box(M.ext, X0, entrance[0], 0, WIN.y1, Z1 - wallT, Z1);
+      C.box(M.winGlass, entrance[0], entrance[1], 0, WIN.y1, Z1 - 0.16, Z1 - 0.1);
+      for (let x = entrance[0]; x <= entrance[1] + 0.01; x += 2.8) C.box(M.mullion, x - 0.06, x + 0.06, 0, WIN.y1, Z1 - 0.2, Z1 - 0.04);
+    }
+    // Devlali end: windows along it
+    let za = Z0;
+    for (let z = Z0 + 1.6; z + WIN.w <= Z1 - 0.8; z += WIN.pitch) {
+      C.box(M.ext, X1 - wallT, X1, WIN.y0, WIN.y1, za, z);
+      C.box(M.winGlass, X1 - 0.16, X1 - 0.1, WIN.y0, WIN.y1, z, z + WIN.w);
+      C.box(M.trim, X1 - 0.02, X1 + 0.14, WIN.y0 - 0.08, WIN.y0, z - 0.1, z + WIN.w + 0.1);
+      za = z + WIN.w;
+    }
+    C.box(M.ext, X1 - wallT, X1, WIN.y0, WIN.y1, za, Z1);
+    // White floor band at each slab edge
+    C.box(M.trim, X0, X1 + 0.06, -SLAB, 0.05, Z1 - 0.02, Z1 + 0.08);
+    C.box(M.trim, X1 - 0.02, X1 + 0.08, -SLAB, 0.05, Z0, Z1 + 0.08);
+    if (entrance) {
+      // Dark canopy over the entrance on two posts, and the blue board above it
+      C.box(M.canopy, entrance[0] - 0.5, entrance[1] + 0.5, WIN.y1 + 0.2, WIN.y1 + 0.45, Z1, Z1 + 3.0);
+      for (const x of [entrance[0], entrance[1]]) C.box(M.canopy, x - 0.1, x + 0.1, 0, WIN.y1 + 0.2, Z1 + 2.8, Z1 + 3.0);
     }
 
     // --- Partitions (with door gaps)
@@ -818,6 +859,43 @@ export function buildBim({ groups, materials, labels }) {
     }
     P.pipe(M.copper, [X0 + 62, 0.4, Z0 + 5], [X0 + 10, 0.4, Z0 + 5], 0.07, 8);
     P.pipe(M.copper, [X0 + 10, 0.4, Z0 + 5], [X0 + 10, 0.4, SHAFT.z1], 0.07, 8);
+
+    // Pitched sheet roofs, as in Street View: one gable roof along the building and a cross gable
+    // facing the forecourt over the entrance bay at the Manmad end (removed in cutaway, so the
+    // rooftop plant shows)
+    const prism = (shape, depth, mat, place) => {
+      const g = new THREE.ExtrudeGeometry(shape, { depth, bevelEnabled: false });
+      place(g);
+      C.push(mat, g);
+    };
+    const ov = 0.6;
+    const rise = 3.0;
+    const main = new THREE.Shape();
+    main.moveTo(Z0 - ov, 0.6);
+    main.lineTo(Z1 + ov, 0.6);
+    main.lineTo(ZM, 0.6 + rise);
+    main.closePath();
+    // Shape in (z, y), extruded along +x: map shape x → world z
+    prism(main, W + 2 * ov, M.roofSheet, (g) => {
+      g.rotateY(-Math.PI / 2);
+      g.translate(X1 + ov, 0, 0);
+    });
+    const cross = new THREE.Shape();
+    const cx0 = X0 + 1;
+    const cx1 = X0 + 17;
+    cross.moveTo(cx0 - 0.4, 0.6);
+    cross.lineTo(cx1 + 0.4, 0.6);
+    cross.lineTo((cx0 + cx1) / 2, 0.6 + rise + 1.2);
+    cross.closePath();
+    prism(cross, Z1 + ov - ZM, M.roofSheet, (g) => g.translate(0, 0, ZM));
+    // Gable face in the wall colour, with a dark vent, under the cross gable's eave
+    const face = new THREE.Shape();
+    face.moveTo(cx0, 0.6);
+    face.lineTo(cx1, 0.6);
+    face.lineTo((cx0 + cx1) / 2, 0.6 + rise + 1.0);
+    face.closePath();
+    prism(face, 0.1, M.ext, (g) => g.translate(0, 0, Z1 + 0.05));
+    C.box(M.canopy, (cx0 + cx1) / 2 - 0.9, (cx0 + cx1) / 2 + 0.9, 1.6, 2.6, Z1 + 0.15, Z1 + 0.2);
 
     A.build(arch, { castShadow: true });
     C.build(facadeCut);

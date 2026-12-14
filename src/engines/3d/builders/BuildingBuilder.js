@@ -7,6 +7,7 @@ import { BLDS, PLATS } from "../../../data/site.js";
 import { ENTRANCE, MAIN_HALL } from "../../../data/structures.js";
 import { addBox, PH, ZS } from "./helpers3d.js";
 import { titleCase } from "./LabelBuilder.js";
+import { STATION_ID } from "../../../data/station.js";
 
 /**
  * Builds the 20 station buildings, indoor waiting hall partitions, CCTV Control Room,
@@ -15,7 +16,8 @@ import { titleCase } from "./LabelBuilder.js";
  */
 export function buildBuildings({ groups, materials, labels }) {
   // Plastered facade with framed windows (shared procedural texture)
-  const winTex = materials.tex.facade();
+  // Nasik Road: pale mint-white plaster and dark windows, as in Street View
+  const winTex = STATION_ID === "nashik" ? materials.tex.facadeNk() : materials.tex.facade();
 
   const roofCapMat = materials.standard(0xf3f4f6);
   const partMat = materials.standard(0xd6d3d1);
@@ -27,7 +29,7 @@ export function buildBuildings({ groups, materials, labels }) {
   // plinth band, roof parapet with coping, chhajja (sunshade) over each window row, rainwater
   // downpipes. Sizes: ENGINEERING REFERENCE REQUIRED – NOT VERIFIED (building drawings not obtained).
   const plinthMat = materials.standard(0xa8a29e, { roughness: 0.95 });
-  const trimMat = materials.standard(0xe7e2d8, { roughness: 0.85 });
+  const trimMat = materials.standard(STATION_ID === "nashik" ? 0xeef3ed : 0xe7e2d8, { roughness: 0.85 });
   const pipeMat = materials.standard(0x57534e, {
     roughness: 0.6,
     metalness: 0.2,
@@ -345,7 +347,8 @@ export function buildBuildings({ groups, materials, labels }) {
       map: roofTex,
       roughness: 0.95,
     });
-    const mats = [
+    /** Wall materials with the windows spaced true to size along a wall ww metres long. */
+    const matsFor = (ww) => [
       materials.trackMaterial(
         new THREE.MeshStandardMaterial({ map: mk(d), ...matOpts }),
       ),
@@ -355,12 +358,13 @@ export function buildBuildings({ groups, materials, labels }) {
       roofMat,
       roofCapMat,
       materials.trackMaterial(
-        new THREE.MeshStandardMaterial({ map: mk(w), ...matOpts }),
+        new THREE.MeshStandardMaterial({ map: mk(ww), ...matOpts }),
       ),
       materials.trackMaterial(
-        new THREE.MeshStandardMaterial({ map: mk(w), ...matOpts }),
+        new THREE.MeshStandardMaterial({ map: mk(ww), ...matOpts }),
       ),
     ];
+    const mats = matsFor(w);
 
     if (b.n === "Main station building") {
       // Wings either side of a hollow concourse that the main entrance opens into
@@ -368,7 +372,8 @@ export function buildBuildings({ groups, materials, labels }) {
         [b.x0, MAIN_HALL.x0],
         [MAIN_HALL.x1, x1],
       ]) {
-        const wing = addBox(a, b.y0, c, b.y1, 0, h, mats, groups.struct);
+        // Each wing's own window spacing (sharing the whole building's squeezed them 3×)
+        const wing = addBox(a, b.y0, c, b.y1, 0, h, matsFor(c - a), groups.struct);
         buildingMeshes.push({ mesh: wing, isIndoor: false });
       }
       for (const mesh of buildConcourse(b, h, roofMat))

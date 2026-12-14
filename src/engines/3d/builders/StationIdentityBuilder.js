@@ -1,11 +1,11 @@
 import * as THREE from 'three';
-import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { BAND, cy, LANE } from '../../../data/frame.js';
 import { FOBS } from '../../../data/fobs.js';
 import { BOARD } from '../../../data/station.js';
 import { PLAN } from '../../../domain/plan.js';
 import { GATES } from '../../../data/gates.js';
-import { PLATS } from '../../../data/site.js';
+import { BLDS, PLATS } from '../../../data/site.js';
 import { SAFETY_LINE_M, TRACK_FACES } from '../../../data/platformEdges.js';
 import { MAIN_HALL, POST_PF1, RPF_PF1, shelterSegments, WASHROOM_PF1 } from '../../../data/structures.js';
 import { addBox, PH, ROOF, shelterProfile, toXZ, ZS } from './helpers3d.js';
@@ -224,245 +224,191 @@ export function buildStationIdentity({ groups, materials, labels }) {
   // Main entrance: Nashik Road's as photographed; the other stations' own (EntranceBuilder.js)
   if (NK) {
     // ---------------- Main entrance ----------------
-    const fx0 = ENTRY.x0;
-    const fx1 = ENTRY.x1;
-    const W = fx1 - fx0;
-    const zFace = ENTRY.face * ZS;
-    const stoneTex = tex(1024, 400, (g, w, h) => {
-      g.fillStyle = '#dcdcd6';
+    // As in Street View (forecourt, Jan 2022): a tall flat-roofed block in pale mint-white plaster,
+    // two slender fins on its face, the station name in dark letters standing on the parapet, the
+    // CR emblem in relief, a row of tall narrow windows, rooftop lamp posts at both corners; and in
+    // front of it the green vaulted canopy over the entrance, its fascia lettered नाशिक रोड /
+    // NASHIK ROAD in white, on slim columns. Sizes from the photographs: ENGINEERING REFERENCE
+    // REQUIRED – NOT VERIFIED.
+    const bx0 = MAIN_HALL.x0 - 1;
+    const bx1 = MAIN_HALL.x1 + 1;
+    const bxc = (bx0 + bx1) / 2;
+    const BW = bx1 - bx0;
+    const frontH = 15;
+    const mint = '#e3ece2';
+    const plasterTex = tex(512, 256, (g, w, h) => {
+      g.fillStyle = mint;
       g.fillRect(0, 0, w, h);
-      const r = (s) => ((Math.sin(s * 12.9898) * 43758.5453) % 1 + 1) % 1;
-      for (let i = 0; i < 900; i++) {
-        g.fillStyle = `rgba(120,120,112,${0.05 + r(i) * 0.08})`;
-        g.fillRect(r(i + 1) * w, r(i + 2) * h, 2 + r(i + 3) * 18, 1 + r(i + 4) * 6);
+      const r = (q) => ((Math.sin(q * 12.9898) * 43758.5453) % 1 + 1) % 1;
+      for (let k = 0; k < 700; k++) {
+        g.fillStyle = `rgba(${r(k) < 0.5 ? '120,130,118' : '255,255,255'},${0.04 + r(k + 7) * 0.06})`;
+        g.fillRect(r(k + 1) * w, r(k + 2) * h, 2 + r(k + 3) * 14, 1 + r(k + 4) * 4);
       }
-      g.strokeStyle = 'rgba(150,150,142,0.55)';
-      g.lineWidth = 2;
-      for (let y = 40; y < h; y += 46) {
-        g.beginPath();
-        g.moveTo(0, y);
-        g.lineTo(w, y);
-        g.stroke();
+      // Rain streaks from the parapet and a darker band of splash dirt at the foot
+      for (let k = 0; k < 40; k++) {
+        const x = r(k + 90) * w;
+        const st = g.createLinearGradient(0, 0, 0, h * (0.2 + r(k + 91) * 0.5));
+        st.addColorStop(0, 'rgba(90,96,88,0.16)');
+        st.addColorStop(1, 'rgba(90,96,88,0)');
+        g.fillStyle = st;
+        g.fillRect(x, 0, 3 + r(k + 92) * 8, h);
       }
-      // Vertical joints between the cladding slabs (staggered course by course)
-      for (let y = 40, row = 0; y < h; y += 46, row++) {
-        for (let x = row % 2 ? 60 : 0; x < w; x += 120) {
-          g.beginPath();
-          g.moveTo(x, y);
-          g.lineTo(x, Math.min(h, y + 46));
-          g.stroke();
-        }
-      }
-      // CR emblem
-      g.strokeStyle = '#b9bab3';
-      g.lineWidth = 6;
-      g.beginPath();
-      g.arc(w / 2, h * 0.08 + 6, 26, 0, Math.PI * 2);
-      g.stroke();
-      g.fillStyle = '#b9bab3';
-      g.font = `bold 30px ${LAT}`;
-      g.textAlign = 'center';
-      g.textBaseline = 'middle';
-      g.fillText('CR', w / 2, h * 0.08 + 7);
     });
-    // Joints read as real grooves in the stone (relief from the cladding drawing itself)
-    const stoneMat = mat(stoneTex, { roughness: 0.85, bumpMap: stoneTex, bumpScale: 1.6 });
-    const frontH = 13.5;
-    // Frontispiece proud of the facade, with the window row and emblem; two fins carry the rooftop board
-    // Open doorway (MAIN_HALL.door0…door1) into the concourse: piers either side, the block above it
-    const frontMat = materials.standard(0xd9d9d3, { roughness: 0.9 });
+    plasterTex.wrapS = plasterTex.wrapT = THREE.RepeatWrapping;
+    plasterTex.repeat.set(BW / 8, frontH / 4);
+    const frontMat = materials.standard(0xffffff, { map: plasterTex, roughness: 0.92 });
+    const trimMat = materials.standard(0xf1f5f0, { roughness: 0.85 });
     const fy0 = ENTRY.face - 1.5 / ZS;
     const fy1 = ENTRY.face + 0.6 / ZS;
+    const zF = fy1 * ZS; // the block's face
+    // Block with the open doorway into the concourse below the canopy
     for (const [a, c, h0, h1] of [
-      [fx0, MAIN_HALL.door0, 0, frontH],
-      [MAIN_HALL.door1, fx1, 0, frontH],
+      [bx0, MAIN_HALL.door0, 0, frontH],
+      [MAIN_HALL.door1, bx1, 0, frontH],
       [MAIN_HALL.door0, MAIN_HALL.door1, MAIN_HALL.doorH + 0.2, frontH],
     ]) {
       addBox(a, fy0, c, fy1, h0, h1, frontMat, root).castShadow = true;
     }
-    const faceTex = new THREE.Mesh(new THREE.PlaneGeometry(W, frontH - 5.4), stoneMat);
-    faceTex.position.set((fx0 + fx1) / 2, 5.4 + (frontH - 5.4) / 2, zFace + 0.62);
-    root.add(faceTex);
-
-    // Grilled window row (photo: nine square windows above the canopy), built in 3D where the
-    // drawing had them: raised frame, sill, dark reflective glass and a square steel grille
-    const cladTop = frontH;
-    const cladH = frontH - 5.4;
-    const winW = (50 / 1024) * W;
-    const winH = (62 / 400) * cladH;
-    const winTopY = cladTop - (80 / 400) * cladH;
-    const zWin = zFace + 0.62;
-    const frameMat = materials.standard(0xe9e9e4, { roughness: 0.7 });
-    const glassMat = materials.physical(0x2b333c, { roughness: 0.12, metalness: 0.25, clearcoat: 0.6, clearcoatRoughness: 0.15 });
-    const grilleMat = materials.standard(0x8f969d, { metalness: 0.7, roughness: 0.38 });
-    const bars = [];
-    for (let i = 0; i < 9; i++) {
-      const cxw = fx0 + ((120 + i * 92 + 25) / 1024) * W;
-      const cyw = winTopY - winH / 2;
-      const glass = new THREE.Mesh(new THREE.PlaneGeometry(winW, winH), glassMat);
-      glass.position.set(cxw, cyw, zWin + 0.012);
-      root.add(glass);
-      const fw = 0.12;
+    // Parapet coping and a dark plinth band
+    addBox(bx0 - 0.12, fy0, bx1 + 0.12, fy1 + 0.15 / ZS, frontH, frontH + 0.2, trimMat, root).castShadow = true;
+    for (const [a, c] of [
+      [bx0, MAIN_HALL.door0],
+      [MAIN_HALL.door1, bx1],
+    ]) addBox(a, fy1, c, fy1 + 0.06 / ZS, 0, 0.6, materials.standard(0x6b706a, { roughness: 0.9 }), root);
+    // Two slender fins up the face, standing a little above the parapet
+    const finXs = [bxc - 6.2, bxc + 6.2];
+    for (const x of finXs) addBox(x - 0.3, fy1, x + 0.3, fy1 + 0.55 / ZS, 0, frontH + 0.9, trimMat, root).castShadow = true;
+    // Row of tall narrow windows across the block (dark glass in grey frames, with sills)
+    const glassMat = materials.physical(0x243038, { roughness: 0.12, metalness: 0.25, clearcoat: 0.6, clearcoatRoughness: 0.15 });
+    const frameMat = materials.standard(0x9aa39b, { roughness: 0.6 });
+    const winY0 = 9.3;
+    const winY1 = 10.8;
+    const nWin = 15;
+    for (let k = 0; k < nWin; k++) {
+      const x = bx0 + 1.8 + ((BW - 3.6) * k) / (nWin - 1);
+      if (finXs.some((fx) => Math.abs(fx - x) < 0.75)) continue;
+      const gl = new THREE.Mesh(new THREE.PlaneGeometry(0.62, winY1 - winY0), glassMat);
+      gl.position.set(x, (winY0 + winY1) / 2, zF + 0.01);
+      root.add(gl);
       for (const [w, h, dx, dy] of [
-        [winW + 2 * fw, fw, 0, winH / 2 + fw / 2],
-        [winW + 2 * fw, fw, 0, -winH / 2 - fw / 2],
-        [fw, winH, -winW / 2 - fw / 2, 0],
-        [fw, winH, winW / 2 + fw / 2, 0],
+        [0.8, 0.09, 0, (winY1 - winY0) / 2 + 0.045],
+        [0.8, 0.09, 0, -(winY1 - winY0) / 2 - 0.045],
+        [0.09, winY1 - winY0, -0.355, 0],
+        [0.09, winY1 - winY0, 0.355, 0],
       ]) {
-        const f = new THREE.Mesh(new THREE.BoxGeometry(w, h, 0.14), frameMat);
-        f.position.set(cxw + dx, cyw + dy, zWin + 0.07);
-        f.castShadow = true;
+        const f = new THREE.Mesh(new THREE.BoxGeometry(w, h, 0.1), frameMat);
+        f.position.set(x + dx, (winY0 + winY1) / 2 + dy, zF + 0.05);
         root.add(f);
       }
-      const sill = new THREE.Mesh(new THREE.BoxGeometry(winW + 0.5, 0.07, 0.3), frameMat);
-      sill.position.set(cxw, cyw - winH / 2 - fw - 0.035, zWin + 0.15);
-      sill.castShadow = true;
+      const sill = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.07, 0.22), trimMat);
+      sill.position.set(x, winY0 - 0.12, zF + 0.11);
       root.add(sill);
-      // Square grille, as photographed: bars every ≈ 0.27 m both ways
-      const nx = Math.max(2, Math.round(winW / 0.27));
-      const ny = Math.max(2, Math.round(winH / 0.27));
-      for (let k = 1; k < nx; k++) bars.push([cxw - winW / 2 + (winW * k) / nx, cyw, 0.025, winH]);
-      for (let k = 1; k < ny; k++) bars.push([cxw, cyw - winH / 2 + (winH * k) / ny, winW, 0.025]);
     }
-    const barIM = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 0.03), grilleMat, bars.length);
-    const bm = new THREE.Matrix4();
-    bars.forEach(([x, y, w, h], i) => barIM.setMatrixAt(i, bm.compose(new THREE.Vector3(x, y, zWin + 0.06), new THREE.Quaternion(), new THREE.Vector3(w, h, 1))));
-    root.add(barIM);
-    // Coping along the top of the frontispiece
-    addBox(fx0 - 0.15, fy0 - 0.15 / ZS, fx1 + 0.15, fy1 + 0.15 / ZS, frontH, frontH + 0.18, frameMat, root).castShadow = true;
-    // Stone surround framing the doorway into the concourse
-    const surround = materials.standard(0xcfcfc8, { roughness: 0.8 });
-    for (const [a, c, h0, h1] of [
-      [MAIN_HALL.door0 - 0.45, MAIN_HALL.door0, 0, MAIN_HALL.doorH + 0.45],
-      [MAIN_HALL.door1, MAIN_HALL.door1 + 0.45, 0, MAIN_HALL.doorH + 0.45],
-      [MAIN_HALL.door0 - 0.45, MAIN_HALL.door1 + 0.45, MAIN_HALL.doorH, MAIN_HALL.doorH + 0.45],
-    ]) {
-      addBox(a, fy1, c, fy1 + 0.18 / ZS, h0, h1, surround, root).castShadow = true;
+    // CR emblem in relief between the fins, under the parapet
+    const crTex = tex(256, 256, (g, w, h) => {
+      g.clearRect(0, 0, w, h);
+      g.strokeStyle = '#7d877c';
+      g.lineWidth = 16;
+      g.beginPath();
+      g.arc(w / 2, h / 2, 108, 0, Math.PI * 2);
+      g.stroke();
+      g.fillStyle = '#7d877c';
+      g.font = `900 128px ${LAT}`;
+      g.textAlign = 'center';
+      g.textBaseline = 'middle';
+      g.fillText('CR', w / 2, h / 2 + 8);
+    });
+    board(materials.standard(0xffffff, { map: crTex, transparent: true, alphaTest: 0.3, roughness: 0.8 }), 1.9, 1.9, bxc, 12.3, zF + 0.02, 0, false);
+    const crRing = new THREE.Mesh(new THREE.TorusGeometry(0.86, 0.06, 8, 40), trimMat);
+    crRing.position.set(bxc, 12.3, zF + 0.04);
+    root.add(crRing);
+    // Station name in dark letters standing on the parapet between the fins (no board behind them)
+    const nameTex = tex(2048, 160, (g, w, h) => {
+      g.clearRect(0, 0, w, h);
+      g.fillStyle = '#26282b';
+      g.textBaseline = 'middle';
+      g.font = `bold 128px ${DEV}`;
+      g.textAlign = 'right';
+      g.fillText(BOARD.mr, w / 2 - 30, h / 2 + 6);
+      g.font = `900 112px ${LAT}`;
+      g.textAlign = 'left';
+      g.fillText(BOARD.enAlt, w / 2 + 30, h / 2 + 4);
+    });
+    board(materials.standard(0xffffff, { map: nameTex, transparent: true, alphaTest: 0.35, roughness: 0.6, side: THREE.DoubleSide }), 17, 1.32, bxc, frontH + 0.86, fy1 * ZS - 0.4, 0, false);
+    // Lamp posts at the roof's front corners
+    for (const x of [bx0 + 0.8, bx1 - 0.8]) {
+      const post = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.07, 2.6, 8), steel);
+      post.position.set(x, frontH + 1.3, fy0 * ZS + 1.0);
+      root.add(post);
+      const head = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.18, 0.28), dark);
+      head.position.set(x + (x < bxc ? 0.2 : -0.2), frontH + 2.6, fy0 * ZS + 1.0);
+      root.add(head);
     }
 
-    for (const x of [fx0 + 9, fx1 - 9]) addBox(x - 0.7, ENTRY.face - 1.2 / ZS, x + 0.7, ENTRY.face + 1.4 / ZS, 0, frontH + 2.4, materials.standard(0xe2e2dc, { roughness: 0.9 }), root);
-    // Doorway soffit and reveals, and steps up from the frontage to Platform 1 at the platform doorway
+    // Transom glazing in maroon frames above the doorway, under the canopy
+    const maroon = materials.standard(0x5a2620, { roughness: 0.55, metalness: 0.2 });
+    const tr = new THREE.Mesh(new THREE.PlaneGeometry(MAIN_HALL.door1 - MAIN_HALL.door0, 0.9), glassMat);
+    tr.position.set((MAIN_HALL.door0 + MAIN_HALL.door1) / 2, MAIN_HALL.doorH - 0.45, zF - 0.3);
+    root.add(tr);
+    for (let x = MAIN_HALL.door0; x <= MAIN_HALL.door1 + 0.01; x += (MAIN_HALL.door1 - MAIN_HALL.door0) / 6) {
+      const m = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.9, 0.12), maroon);
+      m.position.set(x, MAIN_HALL.doorH - 0.45, zF - 0.28);
+      root.add(m);
+    }
+    for (const y of [MAIN_HALL.doorH - 0.9, MAIN_HALL.doorH]) {
+      const m = new THREE.Mesh(new THREE.BoxGeometry(MAIN_HALL.door1 - MAIN_HALL.door0, 0.12, 0.14), maroon);
+      m.position.set((MAIN_HALL.door0 + MAIN_HALL.door1) / 2, y, zF - 0.28);
+      root.add(m);
+    }
+    // Doorway soffit, and steps up from the frontage to Platform 1 at the platform doorway
     addBox(MAIN_HALL.door0, fy0, MAIN_HALL.door1, fy1, MAIN_HALL.doorH, MAIN_HALL.doorH + 0.2, materials.standard(0x5b4a3f, { roughness: 0.7 }), root, false);
     const stepMat = materials.standard(0xc9c6c0, { roughness: 0.9 });
     const nSteps = 7;
     for (let k = 1; k <= nSteps; k++) {
-      // Step k: top at frontage level + k risers, running from the platform edge (y 270) out to y_k
       const yk = 279 - ((k - 1) * 8) / nSteps;
       addBox(MAIN_HALL.door0, 270, MAIN_HALL.door1, yk, 0, 0.07 + ((PH - 0.07) * k) / nSteps, stepMat, root);
     }
 
-    // Rooftop name board: white with blue lettering
-    const roofBoard = tex(2048, 180, (g, w, h) => {
-      g.fillStyle = '#f4f6f8';
+    // Green vaulted canopy: segmental arch across the entrance, lettered fascia, slim columns
+    const cx0 = bxc - 12;
+    const cx1 = bxc + 12;
+    const top = arc(cx0, cx1, 6.7, 2.1);
+    const zOut = zF + 7.0;
+    const green = '#17765a';
+    const fasciaTex = tex(2048, 192, (g, w, h) => {
+      g.fillStyle = green;
       g.fillRect(0, 0, w, h);
-      g.fillStyle = '#1f4fa3';
-      g.textBaseline = 'middle';
-      g.font = `bold 122px ${DEV}`;
-      g.textAlign = 'left';
-      g.fillText(BOARD.pair, 40, h / 2 + 6, w * 0.56);
-      g.font = `800 118px ${LAT}`;
-      g.textAlign = 'right';
-      g.fillText(BOARD.en, w - 40, h / 2 + 4, w * 0.38);
-    });
-    board(mat(roofBoard), W - 4, 2.3, (fx0 + fx1) / 2, frontH + 1.3, zFace + 1.45, 0, false);
-    // Indian Railways roundel and Central Railway board above it
-    const roundel = tex(256, 256, (g, w, h) => {
-      g.clearRect(0, 0, w, h);
-      g.fillStyle = '#c62828';
-      g.beginPath();
-      g.arc(w / 2, h / 2, 124, 0, Math.PI * 2);
-      g.fill();
-      g.fillStyle = '#e9d7b0';
-      g.beginPath();
-      g.arc(w / 2, h / 2, 80, 0, Math.PI * 2);
-      g.fill();
+      g.fillStyle = 'rgba(255,255,255,0.85)';
+      g.fillRect(0, 6, w, 5);
+      g.fillRect(0, h - 11, w, 5);
       g.fillStyle = '#ffffff';
-      g.font = `bold 22px ${LAT}`;
-      g.textAlign = 'center';
-      g.fillText('INDIAN RAILWAYS', w / 2, 40);
-      g.font = `bold 22px ${DEV}`;
-      g.fillText('भारतीय रेल', w / 2, 232);
-      // Locomotive front in the centre of the roundel
-      g.fillStyle = '#7a5a2a';
-      g.fillRect(w / 2 - 34, h / 2 - 30, 68, 50);
-      g.fillStyle = '#e9d7b0';
-      g.fillRect(w / 2 - 24, h / 2 - 22, 48, 18);
-      g.fillStyle = '#7a5a2a';
-      for (const dx of [-22, 22]) {
-        g.beginPath();
-        g.arc(w / 2 + dx, h / 2 + 30, 11, 0, Math.PI * 2);
-        g.fill();
-      }
-    });
-    board(materials.standard(0xffffff, { map: roundel, transparent: true, alphaTest: 0.4 }), 3.2, 3.2, (fx0 + fx1) / 2 - 3, frontH + 4.3, zFace + 1.42, 0, false);
-    const crBoard = tex(256, 128, (g, w, h) => {
-      g.fillStyle = '#1f4fa3';
-      g.fillRect(0, 0, w, h);
-      g.strokeStyle = '#ffffff';
-      g.lineWidth = 4;
-      g.strokeRect(5, 5, w - 10, h - 10);
-      g.fillStyle = '#ffffff';
-      g.textAlign = 'center';
-      g.font = `bold 26px ${DEV}`;
-      g.fillText('मध्य रेल्वे', w / 2, 38);
-      g.fillText('मध्य रेल', w / 2, 70);
-      g.font = `bold 20px ${LAT}`;
-      g.fillText('CENTRAL RAILWAY', w / 2, 104);
-    });
-    board(mat(crBoard), 4.2, 2.1, (fx0 + fx1) / 2 + 1.2, frontH + 3.7, zFace + 1.42, 0, false);
-    for (const x of [(fx0 + fx1) / 2 - 3, (fx0 + fx1) / 2 + 1.2]) {
-      const post = new THREE.Mesh(new THREE.BoxGeometry(0.12, 2.6, 0.12), steel);
-      post.position.set(x, frontH + 2.6, zFace + 1.35);
-      root.add(post);
-    }
-
-    // Vaulted canopy: segmental arch across the entrance, navy lettered fascia, dark soffit
-    const cx0 = fx0 - 1.5;
-    const cx1 = fx1 + 1.5;
-    const top = arc(cx0, cx1, 6.2, 1.6);
-    const zOut = zFace + 7.4;
-    const fasciaTex = tex(2048, 256, (g, w, h) => {
-      g.fillStyle = '#16233a';
-      g.fillRect(0, 0, w, h);
-      g.fillStyle = '#0d1626';
-      g.fillRect(0, 0, w, 18);
-      g.fillStyle = '#e8c35a';
       g.textBaseline = 'middle';
       g.textAlign = 'center';
-      g.font = `bold 64px ${DEV}`;
-      g.fillText('मध्य रेल', w / 2 - 260, 92);
-      g.font = `800 60px ${LAT}`;
-      g.fillText('CENTRAL RAILWAY', w / 2 + 300, 92);
-      g.beginPath();
-      g.arc(w / 2 + 10, 90, 30, 0, Math.PI * 2);
-      g.fillStyle = '#c9a65a';
-      g.fill();
-      g.fillStyle = '#e8c35a';
-      g.font = `bold 72px ${DEV}`;
-      g.fillText(BOARD.hi, w / 2 - 260, 190, 480);
-      g.font = `800 68px ${LAT}`;
-      g.fillText(BOARD.en, w / 2 + 300, 190, 560);
+      g.font = `bold 80px ${DEV}`;
+      g.fillText(BOARD.mr, w * 0.2, h / 2 + 4, w * 0.26);
+      g.fillText(BOARD.hi, w * 0.5, h / 2 + 4, w * 0.26);
+      g.font = `900 74px ${LAT}`;
+      g.fillText(BOARD.enAlt, w * 0.8, h / 2 + 4, w * 0.3);
     });
-    const band = 2.5;
+    const band = 1.6;
     const fascia = new THREE.Mesh(
-      ribbon(40, (u) => {
+      ribbon(48, (u) => {
         const x = cx0 + (cx1 - cx0) * u;
         return [
           [x, top(x), zOut],
           [x, top(x) - band, zOut],
         ];
       }),
-      materials.standard(0xffffff, { map: fasciaTex, roughness: 0.55, side: THREE.DoubleSide })
+      materials.standard(0xffffff, { map: fasciaTex, roughness: 0.5, side: THREE.DoubleSide })
     );
     fascia.castShadow = true;
     root.add(fascia);
-    // The fascia is a deep curved beam: back face, underside and top closed, gold edge trims
-    const fasciaD = 0.42;
-    const navy = materials.standard(0x16233a, { roughness: 0.55, metalness: 0.15, side: THREE.DoubleSide });
-    const gold = materials.standard(0xc9a65a, { roughness: 0.35, metalness: 0.75, side: THREE.DoubleSide });
+    const fasciaD = 0.35;
+    const greenMat = materials.standard(0x17765a, { roughness: 0.5, metalness: 0.2, side: THREE.DoubleSide });
+    const soffitMat = materials.standard(0x2c8a6c, { roughness: 0.55, metalness: 0.15, side: THREE.DoubleSide });
     const along = (yOf, z0, z1, m) => {
       const g = new THREE.Mesh(
-        ribbon(40, (u) => {
+        ribbon(48, (u) => {
           const x = cx0 + (cx1 - cx0) * u;
           return [
             [x, yOf(x), z0],
@@ -475,93 +421,187 @@ export function buildStationIdentity({ groups, materials, labels }) {
       root.add(g);
     };
     const facing = (y0f, y1f, z, m) => {
-      const g = new THREE.Mesh(
-        ribbon(40, (u) => {
-          const x = cx0 + (cx1 - cx0) * u;
-          return [
-            [x, y0f(x), z],
-            [x, y1f(x), z],
-          ];
-        }),
-        m
+      root.add(
+        new THREE.Mesh(
+          ribbon(48, (u) => {
+            const x = cx0 + (cx1 - cx0) * u;
+            return [
+              [x, y0f(x), z],
+              [x, y1f(x), z],
+            ];
+          }),
+          m
+        )
       );
-      root.add(g);
     };
-    facing((x) => top(x), (x) => top(x) - band, zOut - fasciaD, navy);
-    along((x) => top(x) - band, zOut - fasciaD, zOut, navy);
-    along((x) => top(x), zOut - fasciaD, zOut, navy);
-    facing((x) => top(x) - band + 0.12, (x) => top(x) - band, zOut + 0.006, gold);
-    facing((x) => top(x), (x) => top(x) - 0.08, zOut + 0.006, gold);
-    // Arched steel rafters and recessed downlights under the vault
-    const rafterMat = materials.standard(0x2a3140, { metalness: 0.55, roughness: 0.45 });
+    facing((x) => top(x), (x) => top(x) - band, zOut - fasciaD, greenMat);
+    along((x) => top(x) - band, zOut - fasciaD, zOut, greenMat);
+    along((x) => top(x), zOut - fasciaD, zOut, greenMat);
+    // Vault from the block's face out to the fascia, green on top, a lighter green underneath
+    along((x) => top(x) + 0.05, zF, zOut + 0.25, greenMat);
+    along((x) => top(x) - 0.1, zF, zOut - fasciaD, soffitMat);
+    // Small red Indian Railways logo at the crown of the fascia
+    const logo = new THREE.Mesh(new THREE.CircleGeometry(0.32, 24), materials.standard(0xc62828, { roughness: 0.5 }));
+    logo.position.set(bxc, top(bxc) + 0.38, zOut + 0.02);
+    root.add(logo);
+    // Downlights under the vault
     const lampMat = materials.standard(0xffffff, { emissive: 0xfff4dd, emissiveIntensity: 1.6, roughness: 0.3 });
-    for (let x = cx0 + 1.4; x < cx1 - 1; x += 2.8) {
-      const y = top(x) - 0.2;
-      const r = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.32, zOut - fasciaD - zFace - 0.7), rafterMat);
-      r.position.set(x, y, (zFace + 0.65 + zOut - fasciaD) / 2);
-      r.castShadow = true;
-      root.add(r);
-      const lx = x + 1.4;
-      if (lx < cx1 - 1) {
-        for (const zz of [zFace + 2.6, zFace + 5.2]) {
-          const lamp = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.16, 0.04, 16), lampMat);
-          lamp.position.set(lx, top(lx) - 0.04, zz);
-          root.add(lamp);
-        }
+    for (let x = cx0 + 2.4; x < cx1 - 1; x += 3.2) {
+      for (const zz of [zF + 2.4, zF + 4.8]) {
+        const lamp = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.16, 0.04, 16), lampMat);
+        lamp.position.set(x, top(x) - 0.14, zz);
+        root.add(lamp);
       }
     }
-    const vault = new THREE.Mesh(
-      ribbon(40, (u) => {
-        const x = cx0 + (cx1 - cx0) * u;
-        return [
-          [x, top(x) + 0.05, zFace + 0.6],
-          [x, top(x) + 0.05, zOut + 0.3],
-        ];
-      }),
-      materials.standard(0x3b4352, { metalness: 0.4, roughness: 0.5, side: THREE.DoubleSide })
-    );
-    vault.castShadow = true;
-    root.add(vault);
-    // Soffit and the patterned maroon / black entrance columns
-    const colTex = tex(64, 256, (g, w, h) => {
-      g.fillStyle = '#7b2a22';
-      g.fillRect(0, 0, w, h);
-      g.fillStyle = '#111111';
-      for (let y = 0; y < h; y += 64) {
-        g.beginPath();
-        g.moveTo(w / 2, y + 6);
-        g.lineTo(w - 8, y + 32);
-        g.lineTo(w / 2, y + 58);
-        g.lineTo(8, y + 32);
-        g.closePath();
-        g.fill();
-      }
-    });
-    const colMat = mat(colTex, { roughness: 0.6 });
-    const nCol = 6;
-    const granite = materials.standard(0x2b2b2e, { roughness: 0.32, metalness: 0.05 });
-    const capMat = materials.standard(0x1b1f27, { roughness: 0.45, metalness: 0.4 });
-    for (let i = 0; i < nCol; i++) {
-      const x = cx0 + 1.2 + ((cx1 - cx0 - 2.4) * i) / (nCol - 1);
+    // Slim round columns in dark green under the fascia
+    const colMat = materials.standard(0x14523f, { roughness: 0.45, metalness: 0.4 });
+    for (const x of [cx0 + 0.5, bxc - 6.2, bxc + 6.2, cx1 - 0.5]) {
       const h = top(x) - band;
-      const zc = zOut - 0.5;
-      // Patterned shaft with softened arrises, on a polished granite plinth, under a steel cap
-      const plinthH = 0.9;
-      const shaftH = h - plinthH - 0.3;
-      const c = new THREE.Mesh(new RoundedBoxGeometry(0.75, shaftH, 0.75, 2, 0.05), colMat);
-      c.position.set(x, plinthH + shaftH / 2, zc);
+      const c = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.18, h, 14), colMat);
+      c.position.set(x, h / 2, zOut - 0.25);
       c.castShadow = true;
       root.add(c);
-      const plinth = new THREE.Mesh(new RoundedBoxGeometry(0.95, plinthH, 0.95, 2, 0.03), granite);
-      plinth.position.set(x, plinthH / 2, zc);
-      plinth.castShadow = true;
-      root.add(plinth);
-      const cap = new THREE.Mesh(new RoundedBoxGeometry(0.95, 0.3, 0.95, 2, 0.03), capMat);
-      cap.position.set(x, h - 0.15, zc);
-      cap.castShadow = true;
-      root.add(cap);
+      const base = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.3, 0.35, 14), materials.standard(0x3a3d40, { roughness: 0.6 }));
+      base.position.set(x, 0.175, zOut - 0.25);
+      root.add(base);
     }
-    labels.add('Main Entrance', (fx0 + fx1) / 2, ENTRY.face + 22, 9, 'lb', ['STN', 'ENT1']);
+
+    // ---------------- Along the frontage, as in Street View ----------------
+    // National flag on a tall steel mast in front of the building, left of the main entrance
+    {
+      const fx = -88;
+      const fz = 336 * ZS;
+      const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.16, 18, 12), materials.standard(0xd8dde2, { metalness: 0.7, roughness: 0.35 }));
+      mast.position.set(fx, 9, fz);
+      mast.castShadow = true;
+      root.add(mast);
+      const ball = new THREE.Mesh(new THREE.SphereGeometry(0.16, 12, 8), materials.standard(0xd4a72c, { metalness: 0.8, roughness: 0.3 }));
+      ball.position.set(fx, 18.1, fz);
+      root.add(ball);
+      const plinth = new THREE.Mesh(new THREE.CylinderGeometry(0.9, 1.1, 0.6, 16), materials.standard(0xbfc2c0, { roughness: 0.85 }));
+      plinth.position.set(fx, 0.3, fz);
+      root.add(plinth);
+      const flagTex = tex(300, 200, (g, w, h) => {
+        g.fillStyle = '#ff9933';
+        g.fillRect(0, 0, w, h / 3);
+        g.fillStyle = '#ffffff';
+        g.fillRect(0, h / 3, w, h / 3);
+        g.fillStyle = '#138808';
+        g.fillRect(0, (2 * h) / 3, w, h / 3);
+        g.strokeStyle = '#000080';
+        g.lineWidth = 3;
+        g.beginPath();
+        g.arc(w / 2, h / 2, h / 6 - 3, 0, Math.PI * 2);
+        g.stroke();
+        for (let k = 0; k < 24; k++) {
+          const a = (k / 24) * Math.PI * 2;
+          g.beginPath();
+          g.moveTo(w / 2, h / 2);
+          g.lineTo(w / 2 + Math.cos(a) * (h / 6 - 3), h / 2 + Math.sin(a) * (h / 6 - 3));
+          g.lineWidth = 1;
+          g.stroke();
+        }
+      });
+      // Flag 2.7 m × 1.8 m (3:2), gently rippled, flying from the masthead
+      const fg = new THREE.PlaneGeometry(2.7, 1.8, 16, 1);
+      const pos = fg.attributes.position;
+      for (let k = 0; k < pos.count; k++) {
+        const u = (pos.getX(k) + 1.35) / 2.7;
+        pos.setZ(k, Math.sin(u * Math.PI * 2.2) * 0.12 * u);
+      }
+      fg.computeVertexNormals();
+      fg.translate(1.35 + 0.08, 0, 0);
+      const flag = new THREE.Mesh(fg, materials.standard(0xffffff, { map: flagTex, side: THREE.DoubleSide, roughness: 0.8 }));
+      flag.position.set(fx, 17, fz);
+      flag.rotation.y = -0.5;
+      root.add(flag);
+    }
+    // Booking office: teal fascia and a small pediment with the emblem on the roof edge, a
+    // brown board lettered तिकीट घर / टिकट घर / BOOKING OFFICE across its front
+    {
+      const bo = BLDS.find((b) => b.n.startsWith('Booking'));
+      if (bo) {
+        const zf = bo.y1 * ZS;
+        const teal = materials.standard(0x1f8a83, { roughness: 0.55 });
+        addBox(bo.x0 - 0.2, bo.y1 - 0.2 / ZS, bo.x1 + 0.2, bo.y1 + 0.35 / ZS, bo.h - 0.1, bo.h + 0.55, teal, root).castShadow = true;
+        const xm = (bo.x0 + bo.x1) / 2;
+        const ped = new THREE.Shape();
+        ped.moveTo(-5, 0);
+        ped.lineTo(5, 0);
+        ped.lineTo(0, 1.5);
+        ped.closePath();
+        const pm = new THREE.Mesh(new THREE.ExtrudeGeometry(ped, { depth: 0.3, bevelEnabled: false }), teal);
+        pm.position.set(xm, bo.h + 0.55, zf + 0.05);
+        pm.castShadow = true;
+        root.add(pm);
+        const em = new THREE.Mesh(new THREE.CircleGeometry(0.32, 20), materials.standard(0xf1f5f0, { roughness: 0.6 }));
+        em.position.set(xm, bo.h + 1.05, zf + 0.36);
+        root.add(em);
+        // White band at the first-floor line and a brown lettered board above it
+        addBox(bo.x0, bo.y1, bo.x1, bo.y1 + 0.3 / ZS, 3.3, 3.55, materials.standard(0xf1f5f0, { roughness: 0.8 }), root);
+        const boTex = tex(1024, 160, (g, w, h) => {
+          g.fillStyle = '#9a6b45';
+          g.fillRect(0, 0, w, h);
+          g.strokeStyle = '#5e3d22';
+          g.lineWidth = 6;
+          g.strokeRect(3, 3, w - 6, h - 6);
+          g.fillStyle = '#2a1a0e';
+          g.textBaseline = 'middle';
+          g.textAlign = 'center';
+          g.font = `bold 52px ${DEV}`;
+          g.fillText('तिकीट घर', w * 0.22, 54);
+          g.fillText('टिकट घर', w * 0.78, 54);
+          g.font = `900 48px ${LAT}`;
+          g.fillText('BOOKING OFFICE', w / 2, 118);
+        });
+        board(mat(boTex), 10, 1.55, xm, 4.75, zf + 0.06, 0, false);
+      }
+    }
+    // Telecom lattice tower behind the station building, between the main building and the new
+    // station building (seen above the roofs from the forecourt)
+    {
+      const tx = 36;
+      const tz = 298 * ZS;
+      const H = 38;
+      const legs = [];
+      const halfAt = (y) => 2.2 - (1.6 * y) / H;
+      const steelT = materials.standard(0x9ea4a9, { metalness: 0.7, roughness: 0.4 });
+      const strut = (a, b, r) => {
+        const A = new THREE.Vector3(...a);
+        const B = new THREE.Vector3(...b);
+        const geo = new THREE.CylinderGeometry(r, r, A.distanceTo(B), 5);
+        geo.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), B.clone().sub(A).normalize()));
+        legs.push(geo.translate((A.x + B.x) / 2, (A.y + B.y) / 2, (A.z + B.z) / 2));
+      };
+      const corners = [[1, 1], [1, -1], [-1, -1], [-1, 1]];
+      for (const [sx, sz] of corners) strut([sx * halfAt(0), 0, sz * halfAt(0)], [sx * halfAt(H), H, sz * halfAt(H)], 0.07);
+      for (let y = 0; y < H; y += 3) {
+        const y2 = Math.min(H, y + 3);
+        for (let k = 0; k < 4; k++) {
+          const [ax, az] = corners[k];
+          const [bx, bz] = corners[(k + 1) % 4];
+          strut([ax * halfAt(y), y, az * halfAt(y)], [bx * halfAt(y2), y2, bz * halfAt(y2)], 0.03);
+          strut([bx * halfAt(y), y, bz * halfAt(y)], [ax * halfAt(y2), y2, az * halfAt(y2)], 0.03);
+          strut([ax * halfAt(y2), y2, az * halfAt(y2)], [bx * halfAt(y2), y2, bz * halfAt(y2)], 0.03);
+        }
+      }
+      const tower = new THREE.Mesh(mergeGeometries(legs), steelT);
+      legs.forEach((q) => q.dispose());
+      tower.position.set(tx, 0, tz);
+      tower.castShadow = true;
+      root.add(tower);
+      // Antenna panels and microwave dishes near the top
+      for (const [a, y] of [[0, H - 2], [Math.PI / 2, H - 2], [Math.PI, H - 2], [0.8, H - 6], [3.9, H - 6]]) {
+        const ant = new THREE.Mesh(new THREE.BoxGeometry(0.3, 1.6, 0.12), materials.standard(0xe5e7eb, { roughness: 0.6 }));
+        ant.position.set(tx + Math.cos(a) * 1.0, y, tz + Math.sin(a) * 1.0);
+        ant.rotation.y = -a;
+        root.add(ant);
+      }
+      const dish = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.45, 0.25, 16).rotateZ(Math.PI / 2), materials.standard(0xf3f4f6, { roughness: 0.5 }));
+      dish.position.set(tx + 1.2, H - 9, tz);
+      root.add(dish);
+    }
+    labels.add('Main Entrance', bxc, ENTRY.face + 22, 9, 'lb', ['STN', 'ENT1']);
   } else {
     buildEntrance({ root, materials, labels, board, tex, mat });
   }

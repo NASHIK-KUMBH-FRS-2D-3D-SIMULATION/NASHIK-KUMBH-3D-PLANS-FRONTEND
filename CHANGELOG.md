@@ -1486,3 +1486,31 @@ Checked the plan as a CCTV field team and a railway inspector would, at all five
   close, up to 8 m from far away, always well short of anything in view), so depth precision stays
   fine at every zoom. Street view and follow mode keep the 0.3 m near plane.
   (`engines/3d/index.js` `fitNearPlane()`.)
+
+## 2026-12-14 (9) — Nasik Road front elevation as in Street View
+Taken from the user's Street View captures of the forecourt (Jan 2022). Sizes are read from the
+photographs: ENGINEERING REFERENCE REQUIRED – NOT VERIFIED.
+- **Main entrance block.** A tall flat-roofed block (15 m) in pale mint-white plaster with rain
+  staining, a dark plinth band and a coping; two slender fins up its face standing above the
+  parapet; the station name "नाशिक रोड NASHIK ROAD" in dark letters standing on the parapet (the
+  white rooftop board, the roundel and the Central Railway board are gone); the CR emblem in
+  relief under the parapet; a row of tall narrow windows in grey frames; lamp posts at the roof's
+  front corners; maroon-framed transom glazing over the doorway.
+- **Green vaulted canopy** over the entrance in place of the navy one: a segmental vault, deep
+  green fascia lettered नाशिक रोड · नाशिक रोड · NASHIK ROAD in white with a small red IR logo at
+  the crown, lighter green soffit with downlights, four slim dark-green columns.
+- **Station building wings** in the same mint-white plaster with small dark windows in grey-green
+  frames, white sills and an AC unit under every other window. Each wing now has its own window
+  spacing (both wings of the main building used to share one texture spread over the whole
+  building, which squeezed the windows three-fold).
+- **Booking office** with a teal fascia and a small teal pediment carrying a round emblem on its
+  roof edge, a white first-floor band and a brown board "तिकीट घर · टिकट घर / BOOKING OFFICE".
+- **National flag** on an 18 m steel mast on a plinth in the forecourt, left of the main entrance.
+- **New station building**: pale blue painted walls with rows of punched windows (dark glass,
+  white sills), white floor bands, a glazed entrance bay under a dark canopy at its Manmad end, a
+  grey gable roof along the building and a cross gable facing the forecourt over the entrance
+  (the BIM cutaway still removes the road-side walls and the roofs).
+- **Telecom lattice tower** (38 m, with antenna panels and a dish) behind the building line,
+  between the main building and the new station building.
+(`builders/StationIdentityBuilder.js`, `builders/BuildingBuilder.js`, `builders/BimBuilder.js`,
+`visualization/Textures.js` `facadeNk`.)

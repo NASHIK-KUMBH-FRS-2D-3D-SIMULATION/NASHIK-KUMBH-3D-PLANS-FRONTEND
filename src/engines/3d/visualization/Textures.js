@@ -332,6 +332,54 @@ export function createTextures(materials) {
      * surface relief of weathered plaster (Poly Haven plastered_wall_02: trowel marks, pores, hairline
      * cracks) at ≈ 2.25 m a repeat both ways (one facade repeat is 9 m × 3.6 m), and light grime.
      */
+    /**
+     * Nasik Road station building, as in Street View: pale mint-white plaster, small dark windows in
+     * grey-green frames with a sill, an AC unit under some, rain staining from the parapet and
+     * splash dirt at the foot.
+     */
+    facadeNk: () =>
+      relief(make('facade-nk', 256, 128, (g, w, h) => {
+        g.fillStyle = '#e3ece2';
+        g.fillRect(0, 0, w, h);
+        speckle(g, w, h, 500, ['#dbe5da', '#eef3ed', '#d5dfd4'], 1, 3, 43);
+        for (let i = 0; i < 3; i++) {
+          const x = 28 + i * 85;
+          g.fillStyle = '#8f9a92';
+          g.fillRect(x - 3, 38, 34, 46);
+          g.fillStyle = '#2a3236';
+          g.fillRect(x, 41, 28, 40);
+          g.fillStyle = 'rgba(255,255,255,0.16)';
+          g.fillRect(x + 2, 43, 10, 36);
+          g.fillStyle = '#8f9a92';
+          g.fillRect(x + 13, 41, 2, 40);
+          g.fillStyle = '#f1f5f0';
+          g.fillRect(x - 6, 84, 40, 4);
+          if (i % 2 === 1) {
+            // Split AC outdoor unit under the window
+            g.fillStyle = '#d9dcdc';
+            g.fillRect(x + 2, 92, 26, 16);
+            g.strokeStyle = '#9aa0a2';
+            g.lineWidth = 1;
+            g.beginPath();
+            g.arc(x + 11, 100, 5, 0, Math.PI * 2);
+            g.stroke();
+          }
+        }
+        for (let k = 0; k < 14; k++) {
+          const x = (k * 37) % w;
+          const st = g.createLinearGradient(0, 0, 0, 40);
+          st.addColorStop(0, 'rgba(90,98,90,0.18)');
+          st.addColorStop(1, 'rgba(90,98,90,0)');
+          g.fillStyle = st;
+          g.fillRect(x, 0, 4, 40);
+        }
+        const dirt = g.createLinearGradient(0, h * 0.8, 0, h);
+        dirt.addColorStop(0, 'rgba(110,100,85,0)');
+        dirt.addColorStop(1, 'rgba(110,100,85,0.3)');
+        g.fillStyle = dirt;
+        g.fillRect(0, 0, w, h);
+      }), 'plastered_wall_02', [4, 1.6], 0.9, 0.07),
+
     facade: () =>
       relief(make('facade', 256, 128, (g, w, h) => {
         g.fillStyle = '#f2eee6';
