@@ -91,6 +91,36 @@ for (const id of STATIONS) {
       expect(PLAN.totals.maxCat6RunM).toBeLessThanOrEqual(90);
     });
 
+    it('runs no track under or into a platform (passenger or goods): every line 1.45 m clear of its body', async () => {
+      const { site } = await load(id);
+      const fr = await import('../data/frame.js');
+      const lines = [
+        ...fr.MAIN_LINES_Y.map((y) => [[fr.X_LIMITS[0], y], [fr.X_LIMITS[1], y]]),
+        ...site.YARD_TRACKS.map((t) => [[t.x0, t.y], [t.x1, t.y]]),
+        ...site.YARD_LINKS.map((l) => l.pts),
+        ...(site.PARCEL_SIDING.length ? [site.PARCEL_SIDING] : []),
+      ];
+      const bodies = [...site.PLATS, ...site.GOODS_PLATFORMS];
+      const hits = [];
+      for (const pts of lines) {
+        for (let k = 1; k < pts.length; k++) {
+          const [ax, ay] = pts[k - 1];
+          const [bx, by] = pts[k];
+          const n = Math.ceil(Math.hypot(bx - ax, (by - ay) * KY));
+          for (let i = 0; i <= n; i++) {
+            const x = ax + ((bx - ax) * i) / n;
+            const y = ay + ((by - ay) * i) / n;
+            for (const p of bodies) {
+              const dx = Math.max(p.x0 - x, 0, x - p.x1);
+              const dy = Math.max(p.y0 - y, 0, y - p.y1) * KY;
+              if (Math.hypot(dx, dy) < 1.45) hits.push(`${p.z} at ${x.toFixed(1)}, ${y.toFixed(1)}`);
+            }
+          }
+        }
+      }
+      expect(hits.slice(0, 5)).toEqual([]);
+    });
+
     it('puts an RCC station-name board at the platform ends, 2 m clear of every camera and JB', async () => {
       const { PLAN, endCanopies, site } = await load(id);
       const { NAME_BOARD } = await import('../engines/3d/builders/StationIdentityBuilder.js');

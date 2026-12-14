@@ -17,8 +17,8 @@ const LOOK_YAW = 1.6;
 const LOOK_PITCH = 0.7;
 const LOOK_HOLD = 2.2;
 /**
- * Moves longer than this (m) are not flown: the view fades out, a card names the next part, and
- * it fades in on the new place (no sweep across empty sky). Shorter moves glide as before.
+ * Inside walk: moves longer than this (m) are not walked: the view fades out, a card names the next
+ * part, and it fades in on the new place. The outside fly-through always glides on (no fades).
  */
 const CUT_OVER_M = 30;
 /** Fade out, title card, fade in (s). */
@@ -413,8 +413,9 @@ export class FollowMode {
       fromLook: this.camera.position.clone().addScaledVector(look, 60),
       fade: null,
     };
-    // From far away: fade into the first part instead of flying a long arc to it
-    if (hop > CUT_OVER_M) this._cut(this.state.i, this.state.u);
+    // From far away: fade into the first part instead of flying a long arc to it (inside walk
+    // only; the outside fly-through glides there, with no blink)
+    if (hop > CUT_OVER_M && kind === 'inside') this._cut(this.state.i, this.state.u);
     this.cameraManager.controls.enabled = false;
     // Eye level: a wider lens, as people see; aerial keeps the camera's own
     this.savedFov = this.camera.fov;
@@ -454,7 +455,7 @@ export class FollowMode {
     i = THREE.MathUtils.clamp(Math.round(i), 0, st.segments.length - 1);
     const from = st.smoothPos ?? this.camera.position;
     const hop = from.distanceTo(st.segments[i].cp.getPointAt(0));
-    if (hop > CUT_OVER_M || i === st.i) {
+    if ((hop > CUT_OVER_M && st.kind === 'inside') || i === st.i) {
       this._cut(i, 0);
       return;
     }
@@ -463,8 +464,8 @@ export class FollowMode {
     st.fromPos = from.clone();
     st.fromLook = st.look.clone();
     st.blend = 0;
-    st.blendDur = THREE.MathUtils.clamp(hop / 12, 0.8, 2.2);
-    st.blendLift = 0;
+    st.blendDur = st.kind === 'inside' ? THREE.MathUtils.clamp(hop / 12, 0.8, 2.2) : THREE.MathUtils.clamp(hop / 45, 1.2, 5);
+    st.blendLift = st.kind === 'inside' ? 0 : liftFor(hop);
     this.emit();
   }
 
@@ -652,18 +653,20 @@ export class FollowMode {
       }
       const next = st.segments[st.i + 1];
       const hop = st.smoothPos.distanceTo(next.cp.getPointAt(0));
-      if (hop > CUT_OVER_M) {
-        // A different place: cut to it rather than sweeping across the sky
+      if (hop > CUT_OVER_M && st.kind === 'inside') {
+        // Walking: a different place is a cut (fade, card, fade in) rather than a walk through walls
         this._cut(st.i + 1, 0);
       } else {
-        // Carry straight on (a continuous walk)
+        // Carry straight on: a continuous walk, or for the outside fly-through a smooth glide
+        // over to the next part, arcing up over the roofs on a long hop (no fade, no blink)
+        const fly = st.kind !== 'inside';
         st.i++;
         st.u = 0;
         st.fromPos = st.smoothPos.clone();
         st.fromLook = st.look.clone();
         st.blend = 0;
-        st.blendDur = THREE.MathUtils.clamp(hop / 12, 0.8, 2.2);
-        st.blendLift = 0;
+        st.blendDur = fly ? THREE.MathUtils.clamp(hop / 45, 1.2, 5) : THREE.MathUtils.clamp(hop / 12, 0.8, 2.2);
+        st.blendLift = fly ? liftFor(hop) : 0;
         this.emit();
       }
     }

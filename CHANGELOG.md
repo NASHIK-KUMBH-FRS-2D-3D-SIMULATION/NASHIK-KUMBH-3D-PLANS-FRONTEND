@@ -1529,3 +1529,30 @@ photographs: ENGINEERING REFERENCE REQUIRED – NOT VERIFIED.
   junction box, gate or walk was in their footprints. Data: `FRONT_WINGS` in
   `data/stations/nashik/structures.js` (depth from the photographs: ENGINEERING REFERENCE
   REQUIRED – NOT VERIFIED).
+
+## 2026-12-14 (11) — Personal space in the crowd, a smooth outside fly-through, goods platform clear of the line
+- **Nobody walks through anybody.** Walking passengers and the waiting / pacing crowd now keep
+  their personal space, as people do (`simulation/PersonalSpace.js`, used by
+  `CrowdSimulation.js` and `DenseCrowd.js` for the lifelike figures):
+  - catching up someone slower going the same way, a walker slows to their pace and follows, or
+    steps out round them where there is room;
+  - two people meeting head-on each step to their own left (keep left) and pass shoulder to
+    shoulder;
+  - reaching someone standing in the way, a walker steps round them, or stops and waits for a gap;
+    the person standing shifts a little aside;
+  - bodies closer than shoulder to shoulder (0.62 m) are eased apart.
+  Sidesteps are at most a slow step's speed, stay on the floor the person is on, never step into
+  furniture, poles or past the yellow line, are small on stairs and the FOB deck, and ease back to
+  the person's own line once clear. A pacing person held up resumes from where they stopped (their
+  steps stay matched to the ground). Measured in a heavy Kumbh crowd (≈ 12,800 people in view on
+  PF-1): pairs of bodies overlapping (closer than 0.4 m) fell from ≈ 1,310 per frame to ≈ 100.
+- **Outside fly-through without blinking.** The outside follow no longer fades to a title card
+  between parts: it glides on to the next part, arcing up over the roofs on a long hop. (The
+  inside walk keeps its fade between distant parts, so it never walks through walls.) The depth
+  precision now follows the camera height during the fly-through too, so surfaces lying close
+  together no longer flicker from the air. (`modes/FollowMode.js`, `engines/3d/index.js`.)
+- **Goods platform clear of the line.** The Yard 1 goods platform at Nasik Road ran over the
+  Yard 2 goods line where it curves across x 480–495; the platform now starts at x 500 with its
+  shed. A new field check confirms that no track runs under or into any passenger or goods
+  platform at any of the five stations (`domain/fieldChecks.test.js`). The CAD drawing of Nasik
+  Road is regenerated.

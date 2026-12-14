@@ -188,7 +188,9 @@ export const YARD_LINKS = Object.freeze([
  * shelters. Plan coordinates; `yc` is the column line.
  */
 export const GOODS_PLATFORMS = Object.freeze([
-  { z: 'YD1', x0: 480, x1: 760, y0: 296, y1: 316 },
+  // Starts at x 500 with its shed: the Yard 2 goods line curves across x 480–495 (it ran under
+  // the platform's old end at 480)
+  { z: 'YD1', x0: 500, x1: 760, y0: 296, y1: 316 },
   { z: 'YD2', x0: 585, x1: 805, y0: 388, y1: 404 },
 ]);
 export const GOODS_SHEDS = Object.freeze([
