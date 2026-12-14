@@ -28,8 +28,8 @@ describe('bom domain', () => {
     expect(bySchA['23']).toBe(122);
     expect(bySchA['22']).toBe(1464);
     expect(bySchA['24']).toBe(1464);
-    expect(bySchA['25']).toBe(13990);
-    expect(bySchA['26']).toBe(13990);
+    expect(bySchA['25']).toBe(14000); // JBs fixed to columns / camera poles (2026-12-14): was 13,990
+    expect(bySchA['26']).toBe(14000);
     expect(bySchA['27']).toBe(8040);
     expect(bySchA['29']).toBe(8040);
 

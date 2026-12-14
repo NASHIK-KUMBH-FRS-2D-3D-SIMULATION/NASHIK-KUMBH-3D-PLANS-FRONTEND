@@ -2,6 +2,7 @@ import { FOBS } from '../data/fobs.js';
 import { CR, OFC, ZROUTE } from '../data/ofc.js';
 import { buildPoints } from '../data/points.js';
 import { PLATS } from '../data/site.js';
+import { shelterSegments } from '../data/structures.js';
 import { BUDGET, SV } from '../data/survey.js';
 import { ZM, ZONES } from '../data/zones.js';
 import { computeBudgetAndSurvey } from './budget.js';
@@ -37,6 +38,7 @@ export function buildPlan() {
     zroute: ZROUTE,
     fobs: FOBS,
     plats: PLATS,
+    segs: shelterSegments(),
   });
   const cabling = computeCablingSummary(points, jbs, OFC);
   const budgetSummary = computeBudgetAndSurvey(points, cameras, SV, BUDGET);
