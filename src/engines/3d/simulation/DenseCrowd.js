@@ -1,11 +1,11 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { FOBS, RLEN } from '../../../data/fobs.js';
+import { FOBS } from '../../../data/fobs.js';
 import { KY, LCS, MAIN_LINES_Y, X_LIMITS } from '../../../data/frame.js';
-import { AREAS, PLATS, YARD_TRACKS } from '../../../data/site.js';
-import { PF1_BLOCKS, shelterSegments } from '../../../data/structures.js';
+import { AREAS, BLDS, PLATS, YARD_TRACKS } from '../../../data/site.js';
+import { MAIN_HALL, PF1_BLOCKS, shelterSegments } from '../../../data/structures.js';
 import { FACES } from './platformLanes.js';
-import { deckSpan, END_RAMP, OBSTACLE_SPACE, trackFaces, WALK_SPACE } from './walkSpace.js';
+import { deckSpan, END_RAMP, OBSTACLE_SPACE, stairFeet, trackFaces, WALK_SPACE } from './walkSpace.js';
 import { DT, PH, ZS } from '../builders/helpers3d.js';
 import { HAIR, KURTA, SAREE, SHIRT, SHOE, SKIN, TROUSER } from './peoplePalette.js';
 import { walkSpeedFor } from './HumanModelPool.js';
@@ -236,6 +236,12 @@ export function buildDenseCrowd({ groups, materials, lifelike = null }) {
   const band = { PF1: 'PF1', ISL: 'PF23', PF4: 'PF4' };
   const jitter = () => (r() - 0.5) * STEP * 0.45;
   const stepY = STEP / ZS;
+  // The landing at the foot of every FOB stair and escalator stays clear, so people coming down
+  // can step off (walkSpace.stairFeet)
+  const FEET = stairFeet();
+  const offFoot = (x, y, r = 0.3) => !FEET.some((o) => x > o.x0 - r && x < o.x1 + r && y > o.y0 - r / KY && y < o.y1 + r / KY);
+  /** A walker's to-and-fro along the platform (x0…x1 at y, turns 0.7 m either side) misses every stair foot. */
+  const laneOffFeet = (x0, x1, y) => !FEET.some((o) => o.x1 > x0 - 0.3 && o.x0 < x1 + 0.3 && y + 1.0 / KY > o.y0 && y - 1.0 / KY < o.y1);
 
   // Platforms: most wait facing the nearest track; some pace up and down the platform
   const faces = FACES;
@@ -244,7 +250,7 @@ export function buildDenseCrowd({ groups, materials, lifelike = null }) {
     // Generated stations: the whole platform, every place checked against what stands there and
     // the yellow line; a walker's whole loop (along the platform, half-circle turns 0.7 m either
     // side) must be clear too, or they wait where they are
-    const loopClear = (x, y, L) => [-0.7, 0, 0.7].every((d) => WS.walkClear(x - L / 2 - 0.8, y + d / KY, x + L / 2 + 0.8, y + d / KY, 'p', 0.3));
+    const loopClear = (x, y, L) => laneOffFeet(x - L / 2 - 0.8, x + L / 2 + 0.8, y) && [-0.7, 0, 0.7].every((d) => WS.walkClear(x - L / 2 - 0.8, y + d / KY, x + L / 2 + 0.8, y + d / KY, 'p', 0.3));
     for (const p of PLATS) {
       if (!cells[p.z]) continue;
       const fl = trackFaces(p);
@@ -252,7 +258,7 @@ export function buildDenseCrowd({ groups, materials, lifelike = null }) {
         for (let y0 = p.y0 + 1; y0 <= p.y1 - 1; y0 += stepY) {
           const cx = x + jitter();
           const y = y0 + jitter() / ZS;
-          if (!WS.standOn(cx, y)) continue;
+          if (!WS.standOn(cx, y) || !offFoot(cx, y)) continue;
           const face = fl.length ? fl.reduce((a, b) => (Math.abs(b - y) < Math.abs(a - y) ? b : a)) : p.y0;
           let L = 0;
           if (r() < 0.28) for (L = 60; L >= 8 && !loopClear(cx, y, L); L /= 2);
@@ -274,7 +280,7 @@ export function buildDenseCrowd({ groups, materials, lifelike = null }) {
    * not even 8 m.
    */
   const walkRoom = (x, y, L) => {
-    for (; L >= 8; L /= 2) if ([-0.7, 0, 0.7].every((d) => OBSTACLE_SPACE.walkClear(x - L / 2 - 0.8, y + d / KY, x + L / 2 + 0.8, y + d / KY, 'p', 0.45))) return L;
+    for (; L >= 8; L /= 2) if (laneOffFeet(x - L / 2 - 0.8, x + L / 2 + 0.8, y) && [-0.7, 0, 0.7].every((d) => OBSTACLE_SPACE.walkClear(x - L / 2 - 0.8, y + d / KY, x + L / 2 + 0.8, y + d / KY, 'p', 0.45))) return L;
     return 0;
   };
   for (const seg of WS ? [] : shelterSegments()) {
@@ -284,7 +290,7 @@ export function buildDenseCrowd({ groups, materials, lifelike = null }) {
         if (seg.band === 'PF1' && PF1_BLOCKS.some((b) => x > b.x0 - 1.5 && x < b.x1 + 1.5 && y > b.y0 - 1.5)) continue;
         // Behind the yellow line and clear of the benches, stalls, plinths, stairs and poles
         // (0.2 m spare for the jitter)
-        if (!OBSTACLE_SPACE.standOn(x, y, 0.5)) continue;
+        if (!OBSTACLE_SPACE.standOn(x, y, 0.5) || !offFoot(x, y, 0.5)) continue;
         const face = faces[seg.band].reduce((a, b) => (Math.abs(b - y) < Math.abs(a - y) ? b : a));
         // Walkers keep to the band between the bench / column line and the yellow line, on a
         // long lane along the platform within their shelter section
@@ -303,33 +309,28 @@ export function buildDenseCrowd({ groups, materials, lifelike = null }) {
       }
     }
   }
-  // Open platform ends beyond the shelters: the same waiting crowd and walkers, so a crowded
-  // platform fills its whole length instead of stopping where the roof ends; clear of the FOB
-  // stairs, ramps and lifts, the PF-1 buildings and the edge strip by the yellow line
+  // The open stretches of each platform beyond the shelters (its ends, and round the FOBs, where
+  // the shelters stop): the same waiting crowd and walkers, so a crowded platform fills its whole
+  // length instead of stopping where a roof ends. People stand right up beside the FOB stairs,
+  // escalators, lifts and piers and under the decks, as on a real platform: every place is checked
+  // against the footprints the 3D model draws (OBSTACLE_SPACE), not a wide band round each FOB,
+  // and the landing at each stair or escalator foot is kept clear; also clear of the PF-1
+  // buildings and the edge strip by the yellow line
   const segsAll = shelterSegments();
   const bandOfPlat = { PF1: 'PF1', PF23: 'ISL', PF4: 'PF4' };
-  const bandOfConn = (b) => (b === 'PF4' ? 'PF4' : b === 'PF1' ? 'PF1' : 'ISL');
   for (const p of WS ? [] : PLATS) {
     const bd = bandOfPlat[p.z];
     if (!bd || !cells[p.z]) continue;
+    // Under a shelter the shelter fill above places people (a metre either side to spare)
     const blocks = segsAll.filter((g) => g.band === bd).map((g) => [g.x0 - 1, g.x1 + 1]);
-    for (const f of FOBS) {
-      blocks.push([f.x - 9, f.x + 9]);
-      for (const c of f.connectors) {
-        if (c.band === 'END' || c.kind === 'slope' || bandOfConn(c.band) !== bd) continue;
-        const len = c.kind === 'framp' ? RLEN + 4 : c.kind === 'esc' ? 28 : c.kind === 'stair' ? c.length || 24 : 8;
-        const x0 = c.side > 0 ? f.x + 4 : f.x - 4;
-        blocks.push([Math.min(x0, x0 + c.side * len) - 4, Math.max(x0, x0 + c.side * len) + 4]);
-      }
-    }
     let open = [[p.x0 + 6, p.x1 - 6]];
-    for (const [a, b] of blocks) open = open.flatMap(([u, v]) => (b <= u || a >= v ? [[u, v]] : [[u, a], [b, v]].filter(([m, n]) => n - m > 6)));
+    for (const [a, b] of blocks) open = open.flatMap(([u, v]) => (b <= u || a >= v ? [[u, v]] : [[u, a], [b, v]].filter(([m, n]) => n - m > 1)));
     const faceList = faces[bd] ?? [];
     for (const [u, v] of open) {
       for (let x = u + 0.5; x <= v - 0.5; x += STEP) {
         for (let y = p.y0 + 3; y <= p.y1 - 3; y += stepY) {
           if (p.z === 'PF1' && PF1_BLOCKS.some((b) => x > b.x0 - 1.5 && x < b.x1 + 1.5 && y > b.y0 - 1.5)) continue;
-          if (!OBSTACLE_SPACE.standOn(x, y, 0.5)) continue;
+          if (!OBSTACLE_SPACE.standOn(x, y, 0.5) || !offFoot(x, y, 0.5)) continue;
           const face = faceList.length ? faceList.reduce((a, b) => (Math.abs(b - y) < Math.abs(a - y) ? b : a)) : p.y0;
           // Not in the danger strip inside the yellow line
           if (Math.abs(face - y) * ZS < 1.6) continue;
@@ -451,6 +452,47 @@ export function buildDenseCrowd({ groups, materials, lifelike = null }) {
       }
     }
   }
+  // Nashik Road's halls: the glass-walled waiting halls, lobby, booking / reservation hall and 2nd
+  // entry hall (seen through their walls from outside) and the main station building's concourse
+  // fill with the 'Entrance & halls' crowd too, instead of standing empty during a Kumbh run.
+  // People wait and queue on the hall floor 0.8 m off the walls and the room partitions, clear of
+  // the concourse columns and wall benches and of every camera mount; the doorway mouths and an
+  // aisle through the concourse from the entrance to the platform door stay clear for the walkers
+  const halls = [];
+  if (!WS) {
+    for (const b of BLDS) if (b.indoor) halls.push({ x0: b.x0, x1: b.x1, y0: b.y0, y1: b.y1, rooms: b.rooms ?? 1 });
+    const main = MAIN_HALL && BLDS.find((b) => b.n === 'Main station building');
+    if (main) halls.push({ x0: MAIN_HALL.x0, x1: MAIN_HALL.x1, y0: main.y0, y1: main.y1, rooms: 1, main: true });
+  }
+  for (const H of halls) {
+    const keep = [];
+    if (H.main) {
+      // Columns (0.7 m square), the benches along both side walls, the two doorway mouths (2.5 m
+      // deep) and the aisle between them (6 m wide)
+      for (const x of [H.x0 + 6, H.x1 - 6]) for (const y of [H.y0 + 14, H.y1 - 14]) keep.push([x - 0.35, x + 0.35, y - 0.35 / ZS, y + 0.35 / ZS]);
+      for (const x of [H.x0 + 1.2, H.x1 - 1.6]) for (let y = H.y0 + 8; y < H.y1 - 8; y += 9) keep.push([x, x + 0.45, y, y + 2 / ZS]);
+      keep.push([MAIN_HALL.door0, MAIN_HALL.door1, H.y0, H.y0 + 2.5 / ZS], [MAIN_HALL.door0, MAIN_HALL.door1, H.y1 - 2.5 / ZS, H.y1]);
+      const mid = (MAIN_HALL.door0 + MAIN_HALL.door1) / 2;
+      keep.push([mid - 3, mid + 3, H.y0, H.y1]);
+    }
+    const w = (H.x1 - H.x0) / H.rooms;
+    const R = 0.45; // body half-width and a little spare
+    for (let x = H.x0 + 0.8 + R; x <= H.x1 - 0.8 - R; x += STEP) {
+      for (let y = H.y0 + (0.8 + R) / ZS; y <= H.y1 - (0.8 + R) / ZS; y += stepY) {
+        const jx = jitter() * 0.6;
+        const jy = (jitter() * 0.6) / ZS;
+        const px = x + jx;
+        const py = y + jy;
+        // Room partitions (0.2 m walls) with 0.8 m to spare either side
+        let partition = false;
+        for (let i = 1; i < H.rooms; i++) if (Math.abs(px - (H.x0 + w * i)) < 0.1 + 0.8 + R - 0.3) partition = true;
+        if (partition) continue;
+        if (keep.some(([a, b, c, d]) => px > a - R && px < b + R && py > c - R / ZS && py < d + R / ZS)) continue;
+        if (!camClear(px, py, px, py, 0.6)) continue;
+        cells.HALL.push({ x: px, h: 0.05, z: py * ZS, yaw: r() * Math.PI * 2, walk: [0, 0, 0] });
+      }
+    }
+  }
   // Generated stations: places between the yellow line and the platform edge, used only for the
   // people the crowd model says stand there (setEdge) — none at all unless it reports some
   /** @type {Record<string, Array<any>>} */
@@ -464,7 +506,7 @@ export function buildDenseCrowd({ groups, materials, lifelike = null }) {
           for (let x = p.x0 + END_RAMP + 1; x <= p.x1 - END_RAMP - 1; x += 0.8) {
             const cx = x + (r() - 0.5) * 0.3;
             const y = face + (dir * (d + (r() - 0.5) * 0.15)) / KY;
-            if (!WS.clearOnPlatform(cx, y, 0.25)) continue;
+            if (!WS.clearOnPlatform(cx, y, 0.25) || !offFoot(cx, y, 0.25)) continue;
             list.push({ x: cx, h: PH, z: y * ZS, yaw: (dir > 0 ? Math.PI : 0) + (r() - 0.5) * 0.8, walk: [0, 0, 0] });
           }
         }

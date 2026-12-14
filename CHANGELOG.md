@@ -1293,3 +1293,30 @@ off on slow graphics cards.
   (`builders/helpers3d.js` `roofProfile(…, 'v')`, `builders/roofKit.js`, `builders/PlatformBuilder.js`;
   slope: ENGINEERING REFERENCE REQUIRED – NOT VERIFIED.)
 - The small platform-end canopies (modelled from a photograph at Nashik Road) are unchanged.
+
+## 2026-12-14 — Simulation crowd fills the platforms round the FOBs, and the halls
+
+- **Nasik Road platforms round the FOBs**: during a crowd simulation the stretches of PF-1, PF-2/3
+  and PF-4 round each FOB (lifts, escalators, stairs and the folded-ramp stairs) stood empty,
+  30–80 m at a time, while the rest of the platform was packed. The open-stretch fill blocked a wide
+  band round every FOB (±9 m round the deck, and each flight's length with 4 m extra each side). It
+  now checks each place against the footprints the 3D model actually draws (stairs, escalators,
+  lift towers, piers, PF-1 buildings; `OBSTACLE_SPACE`, as the other four stations already did), so
+  people stand right up beside the stairs and lifts and under the decks, as on a real platform.
+- **Stair and escalator feet kept clear** (all five stations): nobody waits or paces on the 3 m
+  landing at the foot of a FOB stair, stair-shown ramp or escalator, so people coming down can
+  step off (`walkSpace.stairFeet`, `FOOT_CLEAR_M`; clearance: ENGINEERING REFERENCE REQUIRED – NOT
+  VERIFIED).
+- **Nasik Road halls**: the glass-walled waiting halls, lobby, booking / reservation hall, 2nd entry
+  hall and the main concourse now fill with the "Entrance & halls" crowd instead of standing empty
+  (seen in Street View and the Inside walk): 0.8 m off the walls and room partitions, clear of the
+  concourse columns, wall benches and camera mounts, with the doorway mouths and a 6 m aisle from
+  the entrance to the platform door kept clear.
+- Everyone is still drawn as the lifelike passengers (same outfits and walking); only where they
+  stand changed. Checked at Nasik Road: every standing passenger is on a floor of the 3D model (none
+  inside a stair, lift, bench or wall).
+- Tests: `simulation/crowdPlacement.test.js` (no 10 m stretch of a platform empty where there is
+  room to stand, stair feet clear, at all five stations; the Nasik Road halls filled and clear of
+  walls, partitions and the concourse aisle).
+- Files: `engines/3d/simulation/DenseCrowd.js`, `engines/3d/simulation/walkSpace.js`,
+  `engines/3d/simulation/crowdPlacement.test.js`, `CHANGELOG.md`.

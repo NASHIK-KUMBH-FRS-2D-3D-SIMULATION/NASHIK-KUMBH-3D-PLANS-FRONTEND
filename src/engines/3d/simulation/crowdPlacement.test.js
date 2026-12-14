@@ -281,3 +281,76 @@ describe.skip('foot crossings with the everyday trains', () => {
     }, 60000);
   }
 });
+
+/**
+ * During a simulation the dense crowd fills every passenger platform from end to end at every
+ * station: wherever the 3D model leaves room to stand (behind the yellow line, clear of the
+ * stairs, escalators, lifts, piers, benches and buildings) people stand there, right up beside
+ * the FOB stairs and under the decks, as on a real platform; only the landing at the foot of each
+ * stair or escalator stays clear, so people coming down can step off.
+ */
+for (const id of ['nashik', ...GENERATED]) {
+  describe(`simulation crowd fills the platforms at ${id}`, () => {
+    it('leaves no 10 m stretch of a platform empty where there is room to stand, and keeps every stair foot clear', async () => {
+      const S = await station(id);
+      const O = S.ws.OBSTACLE_SPACE;
+      const KY = S.frame.KY;
+      const feet = S.ws.stairFeet();
+      const onFoot = (x, y, r) => feet.some((o) => x > o.x0 - r && x < o.x1 + r && y > o.y0 - r / KY && y < o.y1 + r / KY);
+      const dense = S.buildDenseCrowd({ ...S.deps, lifelike: null });
+      const cells = dense.cellsForAudit();
+      expect(feet.length).toBeGreaterThan(0);
+      for (const p of S.site.PLATS) {
+        if (!['PF1', 'PF23', 'PF4'].includes(p.z)) continue;
+        const list = cells[p.z].filter((c) => c.z / KY >= p.y0 && c.z / KY <= p.y1 && c.x >= p.x0 && c.x <= p.x1);
+        // Nobody waits or paces on the landing at a stair or escalator foot
+        for (const c of list) expect(onFoot(c.x, c.z / KY, 0.2), `${p.z} ${c.x.toFixed(1)} ${(c.z / KY).toFixed(1)}`).toBe(false);
+        for (let x = p.x0 + 6; x < p.x1 - 16; x += 10) {
+          let room = 0;
+          for (let px = x + 0.45; px < x + 10; px += 0.9) {
+            for (let py = p.y0 + 3; py <= p.y1 - 3; py += 0.9 / KY) if (O.standOn(px, py, 0.5) && !onFoot(px, py, 0.5)) room++;
+          }
+          const here = list.filter((c) => c.x >= x && c.x < x + 10).length;
+          if (room >= 20) expect(here, `${p.z} x ${x}…${x + 10}: ${room} places to stand, ${here} people`).toBeGreaterThanOrEqual(room * 0.25);
+        }
+      }
+      // Walkers' whole lanes miss the stair feet too
+      for (const c of [...cells.PF1, ...cells.PF23, ...cells.PF4]) {
+        if (c.walk[0] < 0.01 || c.walk[2] > 1.5) continue;
+        const L = c.walk[1];
+        const y = c.z / KY;
+        expect(feet.some((o) => o.x1 > c.x - L / 2 - 0.8 && o.x0 < c.x + L / 2 + 0.8 && y + 0.7 / KY > o.y0 && y - 0.7 / KY < o.y1)).toBe(false);
+      }
+    }, 60_000);
+  });
+}
+
+describe('simulation crowd in the Nashik Road halls', () => {
+  it('fills the glass-walled halls and the main concourse, off the walls, partitions, columns and benches', async () => {
+    const S = await station('nashik');
+    const KY = S.frame.KY;
+    const { MAIN_HALL } = S.structures;
+    const dense = S.buildDenseCrowd({ ...S.deps, lifelike: null });
+    const hall = dense.cellsForAudit().HALL;
+    const main = S.site.BLDS.find((b) => b.n === 'Main station building');
+    const rooms = [...S.site.BLDS.filter((b) => b.indoor), { ...main, x0: MAIN_HALL.x0, x1: MAIN_HALL.x1, rooms: 1, n: 'concourse' }];
+    for (const b of rooms) {
+      const inside = hall.filter((c) => c.x > b.x0 && c.x < b.x1 && c.z / KY > b.y0 && c.z / KY < b.y1);
+      const m2 = (b.x1 - b.x0) * (b.y1 - b.y0) * KY;
+      // People in every hall, at a believable packing (not more than ~1.3 per m² at full)
+      expect(inside.length, b.n).toBeGreaterThan(m2 * 0.3);
+      expect(inside.length, b.n).toBeLessThan(m2 * 1.3);
+      const w = (b.x1 - b.x0) / (b.rooms ?? 1);
+      for (const c of inside) {
+        const y = c.z / KY;
+        expect(Math.abs(c.h - 0.05)).toBeLessThan(0.02);
+        // 0.8 m off the walls (plus a body's half-width), and off every room partition
+        expect(Math.min(c.x - b.x0, b.x1 - c.x, (y - b.y0) * KY, (b.y1 - y) * KY)).toBeGreaterThan(0.9);
+        for (let i = 1; i < (b.rooms ?? 1); i++) expect(Math.abs(c.x - (b.x0 + w * i))).toBeGreaterThan(0.6);
+      }
+    }
+    // The concourse keeps its aisle from the entrance doorway to the platform doorway clear
+    const mid = (MAIN_HALL.door0 + MAIN_HALL.door1) / 2;
+    expect(hall.filter((c) => Math.abs(c.x - mid) < 3 && c.z / KY > main.y0 && c.z / KY < main.y1).length).toBe(0);
+  }, 60_000);
+});

@@ -308,6 +308,44 @@ export function deckSpan(f) {
   return [ya, yb];
 }
 
+/** Clear landing kept in front of the foot of a FOB stair or escalator (m along the platform). */
+export const FOOT_CLEAR_M = 3;
+
+/**
+ * The landing at the foot of every FOB stair, stair-shown ramp and escalator on a platform, which
+ * people keep clear so others can step off: the flight's width plus 0.3 m each side, from its foot
+ * FOOT_CLEAR_M along the platform (the same footprints as platformObstacles; every station).
+ * @returns {Box[]}
+ */
+export function stairFeet() {
+  const out = [];
+  for (const f of FOBS) {
+    const x0 = f.x - 4;
+    const x1 = f.x + 4;
+    for (const c of f.connectors) {
+      if (c.band === 'END' || c.kind === 'slope' || c.kind === 'lift' || !BAND[c.band]) continue;
+      let foot;
+      let dir;
+      let ya;
+      let yb;
+      if (c.kind === 'stair' || c.kind === 'framp') {
+        const xs = c.side > 0 ? x1 : x0;
+        dir = c.side > 0 ? 1 : -1;
+        foot = xs + dir * (c.kind === 'framp' ? 24 : c.length || (c.side > 0 ? 20 : 24));
+        [ya, yb] = c.kind === 'stair' && c.y0 != null ? [c.y0, c.y1] : [cy(c.band) - 4, cy(c.band) + 4];
+      } else if (c.kind === 'esc') {
+        // Escalators run down towards +x and end in a 1.2 m comb-plate landing (FobBuilder)
+        dir = 1;
+        foot = x1 + 29.2;
+        [ya, yb] = [c.y0, c.y1];
+      } else continue;
+      const far = foot + dir * FOOT_CLEAR_M;
+      out.push({ x0: Math.min(foot, far), x1: Math.max(foot, far), y0: ya - 0.3 / KY, y1: yb + 0.3 / KY, kind: 'stair foot' });
+    }
+  }
+  return out;
+}
+
 /** What stands where at the station shown (every station): obstacle checks for placing people. */
 export const OBSTACLE_SPACE = build();
 /**
