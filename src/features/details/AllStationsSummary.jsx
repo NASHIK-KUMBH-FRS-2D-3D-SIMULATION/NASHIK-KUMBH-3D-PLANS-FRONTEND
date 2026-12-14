@@ -1,17 +1,21 @@
-import { useEffect, useState } from 'react';
-import { buildAllStationsCsv, loadAllStationBoms, mergeStationBoms } from '../../domain/allStations.js';
-import { STATION_ID, STATIONS } from '../../data/station.js';
-import { snrXLlogo } from '../../resources/images.js';
-import { Button } from '../../ui/Button.jsx';
-import { buildSummarySheetHtml, printSheet } from './summarySheet.js';
+import { useEffect, useState } from "react";
+import { STATION_ID, STATIONS } from "../../data/station.js";
+import {
+  buildAllStationsCsv,
+  loadAllStationBoms,
+  mergeStationBoms,
+} from "../../domain/allStations.js";
+import { snrXLlogo } from "../../resources/images.js";
+import { Button } from "../../ui/Button.jsx";
+import { buildSummarySheetHtml, printSheet } from "./summarySheet.js";
 
-const fmt = (n) => n.toLocaleString('en-IN');
+const fmt = (n) => n.toLocaleString("en-IN");
 const name = (id) => STATIONS.find((s) => s.id === id);
 
 /** Download text as a file. */
 function download(text, filename, type) {
   const url = URL.createObjectURL(new Blob([text], { type }));
-  const a = document.createElement('a');
+  const a = document.createElement("a");
   a.href = url;
   a.download = filename;
   a.click();
@@ -28,8 +32,13 @@ export function AllStationsSummary() {
   useEffect(() => {
     let live = true;
     loadAllStationBoms()
-      .then((by) => live && setState({ table: mergeStationBoms(by), error: null }))
-      .catch((e) => live && setState({ table: null, error: String(e?.message ?? e) }));
+      .then(
+        (by) => live && setState({ table: mergeStationBoms(by), error: null }),
+      )
+      .catch(
+        (e) =>
+          live && setState({ table: null, error: String(e?.message ?? e) }),
+      );
     return () => {
       live = false;
     };
@@ -53,20 +62,39 @@ export function AllStationsSummary() {
     );
   }
 
-  const exportPdf = () => printSheet(buildSummarySheetHtml(table, { logoUrl: new URL(snrXLlogo, window.location.href).href }));
-  const exportCsv = () => download(buildAllStationsCsv(table), 'All_Stations_CCTV_material_breakdown.csv', 'text/csv');
+  const exportPdf = () =>
+    printSheet(
+      buildSummarySheetHtml(table, {
+        logoUrl: new URL(snrXLlogo, window.location.href).href,
+      }),
+    );
+  const exportCsv = () =>
+    download(
+      buildAllStationsCsv(table),
+      "All_Stations_CCTV_material_breakdown.csv",
+      "text/csv",
+    );
 
   return (
     <div className="pane all-stations">
       <div className="all-bar">
         <span>
-          Materials at all five stations, Manmad end → Mumbai end, with the grand total. <b>{name(STATION_ID)?.en}</b> is the station open now.
+          Materials at all five stations, Manmad end → Mumbai end, with the
+          grand total. <b>{name(STATION_ID)?.en}</b> is the station open now.
         </span>
         <span className="sp" />
-        <Button icon="print" title="One-page summary, A4 landscape: choose “Save as PDF” in the print dialog" onClick={exportPdf}>
+        <Button
+          icon="print"
+          title="One-page summary, A4 landscape: choose “Save as PDF” in the print dialog"
+          onClick={exportPdf}
+        >
           Export PDF (1 sheet)
         </Button>
-        <Button icon="download" title="Station-wise material breakdown as CSV" onClick={exportCsv}>
+        <Button
+          icon="download"
+          title="Station-wise material breakdown as CSV"
+          onClick={exportCsv}
+        >
           Export CSV
         </Button>
       </div>
@@ -78,7 +106,7 @@ export function AllStationsSummary() {
               <th>Material</th>
               <th style={{ width: 58 }}>Unit</th>
               {table.ids.map((id) => (
-                <th key={id} className={`n${id === STATION_ID ? ' cur' : ''}`}>
+                <th key={id} className={`n${id === STATION_ID ? " cur" : ""}`}>
                   {name(id)?.en}
                   <small>{name(id)?.code}</small>
                 </th>
@@ -93,7 +121,10 @@ export function AllStationsSummary() {
                 <td>{r.item}</td>
                 <td className="unit">{r.unit}</td>
                 {table.ids.map((id) => (
-                  <td key={id} className={`n${id === STATION_ID ? ' cur' : ''}`}>
+                  <td
+                    key={id}
+                    className={`n${id === STATION_ID ? " cur" : ""}`}
+                  >
                     {fmt(r.qty[id])}
                   </td>
                 ))}
