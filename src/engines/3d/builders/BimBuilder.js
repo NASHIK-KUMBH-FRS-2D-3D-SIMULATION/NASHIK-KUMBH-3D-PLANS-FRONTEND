@@ -307,7 +307,7 @@ export function buildBim({ groups, materials, labels }) {
 
     // Road side (+Z) and Devlali end (+X) — removable in cutaway. As in Street View: pale blue
     // painted walls with rows of punched windows (dark glass, white sills), not a glass wall;
-    // the entrance bay at the Manmad end is glazed on the ground floor under a dark canopy.
+    // the entrance bay at the Manmad end is glazed on the ground floor (into the entrance wing).
     const wallT = 0.25;
     const WIN = { w: 1.6, pitch: 3.5, y0: 0.95, y1: 2.35 };
     const entrance = f === 0 ? [X0 + 2, X0 + 16] : null;
@@ -347,11 +347,6 @@ export function buildBim({ groups, materials, labels }) {
     // White floor band at each slab edge
     C.box(M.trim, X0, X1 + 0.06, -SLAB, 0.05, Z1 - 0.02, Z1 + 0.08);
     C.box(M.trim, X1 - 0.02, X1 + 0.08, -SLAB, 0.05, Z0, Z1 + 0.08);
-    if (entrance) {
-      // Dark canopy over the entrance on two posts, and the blue board above it
-      C.box(M.canopy, entrance[0] - 0.5, entrance[1] + 0.5, WIN.y1 + 0.2, WIN.y1 + 0.45, Z1, Z1 + 3.0);
-      for (const x of [entrance[0], entrance[1]]) C.box(M.canopy, x - 0.1, x + 0.1, 0, WIN.y1 + 0.2, Z1 + 2.8, Z1 + 3.0);
-    }
 
     // --- Partitions (with door gaps)
     const partZ = (x, za, zb) =>
@@ -860,9 +855,9 @@ export function buildBim({ groups, materials, labels }) {
     P.pipe(M.copper, [X0 + 62, 0.4, Z0 + 5], [X0 + 10, 0.4, Z0 + 5], 0.07, 8);
     P.pipe(M.copper, [X0 + 10, 0.4, Z0 + 5], [X0 + 10, 0.4, SHAFT.z1], 0.07, 8);
 
-    // Pitched sheet roofs, as in Street View: one gable roof along the building and a cross gable
-    // facing the forecourt over the entrance bay at the Manmad end (removed in cutaway, so the
-    // rooftop plant shows)
+    // Pitched sheet roof along the building, as in Street View (removed in cutaway, so the rooftop
+    // plant shows). The front-gabled entrance wing before its Manmad end is built with the
+    // frontage (StationIdentityBuilder, FRONT_WINGS).
     const prism = (shape, depth, mat, place) => {
       const g = new THREE.ExtrudeGeometry(shape, { depth, bevelEnabled: false });
       place(g);
@@ -880,23 +875,6 @@ export function buildBim({ groups, materials, labels }) {
       g.rotateY(-Math.PI / 2);
       g.translate(X1 + ov, 0, 0);
     });
-    const cross = new THREE.Shape();
-    const cx0 = X0 + 1;
-    const cx1 = X0 + 17;
-    cross.moveTo(cx0 - 0.4, 0.6);
-    cross.lineTo(cx1 + 0.4, 0.6);
-    cross.lineTo((cx0 + cx1) / 2, 0.6 + rise + 1.2);
-    cross.closePath();
-    prism(cross, Z1 + ov - ZM, M.roofSheet, (g) => g.translate(0, 0, ZM));
-    // Gable face in the wall colour, with a dark vent, under the cross gable's eave
-    const face = new THREE.Shape();
-    face.moveTo(cx0, 0.6);
-    face.lineTo(cx1, 0.6);
-    face.lineTo((cx0 + cx1) / 2, 0.6 + rise + 1.0);
-    face.closePath();
-    prism(face, 0.1, M.ext, (g) => g.translate(0, 0, Z1 + 0.05));
-    C.box(M.canopy, (cx0 + cx1) / 2 - 0.9, (cx0 + cx1) / 2 + 0.9, 1.6, 2.6, Z1 + 0.15, Z1 + 0.2);
-
     A.build(arch, { castShadow: true });
     C.build(facadeCut);
     P.build(mep);

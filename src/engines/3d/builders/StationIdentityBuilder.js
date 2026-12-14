@@ -7,7 +7,7 @@ import { PLAN } from '../../../domain/plan.js';
 import { GATES } from '../../../data/gates.js';
 import { BLDS, PLATS } from '../../../data/site.js';
 import { SAFETY_LINE_M, TRACK_FACES } from '../../../data/platformEdges.js';
-import { MAIN_HALL, POST_PF1, RPF_PF1, shelterSegments, WASHROOM_PF1 } from '../../../data/structures.js';
+import { FRONT_WINGS, MAIN_HALL, POST_PF1, RPF_PF1, shelterSegments, WASHROOM_PF1 } from '../../../data/structures.js';
 import { addBox, PH, ROOF, shelterProfile, toXZ, ZS } from './helpers3d.js';
 import { underSteel } from './roofKit.js';
 import { buildEntrance } from './EntranceBuilder.js';
@@ -466,6 +466,128 @@ export function buildStationIdentity({ groups, materials, labels }) {
       root.add(base);
     }
 
+    // ---------------- Wings brought forward beside the forecourt (L on each side) ----------------
+    // Booking office block on the left, the new station building's front-gabled entrance block on
+    // the right, each with its own painted facade: windows to scale, as in Street View.
+    const wingTex = (wm, hm, o) =>
+      tex(Math.round(wm * 32), Math.round(hm * 32), (g, w, h) => {
+        const P = 32;
+        g.fillStyle = o.wall;
+        g.fillRect(0, 0, w, h);
+        for (let k = 0; k < 300; k++) {
+          g.fillStyle = `rgba(90,96,90,${0.03 + ((k * 37) % 7) / 120})`;
+          g.fillRect((k * 97) % w, (k * 53) % h, 2 + (k % 9), 1 + (k % 3));
+        }
+        const floors = Math.max(1, Math.round(hm / 3.6));
+        for (let f = 0; f < floors; f++) {
+          const yb = h - f * 3.6 * P; // floor line
+          if (f > 0) {
+            g.fillStyle = o.band;
+            g.fillRect(0, yb - 4, w, 6);
+          }
+          const n = Math.max(1, Math.floor((wm - 1.2) / 3.2));
+          for (let i = 0; i < n; i++) {
+            const xc = ((i + 0.5) * wm) / n;
+            if (o.door && f === 0 && Math.abs(xc - wm / 2) < wm * 0.2) continue;
+            const x = (xc - 0.75) * P;
+            const y = yb - 2.4 * P;
+            g.fillStyle = o.frame;
+            g.fillRect(x - 3, y - 3, 1.5 * P + 6, 1.4 * P + 6);
+            g.fillStyle = '#263036';
+            g.fillRect(x, y, 1.5 * P, 1.4 * P);
+            g.fillStyle = 'rgba(255,255,255,0.15)';
+            g.fillRect(x + 3, y + 3, 0.45 * P, 1.4 * P - 6);
+            g.fillStyle = o.frame;
+            g.fillRect(x + 0.75 * P - 1, y, 2, 1.4 * P);
+            g.fillStyle = '#f4f7f5';
+            g.fillRect(x - 6, y + 1.4 * P + 2, 1.5 * P + 12, 4);
+          }
+        }
+        if (o.door) {
+          // Entrance doors at the middle of the ground floor
+          const dw = Math.min(wm * 0.36, 5.4) * P;
+          g.fillStyle = '#3a2a24';
+          g.fillRect(w / 2 - dw / 2 - 4, h - 2.9 * P - 4, dw + 8, 2.9 * P + 4);
+          g.fillStyle = '#20282d';
+          g.fillRect(w / 2 - dw / 2, h - 2.9 * P, dw, 2.9 * P);
+          g.fillStyle = '#5a3a2c';
+          for (let k = 1; k < 3; k++) g.fillRect(w / 2 - dw / 2 + (dw * k) / 3 - 2, h - 2.9 * P, 4, 2.9 * P);
+        }
+        const dirt = g.createLinearGradient(0, h - 0.8 * P, 0, h);
+        dirt.addColorStop(0, 'rgba(110,100,85,0)');
+        dirt.addColorStop(1, 'rgba(110,100,85,0.3)');
+        g.fillStyle = dirt;
+        g.fillRect(0, 0, w, h);
+      });
+    const WING_LOOK = {
+      booking: { wall: '#e3ece2', band: '#f1f5f0', frame: '#8f9a92', door: true },
+      nbld: { wall: '#a8c6d4', band: '#f1f5f7', frame: '#7d93a0', door: true },
+    };
+    for (const wg of FRONT_WINGS) {
+      const o = WING_LOOK[wg.id];
+      const wm = wg.x1 - wg.x0;
+      const dm = (wg.y1 - wg.y0) * ZS;
+      const front = materials.standard(0xffffff, { map: wingTex(wm, wg.h, o), roughness: 0.88 });
+      const side = materials.standard(0xffffff, { map: wingTex(dm, wg.h, { ...o, door: false }), roughness: 0.88 });
+      const roofM = materials.standard(0xcfd3cf, { roughness: 0.95 });
+      const m = new THREE.Mesh(new THREE.BoxGeometry(wm, wg.h, dm), [side, side, roofM, roofM, front, front]);
+      m.position.set((wg.x0 + wg.x1) / 2, wg.h / 2, ((wg.y0 + wg.y1) / 2) * ZS);
+      m.castShadow = true;
+      m.receiveShadow = true;
+      root.add(m);
+      // Plinth band at the foot of the three outer walls
+      const plinthM = materials.standard(0x8a8f89, { roughness: 0.9 });
+      addBox(wg.x0 - 0.06, wg.y1 - 0.2 / ZS, wg.x1 + 0.06, wg.y1 + 0.06 / ZS, 0, 0.5, plinthM, root);
+      for (const x of [wg.x0 - 0.06, wg.x1 - 0.2]) addBox(x, wg.y0, x + 0.26, wg.y1, 0, 0.5, plinthM, root);
+      // Small canopy over the entrance doors
+      const cw = Math.min(wm * 0.45, 7);
+      addBox((wg.x0 + wg.x1) / 2 - cw / 2, wg.y1, (wg.x0 + wg.x1) / 2 + cw / 2, wg.y1 + 1.6 / ZS, 3.0, 3.18, materials.standard(wg.id === 'nbld' ? 0x2b3138 : 0xeef3ed, { roughness: 0.6 }), root).castShadow = true;
+      if (wg.id === 'nbld') {
+        // Front gable over the entrance block, sheet roof as the main building's
+        const ov = 0.5;
+        const rise = 4.0;
+        const shape = new THREE.Shape();
+        shape.moveTo(wg.x0 - ov, 0);
+        shape.lineTo(wg.x1 + ov, 0);
+        shape.lineTo((wg.x0 + wg.x1) / 2, rise);
+        shape.closePath();
+        const depth = (wg.y1 - 282) * ZS + ov; // from the main building's back line to the wing's eave
+        const roofGeo = new THREE.ExtrudeGeometry(shape, { depth, bevelEnabled: false });
+        roofGeo.translate(0, wg.h + 0.15, 282 * ZS);
+        const roofSheet = new THREE.Mesh(roofGeo, materials.standard(0x8d9aa3, { roughness: 0.6, metalness: 0.4 }));
+        roofSheet.castShadow = true;
+        root.add(roofSheet);
+        // Gable face in the wall colour with a dark louvred vent, and a white bargeboard
+        const face = new THREE.Shape();
+        face.moveTo(wg.x0, 0);
+        face.lineTo(wg.x1, 0);
+        face.lineTo((wg.x0 + wg.x1) / 2, rise - 0.3);
+        face.closePath();
+        const fm = new THREE.Mesh(new THREE.ShapeGeometry(face), materials.standard(0xa8c6d4, { roughness: 0.88, side: THREE.DoubleSide }));
+        fm.position.set(0, wg.h + 0.15, wg.y1 * ZS + 0.02);
+        root.add(fm);
+        const vent = new THREE.Mesh(new THREE.PlaneGeometry(2.2, 1.2), materials.standard(0x2b3138, { roughness: 0.6 }));
+        vent.position.set((wg.x0 + wg.x1) / 2, wg.h + 1.4, wg.y1 * ZS + 0.04);
+        root.add(vent);
+        // Blue board on the gable band over the entrance, white lettering
+        const nbTex = tex(1024, 192, (g, w, h) => {
+          g.fillStyle = '#1d4f9a';
+          g.fillRect(0, 0, w, h);
+          g.strokeStyle = '#ffffff';
+          g.lineWidth = 6;
+          g.strokeRect(6, 6, w - 12, h - 12);
+          g.fillStyle = '#ffffff';
+          g.textAlign = 'center';
+          g.textBaseline = 'middle';
+          g.font = `bold 62px ${DEV}`;
+          g.fillText('मध्य रेल', w / 2, 62);
+          g.font = `900 56px ${LAT}`;
+          g.fillText('CENTRAL RAILWAY', w / 2, 140);
+        });
+        board(mat(nbTex), 5.2, 1.0, (wg.x0 + wg.x1) / 2, 7.9, wg.y1 * ZS + 0.06, 0, false);
+      }
+    }
+
     // ---------------- Along the frontage, as in Street View ----------------
     // National flag on a tall steel mast in front of the building, left of the main entrance
     {
@@ -519,7 +641,8 @@ export function buildStationIdentity({ groups, materials, labels }) {
     // Booking office: teal fascia and a small pediment with the emblem on the roof edge, a
     // brown board lettered तिकीट घर / टिकट घर / BOOKING OFFICE across its front
     {
-      const bo = BLDS.find((b) => b.n.startsWith('Booking'));
+      const wing = FRONT_WINGS.find((q) => q.id === 'booking');
+      const bo = wing ? { ...wing, n: 'Booking office' } : BLDS.find((b) => b.n.startsWith('Booking'));
       if (bo) {
         const zf = bo.y1 * ZS;
         const teal = materials.standard(0x1f8a83, { roughness: 0.55 });

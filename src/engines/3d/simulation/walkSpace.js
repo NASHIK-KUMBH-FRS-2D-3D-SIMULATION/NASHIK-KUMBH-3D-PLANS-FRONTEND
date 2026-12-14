@@ -2,7 +2,7 @@ import { BAND, cy, KY, LANE, MAIN_LINES_Y } from '../../../data/frame.js';
 import { FOBS } from '../../../data/fobs.js';
 import { SAFETY_LINE_M, TRACK_FACES } from '../../../data/platformEdges.js';
 import { AREAS, BLDS, PLATS, ROADS, YARD_TRACKS } from '../../../data/site.js';
-import { CROSSINGS, ENTRANCE, PF1_BLOCKS, PLATFORM_LEVEL_M, POST_PF1, shelterSegments, WASHROOM_PF1 } from '../../../data/structures.js';
+import { CROSSINGS, ENTRANCE, PF1_BLOCKS, PLATFORM_LEVEL_M, FRONT_WINGS, POST_PF1, shelterSegments, WASHROOM_PF1 } from '../../../data/structures.js';
 import { STATION_ID } from '../../../data/station.js';
 import { PLAN } from '../../../domain/plan.js';
 import { coachBoardSpots } from '../builders/CoachGuidanceBuilder.js';
@@ -139,6 +139,7 @@ function platformObstacles() {
 function groundObstacles() {
   const out = [];
   for (const b of BLDS) out.push({ x0: b.x0, x1: b.x1, y0: b.y0, y1: b.y1, kind: 'building' });
+  for (const b of FRONT_WINGS) out.push({ x0: b.x0, x1: b.x1, y0: b.y0, y1: b.y1, kind: 'building' });
   for (const a of AREAS) if (a[5] === 'park') out.push({ x0: a[1], x1: a[3], y0: a[2], y1: a[4], kind: 'parking' });
   for (const r of ROADS) out.push({ x0: r[0], x1: r[2], y0: r[1], y1: r[3], kind: 'road' });
   for (const p of PLAN.points) if (!PLATS.some((q) => p.x >= q.x0 && p.x <= q.x1 && p.y >= q.y0 && p.y <= q.y1)) out.push(around(p.x, p.y, 0.5, 0.5, 'camera'));

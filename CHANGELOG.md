@@ -1514,3 +1514,18 @@ photographs: ENGINEERING REFERENCE REQUIRED – NOT VERIFIED.
   between the main building and the new station building.
 (`builders/StationIdentityBuilder.js`, `builders/BuildingBuilder.js`, `builders/BimBuilder.js`,
 `visualization/Textures.js` `facadeNk`.)
+
+## 2026-12-14 (10) — Nasik Road frontage: L-shaped wings beside the forecourt
+- The long centre building stays as it is. At each side of the main forecourt a wing now comes
+  forward from the frontage (≈ 6 m), so the front reads as an L on each side, as in Street View:
+  - **Left:** the booking office block, in the mint-white plaster with windows to scale, entrance
+    doors under a small canopy, and its teal fascia and pediment and the brown
+    "तिकीट घर · टिकट घर / BOOKING OFFICE" board now on the wing's front.
+  - **Right:** the new station building's entrance block, in its pale blue paint with three floors
+    of windows, entrance doors under a dark canopy, a blue "मध्य रेल / CENTRAL RAILWAY" board and a
+    front gable (grey sheet roof, gable face with a louvred vent) running back to the main roof.
+    The cross gable and entrance canopy previously drawn on the building line are removed.
+- The crowd and the forecourt walks keep out of both wings (walk-space obstacles); no camera,
+  junction box, gate or walk was in their footprints. Data: `FRONT_WINGS` in
+  `data/stations/nashik/structures.js` (depth from the photographs: ENGINEERING REFERENCE
+  REQUIRED – NOT VERIFIED).

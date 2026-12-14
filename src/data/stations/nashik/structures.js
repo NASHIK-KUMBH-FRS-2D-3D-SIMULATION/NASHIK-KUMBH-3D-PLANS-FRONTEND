@@ -112,3 +112,16 @@ export const FRONTAGE_CANOPY = Object.freeze({ x0: -330, x1: 110, y0: 271, y1: 2
 
 /** Main entrance form of the other stations (Nashik Road's entrance is built from MAIN_HALL as photographed). */
 export const ENTRANCE = null;
+
+/**
+ * Wings brought forward from the station building's frontage at both sides of the main entrance
+ * forecourt, so the frontage reads as an L at each side (as in Street View from the forecourt):
+ * the booking office block on the left and the new station building's entrance block, under its
+ * front gable, on the right (plan x m, y plan units; height m). Depth from the photographs:
+ * ENGINEERING REFERENCE REQUIRED – NOT VERIFIED.
+ */
+export const FRONT_WINGS = Object.freeze([
+  Object.freeze({ id: 'booking', x0: -124, x1: -98, y0: 330, y1: 345, h: 6.5 }),
+  Object.freeze({ id: 'nbld', x0: 41, x1: 57, y0: 330, y1: 345, h: 10.8 }),
+]);
+
