@@ -1320,3 +1320,23 @@ off on slow graphics cards.
   walls, partitions and the concourse aisle).
 - Files: `engines/3d/simulation/DenseCrowd.js`, `engines/3d/simulation/walkSpace.js`,
   `engines/3d/simulation/crowdPlacement.test.js`, `CHANGELOG.md`.
+
+## 2026-12-14 (2) — FOB roofs: V butterfly, as the platform shelters
+
+- **Deck roofs** (every FOB, all five stations): the gable roof (ridge on the centre line) is now
+  the V butterfly of the platform shelters: two wings of the FOB's blue sheet, dark steel-grey
+  underneath, falling 1 in 10 from a fascia board along each high outer edge to a valley gutter on
+  the bridge centre line (3.75 m above the deck; edges about 4.2 m), the zig-zag valance below each
+  fascia, and a steel end tie under the valley at both ends, as at the shelter ends. Carried by V
+  lattice trusses every 6 m (top chords along the wings, posts at the edges and under the valley,
+  diagonals) with purlins along the bridge.
+- The trusses' **flat bottom tie stays at 3.3 m above the deck**, with the side beams and the centre
+  services purlin, so the deck cameras, JBs, cable runs and direction signs hang exactly as before.
+- **Stair and escalator covers**: the same V cross-section along the flight (valley gutter over the
+  middle, fascia along both high edges, a pair of V rafters on a flat cross tie at every post); at
+  the top a closing sheet fills the gap up to the higher deck roof edge.
+- Roof sheets still turn see-through with the Heat map / Flow layers.
+- Slope, heights and member sizes: ENGINEERING REFERENCE REQUIRED – NOT VERIFIED.
+- Tests: `builders/fobRoof.test.js` (V shape about 1 in 10 on every deck at all five stations, every
+  sheet a closed slab facing outward, roof clear above the 3.3 m tie).
+- Files: `engines/3d/builders/FobBuilder.js`, `engines/3d/builders/fobRoof.test.js`, `CHANGELOG.md`.

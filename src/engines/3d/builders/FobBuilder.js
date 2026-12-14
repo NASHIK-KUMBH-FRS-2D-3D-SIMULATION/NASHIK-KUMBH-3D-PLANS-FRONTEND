@@ -4,7 +4,7 @@ import { FOBS } from '../../../data/fobs.js';
 import { PLATS, YARD_TRACKS } from '../../../data/site.js';
 import { STATION_ID } from '../../../data/station.js';
 import { deckSpan } from '../simulation/walkSpace.js';
-import { addBox, addMesh, addSlope, baseAt, DECK_D, DT, mergeStatic, PH, ZS } from './helpers3d.js';
+import { addBox, addMesh, addSlope, baseAt, DECK_D, DT, mergeStatic, PH, roofProfile, ZS } from './helpers3d.js';
 
 /**
  * Builds the 5 Indian Railways FOBs: concrete decks, steel railings, solid roof sheets,
@@ -56,21 +56,84 @@ export function buildFobs({ groups, materials, labels }) {
    */
   /**
    * Covered flight, as on Indian Railways FOBs: a roof of the FOB's blue sheets over a staircase or
-   * escalator, parallel to its pitch line COVER m above the nosing (so it meets the deck roof's
-   * eaves at the top), overhanging each side, on steel posts beside the flight with a cross beam
-   * under the sheets at each post and a gutter along both edges. Clear height and post spacing:
-   * ENGINEERING REFERENCE REQUIRED – NOT VERIFIED (Railway Board signage para 2.9 asks 2.5 m clear
-   * under hanging items; COVER keeps well above that).
+   * escalator, parallel to its pitch line COVER m above the nosing, overhanging each side, on steel
+   * posts beside the flight. Its cross-section is the V butterfly of the platform shelters and the
+   * deck roof: two wings rising 1 in 10 from a valley gutter over the middle of the flight to a
+   * fascia board along each outer edge, carried at every post by a pair of V rafters on a flat
+   * cross tie. At the top a closing sheet fills the gap up to the deck roof (closeTo: the deck
+   * roof's underside there). Clear height, slope and post spacing: ENGINEERING REFERENCE REQUIRED –
+   * NOT VERIFIED (Railway Board signage para 2.9 asks 2.5 m clear under hanging items; COVER keeps
+   * well above that).
    * @param {THREE.Group} g
    * @param {Array<[number, number]>} line nosing line from the deck down: [plan x, level (m)]
    * @param {number} a0 @param {number} a1 plan-y edges of the flight
+   * @param {number | null} [closeTo] height (m) the closing sheet at the deck end reaches
    */
   const COVER = 3.3;
   const OVERHANG = 0.45 / ZS;
   const POST_EVERY = 4.5;
-  const coverFlight = (g, line, a0, a1) => {
+  /** Wing slope of every V roof on the FOBs (as the platform shelters' 1 in 10). */
+  const V_SLOPE = 0.1;
+  /** Sheet thickness (m). */
+  const SHEET_T = 0.05;
+  /**
+   * A sheet slab whose top face is the quad p0 p1 p2 p3 (world [x, y, z], going round), SHEET_T
+   * thick (straight down); ribs (texture) run across `uAlong` metres of its p0→p1 side.
+   */
+  const sheetSlab = (pts, top, under, g, uAlong) => {
+    const P = pts.map(([x, y, z]) => new THREE.Vector3(x, y, z));
+    const Q = P.map((v) => v.clone().setY(v.y - SHEET_T));
+    const pos = [];
+    const uv = [];
+    const L = P[0].distanceTo(P[1]) / uAlong;
+    const W = P[1].distanceTo(P[2]);
+    const quadUV = [
+      [0, 0],
+      [L, 0],
+      [L, W],
+      [0, W],
+    ];
+    const tri = (a, b, c, ua, ub, uc) => {
+      for (const v of [a, b, c]) pos.push(v.x, v.y, v.z);
+      uv.push(...ua, ...ub, ...uc);
+    };
+    // Top (facing up) and underside (facing down), then the four thin edges
+    const up = new THREE.Vector3().subVectors(P[1], P[0]).cross(new THREE.Vector3().subVectors(P[2], P[0])).y > 0;
+    const [a, b, c, d] = up ? P : [P[0], P[3], P[2], P[1]];
+    const [ua, ub, uc, ud] = up ? quadUV : [quadUV[0], quadUV[3], quadUV[2], quadUV[1]];
+    tri(a, b, c, ua, ub, uc);
+    tri(a, c, d, ua, uc, ud);
+    const nTop = pos.length / 3;
+    const [qa, qb, qc, qd] = up ? Q : [Q[0], Q[3], Q[2], Q[1]];
+    tri(qa, qc, qb, ua, uc, ub);
+    tri(qa, qd, qc, ua, ud, uc);
+    const nUnder = pos.length / 3 - nTop;
+    const ring = up ? [0, 1, 2, 3] : [0, 3, 2, 1];
+    for (let i = 0; i < 4; i++) {
+      const i0 = ring[i];
+      const i1 = ring[(i + 1) % 4];
+      tri(P[i0], Q[i0], Q[i1], [0, 0], [0, 1], [1, 1]);
+      tri(P[i0], Q[i1], P[i1], [0, 0], [1, 1], [1, 0]);
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+    geo.computeVertexNormals();
+    geo.addGroup(0, nTop, 0);
+    geo.addGroup(nTop, nUnder, 1);
+    geo.addGroup(nTop + nUnder, pos.length / 3 - nTop - nUnder, 0);
+    const m = new THREE.Mesh(geo, [top, under]);
+    m.castShadow = true;
+    m.receiveShadow = true;
+    g.add(m);
+    return m;
+  };
+  const coverFlight = (g, line, a0, a1, closeTo = null) => {
     const y0 = a0 - OVERHANG;
     const y1 = a1 + OVERHANG;
+    const yc = (y0 + y1) / 2;
+    const rise = V_SLOPE * (((y1 - y0) * ZS) / 2);
+    /** Valley (underside of the sheets on the middle line) at plan x. */
     const roofAt = (x) => {
       for (let i = 1; i < line.length; i++) {
         const [xa, ha] = line[i - 1];
@@ -79,12 +142,31 @@ export function buildFobs({ groups, materials, labels }) {
       }
       return line[line.length - 1][1] + COVER;
     };
+    const top = (h) => h + COVER + 0.03 + SHEET_T;
     for (let i = 1; i < line.length; i++) {
       const [xa, ha] = line[i - 1];
       const [xb, hb] = line[i];
       if (Math.abs(xb - xa) < 0.05) continue;
-      addSlope(xa, xb, ha + COVER + 0.06, hb + COVER + 0.06, y0, y1, 0.06, fobSheetMat, g);
-      for (const yy of [y0, y1 - 0.3 / ZS]) addSlope(xa, xb, ha + COVER + 0.1, hb + COVER + 0.1, yy, yy + 0.3 / ZS, 0.16, gutterMat, g);
+      // Two wings from the valley up to each outer edge
+      for (const ye of [y0, y1]) {
+        sheetSlab(
+          [
+            [xa, top(ha), yc * ZS],
+            [xb, top(hb), yc * ZS],
+            [xb, top(hb) + rise, ye * ZS],
+            [xa, top(ha) + rise, ye * ZS],
+          ],
+          fobSheetMat,
+          fobUnderMat,
+          g,
+          0.9
+        );
+        // Fascia board along the high outer edge
+        const out = ye < yc ? -1 : 1;
+        addSlope(xa, xb, top(ha) + rise + 0.08, top(hb) + rise + 0.08, ye + (out * 0.02) / ZS, ye + (out * 0.07) / ZS, 0.3, fobFasciaMat, g);
+      }
+      // Valley gutter along the middle
+      addSlope(xa, xb, top(ha) - SHEET_T + 0.02, top(hb) - SHEET_T + 0.02, yc - 0.18 / ZS, yc + 0.18 / ZS, 0.14, gutterMat, g);
     }
     const xs = line[0][0];
     const xe = line[line.length - 1][0];
@@ -94,16 +176,35 @@ export function buildFobs({ groups, materials, labels }) {
     // Posts from the second station on (the deck end is carried by the FOB's own roof frame)
     for (let k = 1; k <= n; k++) {
       const x = xs + (dir * len * k) / n;
-      const top = roofAt(x - dir * 0.01);
-      addBox(x - 0.06, y0, x + 0.06, y1, top - 0.16, top - 0.02, frameMat, g, false); // cross beam
+      const v = roofAt(x - dir * 0.01);
+      addBox(x - 0.06, y0, x + 0.06, y1, v - 0.16, v - 0.02, frameMat, g, false); // flat cross tie
+      for (const ye of [y0, y1]) trussBeam(x, v - 0.02, yc * ZS, x, v - 0.02 + rise, ye * ZS, 0.09); // V rafters
       for (const yy of [a0 - OVERHANG * 0.55, a1 + OVERHANG * 0.55]) {
         const base = baseAt(x, yy);
-        addMesh(new THREE.BoxGeometry(0.14, top - base, 0.14), frameMat, x, base + (top - base) / 2, yy * ZS, g);
+        const h = v - 0.02 + (rise * Math.abs(yy - yc)) / Math.abs(y1 - yc);
+        addMesh(new THREE.BoxGeometry(0.14, h - base, 0.14), frameMat, x, base + (h - base) / 2, yy * ZS, g);
+      }
+    }
+    // Closing sheet at the deck end, from the cover's V up to the deck roof
+    if (closeTo != null) {
+      const ht = top(line[0][1]);
+      if (closeTo > ht + rise + 0.05) {
+        const shape = new THREE.Shape([
+          new THREE.Vector2(y0 * ZS, ht + rise - 0.02),
+          new THREE.Vector2(yc * ZS, ht - 0.02),
+          new THREE.Vector2(y1 * ZS, ht + rise - 0.02),
+          new THREE.Vector2(y1 * ZS, closeTo),
+          new THREE.Vector2(y0 * ZS, closeTo),
+        ]);
+        const cl = new THREE.Mesh(new THREE.ShapeGeometry(shape).rotateY(-Math.PI / 2), fobGableMat);
+        cl.position.x = xs;
+        cl.receiveShadow = true;
+        g.add(cl);
       }
     }
   };
 
-  const buildStair = (g, xs, Lx, a0, a1, fh) => {
+  const buildStair = (g, xs, Lx, a0, a1, fh, closeTo = null) => {
     const dir = Math.sign(Lx); // +1: the stair runs towards +x away from the deck
     const L = Math.abs(Lx);
     const H = DT - fh;
@@ -158,7 +259,7 @@ export function buildFobs({ groups, materials, labels }) {
     g.add(im);
 
     // Roof over the whole flight (steps and landings), down to the platform
-    coverFlight(g, [...line, [line[line.length - 1][0] + dir * 1.2, line[line.length - 1][1]]], a0, a1);
+    coverFlight(g, [...line, [line[line.length - 1][0] + dir * 1.2, line[line.length - 1][1]]], a0, a1, closeTo);
 
     // Handrails 1 m above the nosing line on both sides, with posts at every change of slope
     for (let i = 1; i < line.length; i++) {
@@ -189,8 +290,23 @@ export function buildFobs({ groups, materials, labels }) {
   const gutterMat = materials.standard(0xd9dde2, { metalness: 0.5, roughness: 0.45 });
   const fobSheetMat = materials.standard(0xffffff, { map: materials.tex.blueSheet(), metalness: 0.22, roughness: 0.42 });
   fobSheetMat.userData.roof = true;
-  /** Roof rise from eaves to ridge (m): ENGINEERING REFERENCE REQUIRED – NOT VERIFIED. */
-  const FOB_ROOF_RISE = 0.9;
+  // As the platform shelters: dark steel-grey underside, grey fascia boards, and the closing sheets
+  // at the top of the stair covers (seen from both sides)
+  const underTex = materials.trackTexture(materials.tex.corrugated().clone());
+  underTex.needsUpdate = true;
+  const fobUnderMat = materials.standard(0x646d75, { map: underTex, metalness: 0.48, roughness: 0.52 });
+  fobUnderMat.userData.roof = true;
+  const fobFasciaMat = materials.standard(0x5c6570, { metalness: 0.4, roughness: 0.5 });
+  const fobGableMat = materials.trackMaterial(
+    new THREE.MeshStandardMaterial({ color: 0xffffff, map: materials.tex.blueSheet(), metalness: 0.22, roughness: 0.42, side: THREE.DoubleSide })
+  );
+  fobGableMat.userData.roof = true;
+  /**
+   * Deck roof: the V butterfly of the platform shelters. Valley gutter on the bridge centre line
+   * this high above the deck (m); wings rise 1 in 10 to the outer edges. Height and slope:
+   * ENGINEERING REFERENCE REQUIRED – NOT VERIFIED.
+   */
+  const FOB_VALLEY_H = 3.75;
   /** Height of the services purlin (bottom-chord level) above the deck (m). */
   const FOB_PURLIN_H = 3.3;
   /** Web stiffener positions on the girder faces, and truss members (instanced after the loop). */
@@ -281,52 +397,70 @@ export function buildFobs({ groups, materials, labels }) {
       for (const x of [x0 - 0.03, x1 + 0.03]) stiffeners.push([x, z]);
     }
 
-    // Pitched roof on steel trusses. The horizontal bottom chord stays at DT + 3.3 (JBs and
-    // cable runs hang from it); top chords at the roof pitch with king post and diagonals.
-    // Pitch and member sizes: ENGINEERING REFERENCE REQUIRED – NOT VERIFIED.
+    // V butterfly roof, as on the platform shelters: two wings of blue sheet (dark steel-grey
+    // underneath) from a valley gutter on the bridge centre line up 1 in 10 to a fascia board along
+    // each outer edge, with the zig-zag valance below it. Carried by V lattice trusses every 6 m
+    // whose horizontal bottom chord stays at DT + 3.3 (JBs, cable runs, deck cameras and signs hang
+    // from it). Slope, heights and member sizes: ENGINEERING REFERENCE REQUIRED – NOT VERIFIED.
     const ex0 = x0 - 0.4;
     const ex1 = x1 + 0.4;
-    const eaveH = DT + 3.4;
-    const ridgeH = eaveH + FOB_ROOF_RISE;
+    const pr = roofProfile(ex0, ex1, f.x, DT + FOB_VALLEY_H, 'v');
+    const valleyH = pr.valley;
+    const eaveH = pr.eave;
     const zt = f.top * ZS;
     const zb = f.bot * ZS;
+    const ext = 0.15 / ZS; // sheets run 0.15 m past each end of the deck
     for (const x of [x0 - 0.3, x1 + 0.3]) addBox(x - 0.12, f.top, x + 0.12, f.bot, DT + 3.25, DT + 3.45, frameMat, g, false);
     for (let y = f.top; y <= f.bot; y += 15) {
       const z = y * ZS;
       addBox(ex0, y - 0.15, ex1, y + 0.15, DT + 3.3, DT + 3.42, frameMat, g, false); // bottom chord
-      trussBeam(ex0, eaveH, z, f.x, ridgeH, z, 0.13);
-      trussBeam(ex1, eaveH, z, f.x, ridgeH, z, 0.13);
-      trussBeam(f.x, DT + 3.42, z, f.x, ridgeH, z, 0.09);
       for (const xe of [ex0, ex1]) {
+        trussBeam(xe, eaveH - 0.08, z, f.x, valleyH - 0.08, z, 0.13); // top chord along the wing
+        trussBeam(xe, DT + 3.42, z, xe, eaveH - 0.08, z, 0.09); // end post at the high edge
         const xm = (xe + f.x) / 2;
-        trussBeam(xm, DT + 3.42, z, xm, (eaveH + ridgeH) / 2, z, 0.07);
-        trussBeam(xm, DT + 3.42, z, f.x, ridgeH, z, 0.06);
+        const hm = pr.underside(xm) - 0.08;
+        trussBeam(xm, DT + 3.42, z, xm, hm, z, 0.07); // vertical
+        trussBeam(xm, DT + 3.42, z, xe, eaveH - 0.08, z, 0.06); // diagonals
+        trussBeam(xm, DT + 3.42, z, f.x, valleyH - 0.08, z, 0.06);
       }
+      trussBeam(f.x, DT + 3.42, z, f.x, valleyH - 0.08, z, 0.09); // post under the valley
     }
-    const W = Math.hypot(f.x - ex0, FOB_ROOF_RISE);
-    const Lz = zb - zt + 0.3;
+    // Purlins along the bridge at the truss panel points
+    for (const xp of [ex0 + 0.15, (ex0 + f.x) / 2, (ex1 + f.x) / 2, ex1 - 0.15]) {
+      const h = pr.underside(xp) - 0.06;
+      trussBeam(xp, h, zt - 0.1, xp, h, zb + 0.1, 0.06);
+    }
     for (const side of [-1, 1]) {
-      const geo = new THREE.BoxGeometry(Lz, 0.06, W + 0.1).rotateY(Math.PI / 2);
-      const uv = geo.attributes.uv;
-      for (let i = 0; i < uv.count; i++) uv.setX(i, uv.getX(i) * (Lz / 0.9));
-      const sheet = new THREE.Mesh(geo, fobSheetMat);
-      sheet.position.set(f.x + (side * (f.x - ex0)) / 2, (eaveH + ridgeH) / 2 + 0.06, (zt + zb) / 2);
-      sheet.rotation.z = -side * Math.atan2(FOB_ROOF_RISE, f.x - ex0);
-      sheet.castShadow = true;
-      sheet.receiveShadow = true;
-      g.add(sheet);
       const xe = side < 0 ? ex0 : ex1;
-      addBox(xe - 0.12, f.top, xe + 0.12, f.bot, eaveH - 0.12, eaveH + 0.04, gutterMat, g, false);
+      sheetSlab(
+        [
+          [f.x, valleyH + SHEET_T + 0.02, zt - 0.15],
+          [f.x, valleyH + SHEET_T + 0.02, zb + 0.15],
+          [xe, eaveH + SHEET_T + 0.02, zb + 0.15],
+          [xe, eaveH + SHEET_T + 0.02, zt - 0.15],
+        ],
+        fobSheetMat,
+        fobUnderMat,
+        g,
+        0.9
+      );
+      // Fascia board along the high outer edge, and the zig-zag valance below it
+      addBox(xe + side * 0.02, f.top - ext, xe + side * 0.08, f.bot + ext, eaveH - 0.22, eaveH + 0.1, fobFasciaMat, g, false);
+      const Lz = zb - zt + 0.3;
       const vt = materials.trackTexture(materials.tex.valance().clone());
       vt.needsUpdate = true;
       vt.repeat.set(Lz / 0.35, 1);
       const vm = materials.trackMaterial(new THREE.MeshStandardMaterial({ map: vt, alphaTest: 0.5, side: THREE.DoubleSide, roughness: 0.7 }));
       const val = new THREE.Mesh(new THREE.PlaneGeometry(Lz, 0.42), vm);
       val.rotation.y = Math.PI / 2;
-      val.position.set(xe + side * 0.14, eaveH - 0.25, (zt + zb) / 2);
+      val.position.set(xe + side * 0.13, eaveH - 0.24, (zt + zb) / 2);
       g.add(val);
     }
-    addBox(f.x - 0.25, f.top, f.x + 0.25, f.bot, ridgeH + 0.03, ridgeH + 0.15, frameMat, g, false);
+    // Valley gutter along the bridge centre line, with a steel end tie under it at both ends
+    addBox(f.x - 0.25, f.top - ext, f.x + 0.25, f.bot + ext, valleyH - 0.14, valleyH + 0.04, gutterMat, g, false);
+    for (const y of [f.top - ext, f.bot + ext]) addBox(ex0, y - 0.05 / ZS, ex1, y + 0.05 / ZS, valleyH - 0.3, valleyH - 0.14, fobFasciaMat, g, false);
+    /** Underside of the deck roof at plan x (for the closing sheets of the stair covers). */
+    const deckRoofUnder = (x) => pr.underside(x) - 0.02;
     // Services purlin along the bridge centreline at bottom-chord level: deck cameras hang from it
     addBox(f.x - 0.08, f.top, f.x + 0.08, f.bot, DT + FOB_PURLIN_H, DT + FOB_PURLIN_H + 0.12, frameMat, g, false);
 
@@ -418,7 +552,7 @@ export function buildFobs({ groups, materials, labels }) {
         const [a0, a1] = [cy(c.band) - 4, cy(c.band) + 4];
         const Lx = c.side * 24;
         const xs = c.side > 0 ? x1 : x0;
-        ends.push(buildStair(g, xs, Lx, a0, a1, footH(c.band, xs + Lx, (a0 + a1) / 2)));
+        ends.push(buildStair(g, xs, Lx, a0, a1, footH(c.band, xs + Lx, (a0 + a1) / 2), deckRoofUnder(xs)));
       }
 
       if (c.kind === 'lift') {
@@ -460,7 +594,8 @@ export function buildFobs({ groups, materials, labels }) {
             [x1 + 30.2, PH],
           ],
           c.y0,
-          c.y1
+          c.y1,
+          deckRoofUnder(x1)
         );
         const zc = ((c.y0 + c.y1) / 2) * ZS;
         const width = (c.y1 - c.y0) * ZS - 0.7;
@@ -486,12 +621,12 @@ export function buildFobs({ groups, materials, labels }) {
         const [a0, a1] = c.y0 != null ? [c.y0, c.y1] : [cy(c.band) - 4, cy(c.band) + 4];
         const Lx = c.side * (c.length || (c.side > 0 ? 20 : 24));
         const xs = c.side > 0 ? x1 : x0;
-        ends.push(buildStair(g, xs, Lx, a0, a1, footH(c.band, xs + Lx, (a0 + a1) / 2)));
+        ends.push(buildStair(g, xs, Lx, a0, a1, footH(c.band, xs + Lx, (a0 + a1) / 2), deckRoofUnder(xs)));
       }
 
       if (c.kind === 'slope') {
         // Shown as a standard staircase down to the PF-4 back road (survey records a slope)
-        ends.push(buildStair(g, x0, -24, 28, 36, 0));
+        ends.push(buildStair(g, x0, -24, 28, 36, 0, deckRoofUnder(x0)));
       }
     }
 
