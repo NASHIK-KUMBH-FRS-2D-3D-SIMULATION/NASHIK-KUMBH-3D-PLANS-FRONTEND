@@ -16,8 +16,8 @@ import {
 import { N8AOPostPass } from 'n8ao';
 
 /**
- * Keeps the empty background its exact theme colour (plain white by day, navy at night) after
- * tone mapping and grading, so only the station itself is graded.
+ * Keeps a plain background its exact colour (navy at night) after tone mapping and grading, so only
+ * the station itself is graded. By day the open sky shows instead and is left as it is.
  */
 class BackdropEffect extends Effect {
   constructor() {
@@ -25,11 +25,18 @@ class BackdropEffect extends Effect {
       'BackdropEffect',
       /* glsl */ `
         uniform vec3 backdrop;
+        uniform float plain;
         void mainImage(const in vec4 inputColor, const in vec2 uv, const in float depth, out vec4 outputColor) {
-          outputColor = depth >= 0.99999 ? vec4(backdrop, inputColor.a) : inputColor;
+          outputColor = plain > 0.5 && depth >= 0.99999 ? vec4(backdrop, inputColor.a) : inputColor;
         }
       `,
-      { attributes: EffectAttribute.DEPTH, uniforms: new Map([['backdrop', new THREE.Uniform(new THREE.Color(1, 1, 1))]]) }
+      {
+        attributes: EffectAttribute.DEPTH,
+        uniforms: new Map([
+          ['backdrop', new THREE.Uniform(new THREE.Color(1, 1, 1))],
+          ['plain', new THREE.Uniform(1)],
+        ]),
+      }
     );
   }
 }
@@ -39,7 +46,7 @@ class BackdropEffect extends Effect {
  * scene: soft ambient occlusion where surfaces meet (people on the floor, columns, sleepers in the
  * ballast, roof under-structure), a gentle bloom on the brightest highlights, Khronos PBR Neutral
  * tone mapping with a light contrast / colour grade, and SMAA edge smoothing. The scene, its
- * materials and its layout are untouched; the background stays the theme's plain colour.
+ * materials and its layout are untouched; the background is the sky by day, plain navy at night.
  */
 export class RealismPipeline {
   /**
@@ -83,9 +90,10 @@ export class RealismPipeline {
     this.composer.addPass(new EffectPass(camera, new SMAAEffect({ preset: SMAAPreset.HIGH })));
   }
 
-  /** @param {number} hex theme background colour */
+  /** @param {number | null} hex plain background colour (night), or null where the sky shows (day) */
   setBackdrop(hex) {
-    this.backdrop.uniforms.get('backdrop').value.setHex(hex).convertSRGBToLinear();
+    this.backdrop.uniforms.get('plain').value = hex == null ? 0 : 1;
+    if (hex != null) this.backdrop.uniforms.get('backdrop').value.setHex(hex).convertSRGBToLinear();
   }
 
   /**

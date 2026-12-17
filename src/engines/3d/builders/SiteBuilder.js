@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { terrainMaterial } from '../visualization/Terrain.js';
 import { BAND, BAND_NAMES, ENDS, LCS, OHE_LINES, PLAT, TRACK_BAND, X_LIMITS } from '../../../data/frame.js';
 import { AREAS, CROSS_WALKS, GATES, HAX, PLATS, ROADS, WALKS, YARD_TRACKS } from '../../../data/site.js';
 import { STATION_ID } from '../../../data/station.js';
@@ -14,8 +15,9 @@ export function buildSite({ groups, materials, labels }) {
   const NK = STATION_ID === 'nashik';
   const [TB0, TB1] = TRACK_BAND;
   const TMID = (TB0 + TB1) / 2;
-  // Clean white studio ground: pure white (matches the background) with soft shadows on top,
-  // so the station stands on its own without surrounding land
+  // Night (dark theme): the plain navy studio ground with soft shadows on top. By day the plane
+  // carries the open land round the station instead (terrainMat: dry earth and grass patches,
+  // lit and taking the sun's shadows itself) — Engine.setTheme switches between them
   const groundMat = materials.trackMaterial(new THREE.MeshBasicMaterial({ color: 0xffffff, toneMapped: false, fog: false }));
   const ground = new THREE.Mesh(new THREE.PlaneGeometry(20000, 20000), groundMat);
   ground.rotation.x = -Math.PI / 2;
@@ -29,6 +31,7 @@ export function buildSite({ groups, materials, labels }) {
   shade.position.set(330, 0, 100);
   shade.receiveShadow = true;
   groups.ground.add(shade);
+  const terrainMat = terrainMaterial(materials);
 
   /** Surface material tiled to an area of `w` × `d` metres. */
   const surface = (base, w, d, tile, tint = 0xffffff) => {
@@ -316,5 +319,5 @@ export function buildSite({ groups, materials, labels }) {
   labels.add(ENDS[0], X_LIMITS[0], NK ? 170 : TMID, 14, 'ld', null);
   labels.add(ENDS[1], X_LIMITS[1], NK ? 170 : TMID, 14, 'ld', null);
 
-  return { groundMat };
+  return { groundMat, terrainMat, ground, shade };
 }

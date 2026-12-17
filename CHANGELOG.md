@@ -1601,3 +1601,27 @@ the deck and reappeared at the other end. Now (`simulation/fobTrips.js`, shared 
   speed, lift users waiting and hidden in the car, closed bridges empty). The usual figures,
   lanes, platforms and everything else are unchanged. Mix of ways up / down and of journeys:
   ENGINEERING REFERENCE REQUIRED – NOT VERIFIED.
+
+## 2026-12-17 (2) — Sky and open land round the stations (light theme)
+
+As in the station team's reference tour (`NashikRoad_Outside_Tour.mp4`): by day the 3D view no
+longer floats on a white sheet — every station stands on open land under a real sky. The night
+(dark) theme is exactly as before. Lighting, materials, buildings and everything on the stations are
+unchanged.
+- **Real sky** (`visualization/SkyManager.js`): the photographed Poly Haven sky already used for the
+  light (`kloofendal_48d_partly_cloudy_puresky`, CC0) is now also the background: blue sky with
+  real clouds, turned so the photo's sun stands at the scene sun's compass bearing (found from the
+  photo's brightest point), so shadows fall the right way under it. Until the photo has loaded the
+  drawn sky stands in.
+- **Haze where land meets sky**: the far ground fades (from 2.2 km, fully by 8.2 km, inside the
+  camera's 9 km reach) into the photo's own horizon colour, so no ground edge or seam shows.
+- **Open land** (`visualization/Terrain.js`, used by `builders/SiteBuilder.js`): dry ochre earth with
+  irregular patches of green grass out to the horizon. Photographed ground from Poly Haven (CC0)
+  once its files are in `public/textures/pbr/brown_mud_dry/` and `leafy_grass/` (`diff.jpg`,
+  `nor.jpg`, `rough.jpg`, 1K — see `CREDITS.md`); until then built-in soil and grass textures draw
+  the same land. No visible repeats (soil at three scales, grass from large noise, a gentle
+  large-scale light / dark variation; relief fades with distance). The land is lit and takes the
+  sun's shadows itself (the soft shadow sheet stays for the night ground).
+- Post-processing (`RealismPipeline.js`) keeps a plain backdrop only at night, so the sky shows by day.
+- Tests: `visualization/sky.test.js` (the photo's sun turned to the scene sun's bearing; haze
+  colour from the photo's horizon).

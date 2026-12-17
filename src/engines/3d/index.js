@@ -68,7 +68,7 @@ export class Engine {
     this.memory = new MemoryManager();
     this.anim = new AnimationManager();
 
-    // Daylight sky light (blue skylight above, warm ground bounce below); background stays white
+    // Daylight sky: the real sky photo by day (background and light), plain navy at night
     const sunDir = this.lighting.sun.position.clone().sub(this.lighting.sun.target.position).normalize();
     this.sky = new SkyManager(this.scene, this.renderer, sunDir);
     this.scene.environment = this.sky.environment;
@@ -193,7 +193,8 @@ export class Engine {
     this.pbrTimer = setTimeout(() => this.materials.applyPbr(this.scene), 3000);
     /** "Realistic" look: 'auto' (on unless the GPU proves slow), 'on' or 'off'. */
     this.realismPref = 'auto';
-    this.bgHex = 0xffffff;
+    /** Plain background colour behind the station (night), or null where the open sky shows (day). */
+    this.bgHex = null;
     this.setRealism('auto');
 
     this.cameraMgr.flyToRegion(null, true);
@@ -679,9 +680,14 @@ export class Engine {
     this.applyLight();
     this.sky.setTheme(dark);
     this.cams.setNight(dark);
-    // Ground blends into the background in both themes (white by day, navy at night)
+    // By day the station stands on open land under the sky; at night on the plain navy ground
+    const outdoors = !dark && !!this.site.terrainMat;
+    this.site.ground.material = outdoors ? this.site.terrainMat : this.site.groundMat;
+    // The lit land takes the sun's shadows itself; the soft shadow sheet is for the plain ground
+    this.site.ground.receiveShadow = outdoors;
+    this.site.shade.visible = !outdoors;
     this.site.groundMat.color.setHex(dark ? 0x0f172a : 0xffffff);
-    this.bgHex = dark ? 0x0f172a : 0xffffff;
+    this.bgHex = outdoors ? null : dark ? 0x0f172a : 0xffffff;
     this.rendererMgr.realism?.setBackdrop(this.bgHex);
     this.container.classList.toggle('dk', dark);
   }
