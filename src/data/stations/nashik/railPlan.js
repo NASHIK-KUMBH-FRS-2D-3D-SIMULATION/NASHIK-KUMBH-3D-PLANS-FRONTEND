@@ -191,11 +191,15 @@ export function railPolyline(pts, zone = null) {
  */
 export const railHeading = (dir) => (dir + 180) % 360;
 
-/** Quick views in the portal: the three parts of the station along the line. [x0, y0, x1, y1] */
-export const RAIL_VIEWS = Object.freeze([
-  Object.freeze({ id: 'csmt', label: 'CSMT end', name: 'CSMT end: goods yard, holding area 2, sidings and LC 88', box: Object.freeze([120, 236, 560, 614]) }),
-  Object.freeze({ id: 'centre', label: 'Station centre', name: 'Station centre: station building, platforms 1 – 4 and the FOBs', box: Object.freeze([540, 236, 900, 614]) }),
-  Object.freeze({ id: 'bsl', label: 'BSL end', name: 'BSL end: parcel office, east side, stabling and LC 90', box: Object.freeze([800, 236, 1180, 614]) }),
+/**
+ * The station in three parts along the line, end to end (the drawing's full height), the same in
+ * the portal (sidebar: CSMT end · Station centre · BSL end) and in the exported PDF (one page each).
+ * Split at the holding areas and past the FOB 2 / existing FOB at CH(+)232: [x0, y0, x1, y1].
+ */
+export const RAIL_PARTS = Object.freeze([
+  Object.freeze({ id: 'csmt', label: 'CSMT end', name: 'CSMT end: goods yard, holding area 2, sidings, LC 88', box: Object.freeze([10, 203, 576, 677]) }),
+  Object.freeze({ id: 'centre', label: 'Station centre', name: 'Station centre: holding area 1, station building, platforms 1 – 4, FOBs', box: Object.freeze([560, 203, 888, 677]) }),
+  Object.freeze({ id: 'bsl', label: 'BSL end', name: 'BSL end: platform ends, parcel office, east side, stabling, LC 90', box: Object.freeze([872, 203, 1183, 677]) }),
 ]);
 
 /**

@@ -25,6 +25,9 @@ export const COL = Object.freeze({
   sel: '#06b6d4',
 });
 
+/** How light the railway's drawing is drawn under the CCTV items (portal and export alike). */
+export const RAIL_DRAWING_OPACITY = 0.5;
+
 /** Legend rows: symbol key and words. */
 export const LEGEND_ROWS = Object.freeze([
   ['B', 'Bullet camera (arrow side = view)'],

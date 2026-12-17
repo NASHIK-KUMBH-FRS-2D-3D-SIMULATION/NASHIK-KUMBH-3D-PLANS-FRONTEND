@@ -13,19 +13,23 @@ import {
   StandardFonts,
 } from '../../vendor/pdf-lib.esm.min.js';
 import { RAIL } from '../../data/railPlan.js';
-import { COL, LEGEND_ROWS, pointLayout, sheetDate } from './sheet.js';
+import { COL, LEGEND_ROWS, pointLayout, RAIL_DRAWING_OPACITY, sheetDate } from './sheet.js';
 
 /**
- * "Export plan": three A3 pages, for what is selected in the legend (everything when nothing is):
- *  1. The plan, end to end: the railway's drawing (its own PDF page, embedded unchanged, without the
- *     sheet frame and heading box), the selected CCTV items on it, and under it the CCTV legend and
- *     the railway's "Legends of proposed structures".
- *  2. Overview summary: the selected items' totals and the caution note.
- *  3. Breakdown: the selected items region by region.
+ * "Export plan": six A3 pages, for what is selected in the legend (everything when nothing is):
+ *  1. The plan, end to end: the railway's drawing (its own PDF page, embedded unchanged and drawn
+ *     light as in the portal, without the sheet frame and heading box), the selected CCTV items on
+ *     it, and under it the CCTV legend and the railway's legend of proposed structures.
+ *  2 – 4. CSMT end, Station centre, BSL end: the same, larger, one part per page (the parts of the
+ *     portal's sidebar), with a key plan and what is in the part.
+ *  5. Overview summary: the selected items' totals and the caution note.
+ *  6. Breakdown: the selected items region by region.
  * Built in the browser with pdf-lib (bundled in src/vendor, loaded only when exporting).
  */
 
 const A3 = [1191, 842];
+/** Pages in every export: whole plan, three parts, summary, breakdown. */
+const PAGES = 6;
 const M = 22;
 
 const hex = (h) => {
@@ -169,15 +173,15 @@ function drawOverlay(V, O, sel, s) {
   const on = (k) => sel.keys.includes(k);
   if (on('cat6')) {
     // As the OFC: white casing first (all runs), then the cable
-    for (const c of O.cat6) V.path(polyD(c.path), { borderColor: WHITE, borderWidth: s * 0.42, borderLineCap: 1 });
-    for (const c of O.cat6) V.path(polyD(c.path), { borderColor: C.cat6, borderWidth: s * 0.22, borderLineCap: 1 });
+    for (const c of O.cat6) V.path(polyD(c.path), { borderColor: WHITE, borderWidth: s * 0.32, borderLineCap: 1 });
+    for (const c of O.cat6) V.path(polyD(c.path), { borderColor: C.cat6, borderWidth: s * 0.15, borderOpacity: 0.8, borderLineCap: 1 });
   }
   if (on('ofc')) {
     for (const r of O.ofc) {
       for (const pts of r.paths) {
         const d = polyD(pts);
-        V.path(d, { borderColor: WHITE, borderWidth: s * 0.62, borderLineCap: 1 });
-        V.path(d, { borderColor: r.basis === 'survey' ? C.ofc : C.ofcEst, borderWidth: s * 0.36, borderDashArray: r.basis === 'survey' ? undefined : [s * 0.9, s * 0.5], borderLineCap: 1 });
+        V.path(d, { borderColor: WHITE, borderWidth: s * 0.46, borderLineCap: 1 });
+        V.path(d, { borderColor: r.basis === 'survey' ? C.ofc : C.ofcEst, borderWidth: s * 0.24, borderOpacity: 0.85, borderDashArray: r.basis === 'survey' ? undefined : [s * 0.9, s * 0.5], borderLineCap: 1 });
       }
     }
     for (const j of O.jbs) if (j.tap) V.path(`M${j.tap[0]} ${j.tap[1]} L${j.at[0]} ${j.at[1]}`, { borderColor: C.ofc, borderWidth: s * 0.16, borderDashArray: [s * 0.4, s * 0.3] });
@@ -231,7 +235,7 @@ function pageFrame(page, fonts, { title, selLabel, date, n }) {
   page.drawLine({ start: { x: M, y: H - 44 }, end: { x: W - M, y: H - 44 }, thickness: 0.6, color: C.line });
   page.drawLine({ start: { x: M, y: 30 }, end: { x: W - M, y: 30 }, thickness: 0.6, color: C.line });
   page.drawText(pdfText('Nasik Road station · Nashik Simhastha Kumbh Mela 2027 · Tender BSL-N-SNT-20-2026-27 · Bhusawal Division, Central Railway'), { x: M, y: 16, size: 8, font: fonts.reg, color: C.ink2 });
-  const r = pdfText(`SNR EDatas Private Limited · ${date} · Page ${n} of 3`);
+  const r = pdfText(`SNR EDatas Private Limited · ${date} · Page ${n} of ${PAGES}`);
   page.drawText(r, { x: W - M - fonts.reg.widthOfTextAtSize(r, 8), y: 16, size: 8, font: fonts.reg, color: C.ink2 });
 }
 
@@ -246,11 +250,42 @@ function box(page, fonts, x, top, w, h, title, { fill = WHITE, edge = C.line, ti
  * or heading box) and its "Legends of proposed structures" block is shown under the plan instead,
  * with the CCTV legend.
  */
+/**
+ * Draw part of the railway's drawing (`box`, clamped to the drawing) at (ox, oy) scale sc: their own
+ * PDF page, light as in the portal, with their legend block masked (it is shown under the whole
+ * plan), and the selected CCTV items on it, symbol size s.
+ */
+async function drawRail(doc, page, fonts, O, src, sel, box, ox, oy, sc, s) {
+  const [k0, k1, k2, k3] = RAIL.RAIL_EXPORT.crop;
+  const crop = [Math.max(box[0], k0), Math.max(box[1], k1), Math.min(box[2], k2), Math.min(box[3], k3)];
+  const [cx0, cy0, cx1, cy1] = crop;
+  const w = (cx1 - cx0) * sc;
+  const h = (cy1 - cy0) * sc;
+  const emb = await doc.embedPage(src, { left: cx0, right: cx1, bottom: 842 - cy1, top: 842 - cy0 });
+  const P = (u, v) => [ox + (u - cx0) * sc, oy + (cy1 - v) * sc];
+  const hole = RAIL.RAIL_EXPORT.legendHole.map(([u, v]) => P(u, v));
+  page.pushOperators(pushGraphicsState(), rectangle(ox, oy, w, h), moveTo(...hole[0]), ...hole.slice(1).map((q) => lineTo(...q)), closePath(), clipEvenOdd(), endPath());
+  page.drawPage(emb, { x: ox, y: oy, xScale: sc, yScale: sc });
+  // Light, as in the portal: a white wash over the drawing (prints the same in every viewer)
+  page.drawRectangle({ x: ox, y: oy, width: w, height: h, color: WHITE, opacity: 1 - RAIL_DRAWING_OPACITY });
+  page.pushOperators(popGraphicsState());
+  page.pushOperators(pushGraphicsState(), rectangle(ox, oy, w, h), clip(), endPath());
+  drawOverlay(view(page, fonts, crop, ox, oy, sc), O, sel, s);
+  page.pushOperators(popGraphicsState());
+  return { crop, w, h };
+}
+
+/** CCTV legend rows for the selection. */
+const legendRowsFor = (sel) => LEGEND_ROWS.filter(([k]) => sel.keys.some((x) => LEGEND_OF[x].includes(k)) || (sel.all && k === 'mount'));
+
+/**
+ * Page 1: the plan end to end, the CCTV legend and the railway's legend of proposed structures
+ * under it.
+ */
 async function planPage(doc, fonts, O, src, sel, meta) {
   const page = doc.addPage(A3);
   const [W, H] = A3;
-  const crop = RAIL.RAIL_EXPORT.crop;
-  const [cx0, cy0, cx1, cy1] = crop;
+  const [cx0, cy0, cx1, cy1] = RAIL.RAIL_EXPORT.crop;
   const sc = (W - 2 * M) / (cx1 - cx0);
   const ox = M;
   // Plan and the legend boxes under it, centred between the heading and the footer line
@@ -260,33 +295,14 @@ async function planPage(doc, fonts, O, src, sel, meta) {
   const free = H - 44 - 30 - (planH + gap + boxH);
   const topY = H - 44 - free / 2;
   const oy = topY - planH;
-
-  const emb = await doc.embedPage(src, { left: cx0, right: cx1, bottom: 842 - cy1, top: 842 - cy0 });
-  // Leave out the railway's legend block (shown under the plan instead): clip it away
-  const P = (u, v) => [ox + (u - cx0) * sc, oy + (cy1 - v) * sc];
-  const hole = RAIL.RAIL_EXPORT.legendHole.map(([u, v]) => P(u, v));
-  page.pushOperators(
-    pushGraphicsState(),
-    rectangle(ox, oy, (cx1 - cx0) * sc, (cy1 - cy0) * sc),
-    moveTo(...hole[0]),
-    ...hole.slice(1).map((q) => lineTo(...q)),
-    closePath(),
-    clipEvenOdd(),
-    endPath()
-  );
-  page.drawPage(emb, { x: ox, y: oy, xScale: sc, yScale: sc });
-  page.pushOperators(popGraphicsState());
-
-  page.pushOperators(pushGraphicsState(), rectangle(ox, oy, (cx1 - cx0) * sc, (cy1 - cy0) * sc), clip(), endPath());
-  drawOverlay(view(page, fonts, crop, ox, oy, sc), O, sel, 2.6);
-  page.pushOperators(popGraphicsState());
+  await drawRail(doc, page, fonts, O, src, sel, RAIL.RAIL_EXPORT.crop, ox, oy, sc, 3.4);
 
   // Under the plan: CCTV legend | the railway's legend of proposed structures
   const bTop = oy - gap;
   const bH = boxH;
   const half = (W - 2 * M - 12) / 2;
   box(page, fonts, M, bTop, half, bH, sel.all ? 'CCTV LEGEND' : 'CCTV LEGEND (ITEMS IN THIS EXPORT)');
-  const rows = LEGEND_ROWS.filter(([k]) => sel.keys.some((s) => LEGEND_OF[s].includes(k)) || (sel.all && k === 'mount'));
+  const rows = legendRowsFor(sel);
   const per = Math.ceil(rows.length / 2);
   const LV = view(page, fonts, [0, 0, 100, 100], M + 12, bTop - 26 - 100 * 1.45, 1.45);
   rows.forEach(([key, label], i) => {
@@ -306,6 +322,82 @@ async function planPage(doc, fonts, O, src, sel, meta) {
     page.drawText(pdfText(t), { x, y, size: 9.5, font: fonts.reg, color: C.ink });
   });
   pageFrame(page, fonts, { title: 'NASIK ROAD STATION · CCTV LAYOUT ON THE RAILWAY LINE DIAGRAM', ...meta, n: 1 });
+}
+
+/** Pages 2 – 4: one part of the station, larger, with a key plan, what is in it and the legend. */
+async function partPage(doc, fonts, O, src, sel, part, n, meta) {
+  const page = doc.addPage(A3);
+  const [W, H] = A3;
+  const sideW = 290;
+  const areaW = W - 2 * M - sideW - 30;
+  const areaTop = H - 56;
+  const areaH = areaTop - 42;
+  const [k0, k1, k2, k3] = RAIL.RAIL_EXPORT.crop;
+  const b = [Math.max(part.box[0], k0), Math.max(part.box[1], k1), Math.min(part.box[2], k2), Math.min(part.box[3], k3)];
+  const sc = Math.min(areaW / (b[2] - b[0]), areaH / (b[3] - b[1]));
+  const w = (b[2] - b[0]) * sc;
+  const h = (b[3] - b[1]) * sc;
+  const ox = M + (areaW - w) / 2;
+  const oy = areaTop - h - (areaH - h) / 2;
+  // Symbols and IDs about 7 pt and 4.5 pt on the printed page
+  const sPart = 7 / sc;
+  await drawRail(doc, page, fonts, O, src, sel, b, ox, oy, sc, sPart);
+  page.drawRectangle({ x: ox, y: oy, width: w, height: h, borderColor: C.line, borderWidth: 0.6 });
+  // IDs of the camera points and JBs in the part (selected kinds)
+  const camSel = sel.keys.filter((k) => ['B', 'D', 'P', 'F', 'pole'].includes(k));
+  const inB = (q) => q[0] >= b[0] && q[0] <= b[2] && q[1] >= b[1] && q[1] <= b[3];
+  const V = view(page, fonts, b, ox, oy, sc);
+  const sIds = sPart;
+  for (const p of O.points) {
+    if (!inB(p.at)) continue;
+    if (!p.cams.some((c) => camSel.includes(c.type)) && !(p.pole && camSel.includes('pole'))) continue;
+    V.text(p.at[0] + sIds * 1.15, p.at[1] - sIds * 0.75, p.id, 4.6 / sc, { bold: true, color: C.ink2 });
+  }
+  if (sel.keys.includes('jb')) for (const j of O.jbs) if (inB(j.at)) V.text(j.at[0] + sIds * 0.6, j.at[1] + sIds * 1.2, j.id, 4 / sc, { color: hex('#92400e') });
+
+  // Side column: key plan, what is in this part, legend
+  const sx = W - M - sideW;
+  let y = areaTop;
+  page.drawText(pdfText(part.label.toUpperCase()), { x: sx, y: y - 14, size: 15, font: fonts.bold, color: hex('#1d4ed8') });
+  const sub = wrap(fonts.reg, part.name.split(': ')[1] ?? '', 9.5, sideW);
+  sub.forEach((ln, i) => page.drawText(ln, { x: sx, y: y - 30 - i * 12, size: 9.5, font: fonts.reg, color: C.ink2 }));
+  y -= 36 + sub.length * 12;
+  // Key plan
+  const [c0, c1, c2, c3] = RAIL.RAIL_EXPORT.crop;
+  const ks = sideW / (c2 - c0);
+  const kh = (c3 - c1) * ks;
+  const kp = await doc.embedPage(src, { left: c0, right: c2, bottom: 842 - c3, top: 842 - c1 });
+  page.drawPage(kp, { x: sx, y: y - kh, xScale: ks, yScale: ks, opacity: 0.6 });
+  page.drawRectangle({ x: sx, y: y - kh, width: sideW, height: kh, borderColor: C.line, borderWidth: 0.6 });
+  page.drawRectangle({ x: sx + (b[0] - c0) * ks, y: y - kh + (c3 - b[3]) * ks, width: (b[2] - b[0]) * ks, height: (b[3] - b[1]) * ks, color: hex('#1d4ed8'), opacity: 0.12, borderColor: hex('#1d4ed8'), borderWidth: 1.2 });
+  page.drawText('Key plan: this part', { x: sx, y: y - kh - 12, size: 8.5, font: fonts.reg, color: C.ink2 });
+  y -= kh + 30;
+  // In this part
+  page.drawText('IN THIS PART', { x: sx, y, size: 10, font: fonts.bold, color: C.ink });
+  y -= 16;
+  const pts = O.points.filter((p) => inB(p.at));
+  const lines = [];
+  for (const k of ['B', 'D', 'P', 'F']) if (sel.keys.includes(k)) lines.push(`${KIND_NAME[k]} cameras: ${pts.reduce((a, p) => a + p.cams.filter((c) => c.type === k).length, 0)}`);
+  if (sel.keys.includes('pole')) lines.push(`GI poles: ${pts.filter((p) => p.pole).length}`);
+  if (sel.keys.includes('jb')) lines.push(`Junction boxes: ${O.jbs.filter((j) => inB(j.at)).length}`);
+  if (sel.keys.includes('joint')) lines.push(`OFC joints: ${O.joints.filter((j) => j.kind !== 'splice' && inB(j.at)).length}`);
+  if (sel.keys.includes('cat6') || sel.keys.includes('ofc')) lines.push(`${['cat6', 'ofc'].filter((k) => sel.keys.includes(k)).map((k) => KIND_NAME[k]).join(' and ')}: routes as drawn`);
+  lines.forEach((t) => {
+    page.drawText(pdfText(t), { x: sx, y, size: 10, font: fonts.reg, color: C.ink });
+    y -= 14;
+  });
+  y -= 10;
+  // Legend
+  page.drawText('CCTV LEGEND', { x: sx, y, size: 10, font: fonts.bold, color: C.ink });
+  const rows = legendRowsFor(sel);
+  const LV = view(page, fonts, [0, 0, 100, 100], sx, y - 12 - 100 * 1.25, 1.25);
+  rows.forEach(([key, label], i) => {
+    legendMark(LV, key, 0, i * 14);
+    LV.text(15, i * 14 + 7.6, label, 7.4);
+  });
+  y -= 22 + rows.length * 14 * 1.25;
+  page.drawText(pdfText('Railway legend of proposed structures: page 1.'), { x: sx, y: Math.max(48, y), size: 8.5, font: fonts.reg, color: C.ink2 });
+  pageFrame(page, fonts, { title: `NASIK ROAD STATION · ${part.label.toUpperCase()}`, ...meta, n });
 }
 
 /** What the selection totals to (whole station). */
@@ -358,10 +450,10 @@ function summaryPage(doc, fonts, O, sel, meta) {
 
   const notes = [
     'Base drawing: "Nashik Railway Station" line diagram, as issued by the railway (not to scale); CCTV items in colour on top, placed at their platform, FOB, building or area.',
-    'Quantities are the planning model’s, the same as the portal’s Details -> Bill of materials. Region by region: page 3.',
+    'Quantities are the planning model’s, the same as the portal’s Details -> Bill of materials. Region by region: page 6. The three parts, larger: pages 2 – 4.',
   ];
   notes.forEach((n, i) => page.drawText(pdfText(n), { x: M, y: top - i * 16, size: 10, font: fonts.reg, color: C.ink2 }));
-  pageFrame(page, fonts, { title: 'OVERVIEW SUMMARY', ...meta, n: 2 });
+  pageFrame(page, fonts, { title: 'OVERVIEW SUMMARY', ...meta, n: 5 });
 }
 
 /** Breakdown columns for the selection: [header, value of a region]. */
@@ -417,7 +509,7 @@ function breakdownPage(doc, fonts, O, sel, meta) {
   if (sel.keys.includes('cat6')) note.push('Cat-6E per region is rounded up to 10 m; its total matches the bill of materials.');
   if (sel.keys.includes('ofc')) note.push('OFC: a route serving several regions is counted once, in its first region.');
   page.drawText(pdfText(note.join(' ')), { x: M, y, size: 9, font: fonts.reg, color: C.ink2 });
-  pageFrame(page, fonts, { title: 'BREAKDOWN SUMMARY · REGION BY REGION', ...meta, n: 3 });
+  pageFrame(page, fonts, { title: 'BREAKDOWN SUMMARY · REGION BY REGION', ...meta, n: 6 });
 }
 
 /**
@@ -444,11 +536,15 @@ export async function exportRailPlanPdf(O, focus = [], progress = () => {}) {
   const fonts = { reg: await doc.embedFont(StandardFonts.Helvetica), bold: await doc.embedFont(StandardFonts.HelveticaBold) };
   const meta = { selLabel, date };
 
-  progress('Page 1: the plan…');
+  progress('Page 1: the whole plan…');
   await planPage(doc, fonts, O, src, sel, meta);
-  progress('Page 2: summary…');
+  for (const [i, part] of RAIL.RAIL_PARTS.entries()) {
+    progress(`Page ${i + 2}: ${part.label}…`);
+    await partPage(doc, fonts, O, src, sel, part, i + 2, meta);
+  }
+  progress('Page 5: summary…');
   summaryPage(doc, fonts, O, sel, meta);
-  progress('Page 3: breakdown…');
+  progress('Page 6: breakdown…');
   breakdownPage(doc, fonts, O, sel, meta);
 
   progress('Saving…');

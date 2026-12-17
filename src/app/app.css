@@ -5561,3 +5561,36 @@ table.t-all td.n {
   border-radius: 8px;
   z-index: 16;
 }
+/* The part of the station in view (sidebar: CSMT end / Station centre / BSL end) */
+.rp-part {
+  position: absolute;
+  left: 64px;
+  top: 12px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.08);
+  padding: 5px 6px 5px 12px;
+  font-size: 12.5px;
+  color: var(--ink2);
+  z-index: 16;
+}
+.rp-part b {
+  color: var(--accent);
+}
+.rp-part button {
+  border: 1px solid var(--line);
+  background: transparent;
+  border-radius: 7px;
+  padding: 4px 9px;
+  font: inherit;
+  font-size: 12px;
+  color: var(--ink);
+  cursor: pointer;
+}
+.rp-part button:hover {
+  background: #f1f5f9;
+}

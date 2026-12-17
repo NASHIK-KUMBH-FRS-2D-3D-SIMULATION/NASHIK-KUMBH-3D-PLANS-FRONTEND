@@ -5,7 +5,7 @@ import { useAppStore } from '../../store/useAppStore.js';
 import { Icon } from '../../ui/icons.jsx';
 import { CameraCard } from '../plan2d/CameraCard.jsx';
 import { usePanZoom } from '../plan2d/usePanZoom.js';
-import { COL, pointLayout } from './sheet.js';
+import { COL, pointLayout, RAIL_DRAWING_OPACITY } from './sheet.js';
 
 /**
  * Nasik Road 2D plan: the railway's own line diagram, exactly as issued, edge to edge, with the
@@ -22,7 +22,10 @@ export function RailPlan2D({ jumpRequest }) {
   const svgRef = useRef(null);
   const [dragging, setDragging] = useState(false);
   const [tip, setTip] = useState(null);
-  const [faded, setFaded] = useState(false);
+  // The railway drawing is shown light by default, so the CCTV items read first; full colour on demand
+  const [fullColour, setFullColour] = useState(false);
+  /** The part of the station chosen in the sidebar (CSMT end / Station centre / BSL end), with the Reset count it was chosen at. */
+  const [partPick, setPartPick] = useState({ part: null, seq: 0 });
   const [exporting, setExporting] = useState(null);
 
   const currentRegion = useAppStore((s) => s.currentRegion);
@@ -39,18 +42,42 @@ export function RailPlan2D({ jumpRequest }) {
 
   const regionBox = useCallback((id) => O.regions.find((r) => r.id === id)?.box ?? null, [O]);
 
-  // Region chosen in the menu: frame it on the drawing; none: the whole sheet
+  /** The part just chosen in the sidebar (read when the menu region is cleared for it). */
+  const partBoxRef = useRef(null);
+
+  // Region chosen in the menu: frame it on the drawing; none: the part chosen, or the whole plan
   useEffect(() => {
     const b = currentRegion ? regionBox(currentRegion) : null;
     if (b) {
       const pad = 14;
       focusBox([b[0] - pad, b[1] - pad, b[2] + pad, b[3] + pad], 0.04);
-    } else focusBox(plan.view, 0.005);
+    } else if (partBoxRef.current) focusBox(partBoxRef.current, 0.01);
+    else focusBox(plan.view, 0.005);
   }, [currentRegion, focusBox, plan.view, regionBox]);
 
   useEffect(() => {
-    if (viewResetSeq) focusBox(plan.view, 0.005);
+    if (!viewResetSeq) return;
+    partBoxRef.current = null;
+    focusBox(plan.view, 0.005);
   }, [viewResetSeq, focusBox, plan.view]);
+
+  // The part in view: cleared by Reset, by a region chosen in the menu, or by Whole plan
+  const part = partPick.seq === viewResetSeq && !currentRegion ? partPick.part : null;
+  const showPart = useCallback(
+    (p) => {
+      setPartPick({ part: p, seq: viewResetSeq });
+      partBoxRef.current = p.box;
+      if (currentRegion) setCurrentRegion(null);
+      focusBox(p.box, 0.01);
+    },
+    [currentRegion, focusBox, setCurrentRegion, viewResetSeq]
+  );
+  const showWhole = useCallback(() => {
+    setPartPick({ part: null, seq: viewResetSeq });
+    partBoxRef.current = null;
+    if (currentRegion) setCurrentRegion(null);
+    else focusBox(plan.view, 0.005);
+  }, [currentRegion, focusBox, plan.view, setCurrentRegion, viewResetSeq]);
 
   // A searched camera point: zoom straight onto it
   useEffect(() => {
@@ -84,7 +111,7 @@ export function RailPlan2D({ jumpRequest }) {
   const step = Math.round(Math.log2(Math.max(0.05, scalePxPerUnit)) * 4) / 4;
   const k = 2 ** step;
   // ≈ 6 px on the whole plan, growing to ≈ 12 px close in
-  const targetPx = 6 + 6 * Math.min(1, Math.max(0, (k - 1.4) / 2.6));
+  const targetPx = 8 + 6 * Math.min(1, Math.max(0, (k - 1.4) / 2.6));
   const s = Math.min(6, Math.max(0.5, targetPx / k));
   const showIds = layers.labels !== false && k >= 5.5;
   const showTags = layers.labels !== false && k >= 2.4;
@@ -152,7 +179,7 @@ export function RailPlan2D({ jumpRequest }) {
       >
         {/* The sheet: the railway's drawing as issued */}
         <rect data-bg="1" x={-4000} y={-4000} width={9000} height={9000} fill="#fff" />
-        <image data-bg="1" href={plan.svg} x={0} y={0} width={plan.page[0]} height={plan.page[1]} opacity={faded ? 0.38 : focus.length ? 0.45 : 1} />
+        <image data-bg="1" href={plan.svg} x={0} y={0} width={plan.page[0]} height={plan.page[1]} opacity={fullColour ? (focus.length ? 0.45 : 1) : focus.length ? 0.3 : RAIL_DRAWING_OPACITY} />
 
         {/* CCTV layout */}
         <g className="rp-cctv">
@@ -163,19 +190,20 @@ export function RailPlan2D({ jumpRequest }) {
           <PointsLayer points={O.points} s={s} focus={focus} showIds={showIds} selId={sel?.id} onHover={onHoverPoint} onSelect={onSelectPoint} />
           {showTags ? <RegionTags regions={O.regions} s={s} cur={currentRegion} onSelect={onSelectRegion} /> : null}
         </g>
+        {part ? <PartVeil box={part.box} /> : null}
       </svg>
 
       <nav className="rp-strip" aria-label="Plan tools">
-        <StripBtn icon="home" tip="Whole plan" onClick={() => (currentRegion ? setCurrentRegion(null) : focusBox(plan.view, 0.005))} />
+        <StripBtn icon="home" tip="Whole plan" on={!part} onClick={showWhole} />
         <StripBtn icon="rotL" tip="Reset: clear highlights and selection, whole plan centred" onClick={resetView} />
-        {RAIL.RAIL_VIEWS.map((v) => (
-          <StripBtn key={v.id} icon={v.id === 'csmt' ? 'chevL' : v.id === 'bsl' ? 'chevR' : 'target'} tip={v.name} onClick={() => focusBox(v.box, 0.01)} />
+        {RAIL.RAIL_PARTS.map((v) => (
+          <StripBtn key={v.id} icon={v.id === 'csmt' ? 'chevL' : v.id === 'bsl' ? 'chevR' : 'target'} tip={v.name} on={part?.id === v.id} onClick={() => showPart(v)} />
         ))}
         <span className="rp-sep" />
         <StripBtn icon="zin" tip="Zoom in" onClick={() => zoomAt(1 / 1.5)} />
         <StripBtn icon="zout" tip="Zoom out" onClick={() => zoomAt(1.5)} />
         <span className="rp-sep" />
-        <StripBtn icon="eye" tip={faded ? 'Show the railway drawing in full colour' : 'Fade the railway drawing'} on={faded} onClick={() => setFaded(!faded)} />
+        <StripBtn icon="eye" tip={fullColour ? 'Railway drawing light (CCTV items stand out)' : 'Railway drawing in full colour'} on={fullColour} onClick={() => setFullColour(!fullColour)} />
         <StripBtn icon="open" tip="Open the railway’s line diagram as issued (PDF)" href={plan.pdf} />
         <span className="rp-grow" />
         <StripBtn
@@ -186,6 +214,15 @@ export function RailPlan2D({ jumpRequest }) {
           onClick={doExport}
         />
       </nav>
+      {part ? (
+        <div className="rp-part" role="status" aria-live="polite">
+          <b>{part.label}</b>
+          <span>{part.name.split(': ')[1]}</span>
+          <button type="button" onClick={showWhole} title="Back to the whole plan">
+            Whole plan
+          </button>
+        </div>
+      ) : null}
       {exporting ? (
         <div className="rp-busy" role="status" aria-live="polite">
           {exporting}
@@ -208,6 +245,17 @@ export function RailPlan2D({ jumpRequest }) {
 /** Opacity for a layer under the legend highlight: full when highlighted or nothing is, faint otherwise. */
 function dimmer(focus, key) {
   return !focus.length || focus.includes(key) ? 1 : 0.1;
+}
+
+/** Everything outside the part in view, softly whitened (the part itself stays as it is). */
+function PartVeil({ box: [x0, y0, x1, y1] }) {
+  const d = `M-5000 -5000 H6000 V6000 H-5000 Z M${x0} ${y0} V${y1} H${x1} V${y0} Z`;
+  return (
+    <g pointerEvents="none">
+      <path d={d} fill="#fff" fillOpacity={0.72} fillRule="evenodd" />
+      <rect x={x0} y={y0} width={x1 - x0} height={y1 - y0} fill="none" stroke="#1d4ed8" strokeOpacity={0.5} strokeWidth={1} strokeDasharray="6 4" vectorEffect="non-scaling-stroke" />
+    </g>
+  );
 }
 
 /** Bigger symbols for what the legend highlights. */
@@ -368,12 +416,12 @@ const Cat6Layer = memo(function Cat6Layer({ cat6, s, dim, selPoint }) {
   return (
     <g id="R-cat6" opacity={dim} fill="none" strokeLinejoin="round" strokeLinecap="round">
       {cat6.map((c) => (
-        <polyline key={`k-${c.jbId}-${c.pointId}`} points={c.path.map((q) => q.join(',')).join(' ')} stroke={COL.ofcCasing} strokeWidth={s * 0.42} />
+        <polyline key={`k-${c.jbId}-${c.pointId}`} points={c.path.map((q) => q.join(',')).join(' ')} stroke={COL.ofcCasing} strokeWidth={s * 0.32} />
       ))}
       {cat6.map((c) => {
         const on = c.pointId === selPoint;
         return (
-          <polyline key={`${c.jbId}-${c.pointId}`} points={c.path.map((q) => q.join(',')).join(' ')} stroke={on ? COL.sel : COL.cat6} strokeWidth={s * (on ? 0.34 : 0.22)}>
+          <polyline key={`${c.jbId}-${c.pointId}`} points={c.path.map((q) => q.join(',')).join(' ')} stroke={on ? COL.sel : COL.cat6} strokeOpacity={on ? 1 : 0.75} strokeWidth={s * (on ? 0.3 : 0.15)}>
             <title>{`Cat-6E · ${c.jbId} → ${c.pointId}`}</title>
           </polyline>
         );
@@ -391,11 +439,12 @@ const OfcLayer = memo(function OfcLayer({ ofc, jbs, s, dim, selRoute }) {
           const on = r.id === selRoute;
           return (
             <g key={`${r.id}-${i}`}>
-              <polyline points={d} stroke={COL.ofcCasing} strokeWidth={s * 0.62} />
+              <polyline points={d} stroke={COL.ofcCasing} strokeWidth={s * 0.46} />
               <polyline
                 points={d}
                 stroke={on ? COL.sel : r.basis === 'survey' ? COL.ofc : COL.ofcEst}
-                strokeWidth={s * (on ? 0.5 : 0.36)}
+                strokeOpacity={on ? 1 : 0.8}
+                strokeWidth={s * (on ? 0.4 : 0.24)}
                 strokeDasharray={r.basis === 'survey' || on ? undefined : `${s * 0.9} ${s * 0.5}`}
               >
                 <title>{`${r.id} · ${r.name} · ${r.lengthM} m (${r.basis === 'survey' ? 'surveyed route' : 'estimated route'})`}</title>
