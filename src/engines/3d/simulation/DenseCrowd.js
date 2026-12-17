@@ -9,6 +9,7 @@ import { deckSpan, END_RAMP, OBSTACLE_SPACE, stairFeet, trackFaces, WALK_SPACE }
 import { DT, PH, ZS } from '../builders/helpers3d.js';
 import { HAIR, KURTA, SAREE, SHIRT, SHOE, SKIN, TROUSER } from './peoplePalette.js';
 import { walkSpeedFor } from './HumanModelPool.js';
+import { FOB_TRIPS, LIFT_WAIT_S, tripDuration, tripPose } from './fobTrips.js';
 
 /**
  * Dense crowd for the crowd simulation (SIMULATED): people packed on a 0.9 m grid over the
@@ -18,7 +19,8 @@ import { walkSpeedFor } from './HumanModelPool.js';
  *
  * Everyone is a proper human figure (head, hair, torso, arms, legs, shoes; men in shirt and
  * trousers, women in saree or kurta) animated on the GPU: walkers swing their legs and arms and
- * really move — streaming across the FOB decks, each side of the deck its own way; walking long
+ * really move — over the FOB decks on whole journeys (fobTrips: up from one place, across keeping
+ * left, down to another; standing on the one-way escalators, a few by lift); walking long
  * lanes along the platforms between the bench line and the platform edge; strolling to and from
  * the station in the forecourts and holding areas — and at the end of a lane turn round in a
  * smooth half-circle onto the next lane over, never flipping on the spot. Those waiting shift
@@ -175,7 +177,9 @@ vec3 dcPose(vec3 p, float w) {
   float along = 0.0;
   float lat = 0.0;
   float hd = 0.0;
-  if (aWalk.z > 1.5) {
+  if (aWalk.z > 2.5) {
+    // Placed and turned every frame by the CPU (bridge journeys): the gait only
+  } else if (aWalk.z > 1.5) {
     along = (fract(dist / L) - 0.5) * L;
   } else {
     float R = ${TURN_R.toFixed(2)};
@@ -219,9 +223,10 @@ vec3 dcPose(vec3 p, float w) {
   // Body: hip sway and bob while walking, weight shift and looking around while waiting
   q = dcRotZ(lean) * dcRotY(sw * 0.05 + look) * q + vec3(sw * 0.015, bob, 0.0) * w;
   // Heading on the lane loop, then the place on it
-  q = dcRotY(walking * hd) * q;
-  q.x += walking * lat * w;
-  q.z += walking * along * w;
+  float laneMove = walking * step(aWalk.z, 2.5);
+  q = dcRotY(laneMove * hd) * q;
+  q.x += laneMove * lat * w;
+  q.z += laneMove * along * w;
   return q;
 }
 `;
@@ -381,24 +386,26 @@ export function buildDenseCrowd({ groups, materials, lifelike = null }) {
       }
     }
   }
-  // FOB decks: people walking across both ways, keeping to their side of the deck
+  // FOB decks: people on their way over the bridges (fobTrips) — up from one place, across keeping
+  // left, down to a different one; standing on the escalators, a few waiting for a lift. Each one's
+  // place along the journey is worked out every frame. A few stop by the parapets (not in the way).
+  const tripsOf = Object.fromEntries(FOB_TRIPS.map((F) => [F.fob, F.trips]));
   for (const f of FOBS) {
     // Only the deck people can reach: up to a building the deck runs into (Nashik Road's new
     // station building) and, at the generated stations, between its outermost stairs
     const [ya, yb] = deckSpan(f);
-    const len = (yb - ya) * ZS;
+    const trips = tripsOf[f.id] ?? [];
+    const wSum = trips.reduce((t, q) => t + q.w, 0);
     for (let x = f.x - 3; x <= f.x + 3; x += STEP) {
       for (let y = ya; y <= yb; y += stepY) {
-        const towards = x < f.x ? 0 : Math.PI;
-        const walks = r() < 0.9;
-        // Walkers stream across the whole deck (placed by their phase along it); a few stand
-        cells.FOB.push({
-          x: x + jitter() * 0.5,
-          h: DT,
-          z: walks ? ((ya + yb) / 2) * ZS : (y + jitter() / ZS) * ZS,
-          yaw: towards,
-          walk: walks ? [1.0 + r() * 0.45, len, 2] : [0, 0, 0],
-        });
+        const byParapet = Math.abs(x - f.x) > 2.6;
+        if ((byParapet && r() < 0.35) || !trips.length) {
+          cells.FOB.push({ fob: f.id, x: x + jitter() * 0.3, h: DT, z: (y + jitter() / ZS) * ZS, yaw: (x < f.x ? -1 : 1) * Math.PI / 2 + (r() - 0.5) * 1.2, walk: [0, 0, 0] });
+          continue;
+        }
+        let w = r() * wSum;
+        const trip = trips.find((q) => (w -= q.w) <= 0) ?? trips[0];
+        cells.FOB.push({ fob: f.id, trip, x, h: DT, z: y * ZS, yaw: 0, u: r(), waitS: LIFT_WAIT_S[0] + r() * (LIFT_WAIT_S[1] - LIFT_WAIT_S[0]), walk: [1.0 + r() * 0.45, 0, 3] });
       }
     }
   }
@@ -635,9 +642,73 @@ export function buildDenseCrowd({ groups, materials, lifelike = null }) {
   };
   /** People shown past the yellow line per platform (generated stations). */
   let edgeShown = {};
+  /** Bridges and single ways up / down out of use (setClosed): nobody there. */
+  let closedFobs = new Set();
+  let closedAssets = new Set();
+  const closedCell = (c) => !!c.fob && (closedFobs.has(c.fob) || (c.trip?.assets ?? []).some((a) => closedAssets.has(a)));
   const refresh = () => {
-    active = [...Object.entries(cells).flatMap(([k, list]) => list.slice(0, shown[k] ?? 0)), ...Object.entries(edgeCells).flatMap(([k, list]) => list.slice(0, edgeShown[k] ?? 0))];
+    active = [...Object.entries(cells).flatMap(([k, list]) => list.slice(0, shown[k] ?? 0)), ...Object.entries(edgeCells).flatMap(([k, list]) => list.slice(0, edgeShown[k] ?? 0))].filter((c) => !closedCell(c));
     dirty = true;
+  };
+  /**
+   * Closed bridges (maintenance, a blocked deck) and closed stairs, escalators or lifts (asset ids):
+   * nobody on them. null opens everything again.
+   * @param {{ fobs?: string[], assets?: string[] } | null} closed
+   */
+  let closedKey = '';
+  const setClosed = (closed) => {
+    const key = [...(closed?.fobs ?? [])].sort().join() + '|' + [...(closed?.assets ?? [])].sort().join();
+    if (key === closedKey) return;
+    closedKey = key;
+    closedFobs = new Set(closed?.fobs ?? []);
+    closedAssets = new Set(closed?.assets ?? []);
+    refresh();
+  };
+
+  // ---- Walkers on the bridges: placed every frame along their journey ----
+  const poseOut = { x: 0, h: 0, z: 0, yaw: 0, mode: 'walk', s: 0 };
+  /** Where a bridge walker is now (also kept on the cell for the heat map). */
+  const moverPose = (c) => {
+    const v = c.walk[0];
+    const T = (c.T ??= tripDuration(c.trip, v, c.waitS));
+    const t = (((clock + c.phase * T) % T) + T) % T;
+    tripPose(c.trip, v, t, c.u, c.waitS, poseOut);
+    c.px = poseOut.x;
+    c.pz = poseOut.z;
+    c.hidden = poseOut.mode === 'hidden';
+    return poseOut;
+  };
+  /** Instance slots of the bridge walkers written by the last rebuild: [cell, mesh, slot, full figure]. */
+  let moverSlots = [];
+  const hideM = new THREE.Matrix4().makeScale(0, 0, 0);
+  const updateMovers = () => {
+    let walkChanged = false;
+    const touched = new Set();
+    for (const [c, m, slot, full] of moverSlots) {
+      const P = moverPose(c);
+      if (P.mode === 'hidden') m.setMatrixAt(slot, hideM);
+      else {
+        q.setFromAxisAngle(up, P.yaw);
+        m.setMatrixAt(slot, mat.compose(pos.set(P.x, P.h, P.z), q, sc.setScalar(c.scale)));
+      }
+      if (!full) heads.setMatrixAt(slot, P.mode === 'hidden' ? hideM : mat);
+      touched.add(m);
+      if (!full) touched.add(heads);
+      // Standing on an escalator or waiting for a lift: no stepping
+      if (full) {
+        const spd = P.mode === 'walk' ? c.walk[0] : 0;
+        const a = m.userData.attrs.aWalk;
+        if (a.getX(slot) !== spd) {
+          a.setX(slot, spd);
+          walkChanged = true;
+          touched.add(m);
+        }
+      }
+    }
+    for (const m of touched) {
+      m.instanceMatrix.needsUpdate = true;
+      if (walkChanged && m.userData.attrs) m.userData.attrs.aWalk.needsUpdate = true;
+    }
   };
   /**
    * People standing between the yellow line and the platform edge, as many as the crowd model
@@ -658,9 +729,25 @@ export function buildDenseCrowd({ groups, materials, lifelike = null }) {
     let nm = 0;
     let nw = 0;
     const r2 = NEAR_R * NEAR_R;
+    moverSlots = [];
     for (const c of active) {
       q.setFromAxisAngle(up, c.yaw);
       mat.compose(pos.set(c.x, c.h, c.z), q, sc.setScalar(c.scale));
+      if (c.trip) {
+        // A bridge walker: near or far by where they are now (moved every frame)
+        const P = moverPose(c);
+        if (near && (P.x - camPos.x) ** 2 + (P.z - camPos.z) ** 2 < r2) {
+          const [m, slot] = c.man ? [men, nm++] : [women, nw++];
+          place(m, slot, c);
+          moverSlots.push([c, m, slot, true]);
+        } else {
+          bodies.setColorAt(n, col.fromArray(c.top));
+          heads.setColorAt(n, col.fromArray(c.skin));
+          moverSlots.push([c, bodies, n, false]);
+          n++;
+        }
+        continue;
+      }
       if (near && (c.x - camPos.x) ** 2 + (c.z - camPos.z) ** 2 < r2) {
         if (c.man) place(men, nm++, c);
         else place(women, nw++, c);
@@ -680,6 +767,7 @@ export function buildDenseCrowd({ groups, materials, lifelike = null }) {
       if (m.instanceColor) m.instanceColor.needsUpdate = true;
       for (const a of Object.values(m.userData.attrs ?? {})) a.needsUpdate = true;
     }
+    updateMovers();
   };
 
   /**
@@ -706,6 +794,19 @@ export function buildDenseCrowd({ groups, materials, lifelike = null }) {
           c.paced = true;
           const look = lifelike.lookOf(c.kind, c.seed, 'walk');
           if (look) c.walk[0] = walkSpeedFor(look.dress, c.seed) * (c.hold ? 0.6 : 1);
+          c.T = undefined;
+        }
+        if (c.trip) {
+          // A bridge walker: along their journey, standing on an escalator or at a lift door
+          const P = moverPose(c);
+          if (P.mode === 'hidden') continue;
+          const walking = P.mode === 'walk';
+          const phb = walking ? ((clock * c.walk[0]) / STRIDE_M) * Math.PI * 2 + c.phase * Math.PI * 2 : 0;
+          const ddx = P.x - camPos.x;
+          const ddz = P.z - camPos.z;
+          const ddy = P.h - camPos.y;
+          lifelike.add(c.kind, c.seed, P.x, P.h, P.z, P.yaw, c.scale, walking ? 'walk' : 'stand', phb, ddx * ddx + ddy * ddy + ddz * ddz);
+          continue;
         }
         const [spd, range] = c.walk;
         let x = c.x;
@@ -732,7 +833,10 @@ export function buildDenseCrowd({ groups, materials, lifelike = null }) {
     }
     const near = camPos.y < FAR_Y;
     const moved = near && (camPos.x - lastCam.x) ** 2 + (camPos.z - lastCam.z) ** 2 > 25 * 25;
-    if (!dirty && !moved && near === lastNear) return;
+    if (!dirty && !moved && near === lastNear) {
+      if (moverSlots.length) updateMovers();
+      return;
+    }
     dirty = false;
     lastNear = near;
     lastCam.copy(camPos);
@@ -752,7 +856,14 @@ export function buildDenseCrowd({ groups, materials, lifelike = null }) {
     for (const [k, list] of Object.entries(cells)) {
       if (k === 'STAFF') continue; // railway staff, not passengers
       const n = shown[k] ?? 0;
-      for (let i = 0; i < n; i++) fn(list[i].x, list[i].z, k);
+      for (let i = 0; i < n; i++) {
+        const c = list[i];
+        if (c.trip) {
+          if (closedCell(c) || c.hidden) continue;
+          if (c.px == null) moverPose(c);
+          fn(c.px, c.pz, k);
+        } else if (!closedCell(c)) fn(c.x, c.z, k);
+      }
     }
     for (const [k, list] of Object.entries(edgeCells)) for (let i = 0; i < (edgeShown[k] ?? 0); i++) fn(list[i].x, list[i].z, k);
   };
@@ -760,5 +871,5 @@ export function buildDenseCrowd({ groups, materials, lifelike = null }) {
   /** Every place in the dense crowd by area (read-only; for checks). */
   const cellsForAudit = () => ({ ...cells, ...Object.fromEntries(Object.entries(edgeCells).map(([k, l]) => ['EDGE_' + k, l])) });
 
-  return { setCover, setEdge, update, setSpeed, eachPerson, cellsForAudit, capacity: Object.fromEntries(Object.entries(cells).map(([k, l]) => [k, l.length])) };
+  return { setCover, setEdge, setClosed, update, setSpeed, eachPerson, cellsForAudit, capacity: Object.fromEntries(Object.entries(cells).map(([k, l]) => [k, l.length])) };
 }

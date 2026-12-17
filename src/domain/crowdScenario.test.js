@@ -1,7 +1,7 @@
 import { AI_KINDS, camerasFor } from './analytics.js';
 import { ASSETS } from './assets.js';
 import { describe, expect, it } from 'vitest';
-import { addSurgeTrain, aiMarks, closeAiEvent, createScenario, sendAiEvent, setAiAuto, defaultCapacity, DIVERT_RECOVERY, divertIncident, endEvacuation, EVAC_AREAS, evacMark, startEvacuation, EDGE_SHARE, edgeCounts, fixIncident, HOLDING, incidentMarks, randomIncident, reportIncident, levelOf, PRESETS, run, setHolding, snapshot, stationAreas, updateParams, WATCH } from './crowdScenario.js';
+import { addSurgeTrain, aiMarks, closedWays, EVENTS, MAINTENANCE_FOB, closeAiEvent, createScenario, sendAiEvent, setAiAuto, defaultCapacity, DIVERT_RECOVERY, divertIncident, endEvacuation, EVAC_AREAS, evacMark, startEvacuation, EDGE_SHARE, edgeCounts, fixIncident, HOLDING, incidentMarks, randomIncident, reportIncident, levelOf, PRESETS, run, setHolding, snapshot, stationAreas, updateParams, WATCH } from './crowdScenario.js';
 
 describe('crowd scenario (simulated)', () => {
   it('measures walkable areas from the plan and derives a capacity', () => {
@@ -130,6 +130,20 @@ describe('real-life use cases', () => {
     // forecasts are made at most 5 minutes before the train
     for (const a of forecasts.filter((q) => q.t < s.t - 600)) expect(['yes', 'no']).toContain(a.crossed);
     for (const a of v.alerts) expect(a.location).toBeTruthy();
+  });
+
+  it('names the bridge shut for maintenance and tells the 3D crowd what is out of use', () => {
+    // Nasik Road: the bridge with the fewest ways on and off (FOB-2, stairs into the new building)
+    expect(MAINTENANCE_FOB).toBe('FOB2');
+    expect(EVENTS.find((e) => e.id === 'fobClosed').hint).toMatch(/^FOB-2 under maintenance/);
+    const s = createScenario({ ...PRESETS.moderate, events: { fobClosed: true } });
+    expect(closedWays(s)).toEqual({ fobs: ['FOB2'], assets: [] });
+    // A broken-down escalator and a blocked bridge
+    const esc = ASSETS.find((a) => a.kind === 'esc');
+    reportIncident(s, esc.id, 'breakdown');
+    reportIncident(s, 'FOB3', 'blockage');
+    expect(closedWays(s)).toEqual({ fobs: ['FOB2', 'FOB3'], assets: [esc.id] });
+    expect(closedWays(createScenario(PRESETS.moderate))).toEqual({ fobs: [], assets: [] });
   });
 
   it('never produces NaN in counts or trains', () => {

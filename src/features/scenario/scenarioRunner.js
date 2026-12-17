@@ -1,5 +1,6 @@
 import {
   addSurgeTrain,
+  closedWays,
   areaCounts,
   aiMarks,
   closeAiEvent,
@@ -262,6 +263,6 @@ export const scenarioRunner = {
       twoWay: sim.twoWay,
       closed: !!sim.params.events?.fobClosed,
     };
-    return { trains: trainStages(sim), load, cover, density, flow, edge: edgeCounts(sim), incidents: incidentMarks(sim), evac: evacMark(sim), ai: aiMarks(sim) };
+    return { trains: trainStages(sim), load, cover, density, flow, edge: edgeCounts(sim), incidents: incidentMarks(sim), evac: evacMark(sim), ai: aiMarks(sim), closed: closedWays(sim) };
   },
 };

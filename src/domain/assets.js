@@ -39,6 +39,23 @@ function nearestCamera(x, y) {
  * @typedef {{ id: string, kind: 'deck' | 'stair' | 'esc' | 'lift' | 'slope' | 'gate', name: string, group: string, fob: string | null, band: string | null, gate: string | null, zone: string, x: number, y: number, capShare: number, camera: string | null }} Asset
  */
 
+/**
+ * Asset id of each of a bridge's connectors (null for one that is not an asset), in connector
+ * order: e.g. 'FOB1:esc:PF4', 'FOB3:stair:end1'. The 3D crowd uses the same ids to keep people off
+ * a stair, escalator or lift that has broken down or is blocked.
+ * @param {import('../data/types.js').Fob} f
+ * @returns {(string | null)[]}
+ */
+export function connectorAssetIds(f) {
+  const seen = {};
+  return (f.connectors ?? []).map((c) => {
+    if (!WEIGHT[c.kind]) return null;
+    const key = `${c.kind}:${c.band && BAND[c.band] ? c.band : `end${Math.abs((c.y0 ?? f.top) - f.top) <= Math.abs((c.y0 ?? f.top) - f.bot) ? 1 : 2}`}`;
+    seen[key] = (seen[key] ?? 0) + 1;
+    return `${f.id}:${key}${seen[key] > 1 ? `:${seen[key]}` : ''}`;
+  });
+}
+
 /** @returns {Asset[]} */
 function buildAssets() {
   const out = [];
@@ -48,11 +65,9 @@ function buildAssets() {
     out.push({ id: f.id, kind: 'deck', name: `${fobName(f.id)} (whole bridge)`, group: 'Foot over bridges', fob: f.id, band: null, gate: null, zone: f.id, x: f.x, y: mid, capShare: perFob });
     const conns = f.connectors ?? [];
     const total = conns.reduce((s, c) => s + (WEIGHT[c.kind] ?? 0), 0) || 1;
-    const seen = {};
-    for (const c of conns) {
+    const ids = connectorAssetIds(f);
+    for (const [ci, c] of conns.entries()) {
       if (!WEIGHT[c.kind]) continue;
-      const key = `${c.kind}:${c.band && BAND[c.band] ? c.band : `end${Math.abs((c.y0 ?? f.top) - f.top) <= Math.abs((c.y0 ?? f.top) - f.bot) ? 1 : 2}`}`;
-      seen[key] = (seen[key] ?? 0) + 1;
       const band = c.band ?? null;
       const onPlatform = band && BAND[band];
       const y = c.y0 != null && c.y1 != null ? (c.y0 + c.y1) / 2 : onPlatform ? (BAND[band][0] + BAND[band][1]) / 2 : f.top + 4;
@@ -61,7 +76,7 @@ function buildAssets() {
       // e.g. 'PF-4 side, stairs down' → 'PF-4 side'
       const where = onPlatform ? placeName(band) : (endName?.split(/[,·]/)[0].trim() ?? 'bridge end');
       out.push({
-        id: `${f.id}:${key}${seen[key] > 1 ? `:${seen[key]}` : ''}`,
+        id: ids[ci],
         kind: c.kind,
         name: `${fobName(f.id)} ${KIND_NAME[c.kind].toLowerCase()}, ${where}`,
         group: `${fobName(f.id)} stairs, lifts and escalators`,

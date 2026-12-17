@@ -3,7 +3,7 @@ import { BAND_NAMES, cy, MAIN_LINES_Y } from '../../../data/frame.js';
 import { FOBS } from '../../../data/fobs.js';
 import { PLATS, YARD_TRACKS } from '../../../data/site.js';
 import { STATION_ID } from '../../../data/station.js';
-import { deckSpan } from '../simulation/walkSpace.js';
+import { FOB_TRIPS } from '../simulation/fobTrips.js';
 import { addBox, addMesh, addSlope, baseAt, DECK_D, DT, mergeStatic, PH, roofProfile, ZS } from './helpers3d.js';
 
 /**
@@ -624,7 +624,9 @@ export function buildFobs({ groups, materials, labels }) {
         const nSteps = 64;
         const im = new THREE.InstancedMesh(escStepGeo, escStepMat, nSteps);
         g.add(im);
-        escalators.push({ im, xa: x1, xb: x1 + 28, ha: DT, hb: PH, z: zc, w: width, n: nSteps, dir: escalators.length % 2 ? 1 : -1 });
+        // Treads run one way: up from the platform to the bridge (as Indian Railways runs FOB
+        // escalators), or down where the data says so; the crowd rides them the same way (fobTrips)
+        escalators.push({ im, xa: x1, xb: x1 + 28, ha: DT, hb: PH, z: zc, w: width, n: nSteps, dir: c.dir === 'down' ? 1 : -1 });
         labels.add('Escalator', x1 + 14, (c.y0 + c.y1) / 2, (DT + PH) / 2 + 2.4, 'lk', f.id, g);
         ends.push({
           kind: 'Escalator',
@@ -654,33 +656,11 @@ export function buildFobs({ groups, materials, labels }) {
 
     // Stair / escalator links between the deck and the level below, for Street View navigation
     for (const e of ends) links.push({ fob: f.id, kind: e.kind ?? 'Stairs', foot: e.up[0], top: e.up[e.up.length - 1] });
-    ends.sort((a, b) => a.yc - b.yc);
-    for (let i = 1; i < ends.length; i++) {
-      const A = ends[i - 1];
-      const B = ends[i];
-      journeys.push({
-        pts: [...A.up, [f.x, A.yc, DT], [f.x, B.yc, DT], ...B.up.slice().reverse()],
-        col: 0x7c3aed,
-        n: 1,
-        back: 1,
-      });
-    }
-    // Straight-through crossings on the plain stair bridges (Nashik Road FOB-2 at the new building)
-    // (at the other stations the stair-to-stair walks carry people across every bridge)
-    if (STATION_ID === 'nashik' && f.id === 'FOB2') {
-      // Along the part of the deck people can reach (not into a building, not past the last stairs)
-      const [ya, yb] = deckSpan(f);
-      journeys.push({
-        pts: [
-          [f.x, ya, DT],
-          [f.x, yb, DT],
-        ],
-        col: 0x7c3aed,
-        n: 2,
-        back: 1,
-      });
-    }
   }
+
+  // Passenger journeys over the bridges (fobTrips): up from one place, across keeping left, down to
+  // a different place; escalators one way, standing; a few by lift
+  for (const F of FOB_TRIPS) for (const t of F.trips) journeys.push({ ...t, col: 0x7c3aed, n: 1, back: 0, trip: true });
 
   const trussIM = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), frameMat, truss.length);
   truss.forEach((m, i) => trussIM.setMatrixAt(i, m));

@@ -1562,3 +1562,42 @@ photographs: ENGINEERING REFERENCE REQUIRED – NOT VERIFIED.
   behaviour (`simulation/PersonalSpace.js`) is removed and `CrowdSimulation.js` / `DenseCrowd.js`
   are back to their earlier versions. The smooth outside fly-through, its flicker fix and the
   goods platform fix from entry (11) stay.
+
+## 2026-12-17 — People on the foot over bridges move as at a real station
+Checked at all five stations against how passengers really use an Indian Railways FOB. Before,
+the crowd joined each stair only to the next one along the bridge, so people went up a platform's
+escalator and straight back down its stairs, nobody crossed from PF-1 to PF-4 in one go, nobody
+came from the booking hall or the new station building, escalators were ridden both ways
+(half the time against the treads), riders walked on them, lifts stood empty, people going each
+way walked through each other, and in the simulation crowd deck walkers vanished at the end of
+the deck and reappeared at the other end. Now (`simulation/fobTrips.js`, shared by both crowds):
+- **Whole journeys, never up-and-back.** Every walk over a bridge goes up from one place — a
+  platform, an exit stair, the slope to the PF-4 back road, or a building at deck level (Nasik Road
+  FOB-1 booking hall, FOB-2 new station building) — across, and down to a **different** place:
+  in to the platforms, out to the exits, platform to platform, and a few crossing the line on foot
+  between exits on opposite sides. Nobody goes up and comes back down to the same platform.
+- **Escalators one way, people standing.** FOB escalators run up (platform → bridge), as Indian
+  Railways runs them; people going down take the stairs. Riders stand on the treads and are
+  carried at tread speed (0.5 m/s), in the middle of the escalator.
+- **Lifts used.** A few people (about 5 %) take the lift: they wait at the door (8–30 s), step in,
+  are out of sight in the car, and step out at the other level.
+- **Keep left.** On the decks and stairs everyone keeps to the left, so the two directions pass
+  each other ("Keep Left", as signed on IR FOBs).
+- **Onto and off the bridges.** People walking along a platform turn off to a bridge (about a
+  third as they pass; at a lane's end by the stairs, most go up), choosing escalator, stairs or
+  lift. Walks to stair feet and lift doors go round the CCTV poles, board posts and columns
+  standing there. Coming down, people walk on to the platform lane. People leaving by a building
+  door or an exit stair go out of the scene and someone else arrives.
+- **Simulation crowd.** The dense deck walkers now follow the same journeys (up the stairs, across
+  keeping left, down the other side; standing on escalators, waiting at lifts) instead of
+  appearing and vanishing on the deck. A few stand by the parapets, out of the way.
+- **Closed bridges are empty.** The "One foot over bridge closed" event now names the bridge
+  (the one with the fewest ways on and off: Nasik Road FOB-2) and nobody is on it in 3D; a
+  broken-down or blocked deck, stair, escalator or lift (Incidents) is empty too, and people use
+  the other ways or turn back (`crowdScenario.closedWays`, `MAINTENANCE_FOB`).
+- Tests: `simulation/fobJourneys.test.js` checks every station (no up-and-back journeys,
+  escalators only with the treads, stair feet where the 3D stairs are, every way up reachable,
+  ≥ 99.8 % keeping left, nobody turning round on a deck, escalator riders carried up at tread
+  speed, lift users waiting and hidden in the car, closed bridges empty). The usual figures,
+  lanes, platforms and everything else are unchanged. Mix of ways up / down and of journeys:
+  ENGINEERING REFERENCE REQUIRED – NOT VERIFIED.

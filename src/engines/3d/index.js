@@ -286,6 +286,9 @@ export class Engine {
     this.trains.update(elapsed, live?.trains ?? null);
     if (live ? this.frame % 10 === 0 : this.crowdLoaded) {
       this.crowd.setLoad(live?.load ?? null);
+      // Bridges, stairs, escalators and lifts out of use: nobody walks there
+      this.crowd.setClosed(live?.closed ?? null);
+      this.dense.setClosed(live?.closed ?? null);
       this.dense.setCover(live?.cover ?? null);
       this.dense.setEdge(live?.edge ?? null);
     }

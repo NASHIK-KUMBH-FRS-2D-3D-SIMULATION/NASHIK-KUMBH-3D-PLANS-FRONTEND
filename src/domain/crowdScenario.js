@@ -101,12 +101,18 @@ export const BUNCH_PLATFORMS = Object.freeze(
 );
 const bunchNames = BUNCH_PLATFORMS.map((id) => TRAIN_PLATFORMS.find((t) => t.id === id)?.name ?? id);
 
+/**
+ * The bridge shut for maintenance in the 'fobClosed' event (two or more FOBs only): the one with the
+ * fewest ways on and off, so the station's main bridges stay open (first in line order on a tie).
+ */
+export const MAINTENANCE_FOB = FOBS.length > 1 ? [...FOBS].sort((a, b) => a.connectors.length - b.connectors.length)[0].id : null;
+
 /** Things that can happen on top of the day (pick any; FOB closure only where there are two or more FOBs). */
 export const EVENTS = Object.freeze(
   [
     { id: 'delay', label: 'A train runs 45 min late', hint: 'Its passengers keep collecting on the platform, then it comes in packed', platform: true },
     { id: 'bunch', label: 'Two crowded trains arrive together', hint: `${bunchNames.join(' and ')} at the same time, in about 10 minutes` },
-    { id: 'fobClosed', label: 'One foot over bridge closed', hint: 'Under maintenance — the other bridges take its load' },
+    { id: 'fobClosed', label: 'One foot over bridge closed', hint: `${MAINTENANCE_FOB ? fobName(MAINTENANCE_FOB) : 'A bridge'} under maintenance — the other bridges take its load` },
     { id: 'autoHold', label: 'Crowd control at the gates', hint: 'Entry is held whenever the station passes 80% full' },
   ].filter((e) => e.id !== 'fobClosed' || FOBS.length > 1)
 );
@@ -976,6 +982,24 @@ export const DIVERT_RECOVERY = 0.6;
 
 /** Incidents not yet fixed. */
 const openIncidents = (s) => s.incidents.filter((i) => i.fixedAt == null);
+
+/**
+ * What is out of use on the bridges now, for the 3D crowd: whole bridges (the maintenance closure,
+ * a blocked or broken-down deck) and single stairs, escalators, lifts or slopes (asset ids).
+ * @returns {{ fobs: string[], assets: string[] }}
+ */
+export function closedWays(s) {
+  const fobs = new Set();
+  const assets = [];
+  if (s.params.events?.fobClosed && MAINTENANCE_FOB) fobs.add(MAINTENANCE_FOB);
+  for (const i of openIncidents(s)) {
+    const a = ASSET[i.asset];
+    if (!a?.fob) continue;
+    if (a.kind === 'deck') fobs.add(a.fob);
+    else assets.push(a.id);
+  }
+  return { fobs: [...fobs], assets };
+}
 
 /**
  * Share of the people coming in ('inShare') or going out ('outShare') using a gate: a closed gate
