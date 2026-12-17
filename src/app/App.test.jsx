@@ -17,6 +17,8 @@ describe('App shell', () => {
       menuOpen: false,
       followActive: false,
       followKind: 'outside',
+      planSource: 'railway',
+      selectedPointId: null,
     });
     delete document.documentElement.dataset.theme;
   });
@@ -77,6 +79,52 @@ describe('App shell', () => {
     expect(document.documentElement.dataset.theme).toBe('dark');
     fireEvent.click(screen.getByRole('switch', { name: 'Dark theme' }));
     expect(document.documentElement.dataset.theme).toBe('light');
+  });
+
+
+  it('2D plan switch: Railways Plan (default) or SNR Internal Survey Plan, in 2D only', () => {
+    const { container } = render(<App />);
+    const sw = within(screen.getByRole('radiogroup', { name: '2D plan' }));
+    const railway = sw.getByRole('radio', { name: 'Railways Plan' });
+    const survey = sw.getByRole('radio', { name: 'SNR Internal Survey Plan' });
+    const layerBtn = (name) => within(screen.getByRole('group', { name: 'Layers' })).queryByRole('button', { name });
+
+    // Railways Plan first: the railway's drawing with its tool strip; no survey card, no coverage / people layers
+    expect(railway).toHaveAttribute('aria-checked', 'true');
+    expect(container.querySelector('#map.railplan')).not.toBeNull();
+    expect(screen.getByRole('navigation', { name: 'Plan tools' })).toBeInTheDocument();
+    expect(screen.queryByRole('region', { name: 'SNR internal survey plan' })).toBeNull();
+    expect(layerBtn('Coverage')).toBeNull();
+
+    // SNR Internal Survey Plan: the survey plan, named, with its drawing as PDF and DXF
+    useAppStore.setState({ currentRegion: null, selectedPointId: 'x' });
+    fireEvent.click(survey);
+    expect(useAppStore.getState().planSource).toBe('survey');
+    expect(window.sessionStorage.getItem('nk-plan-source')).toBe('survey');
+    expect(useAppStore.getState().selectedPointId).toBeNull();
+    expect(survey).toHaveAttribute('aria-checked', 'true');
+    expect(container.querySelector('#map.railplan')).toBeNull();
+    expect(screen.getByLabelText('Station CCTV plan')).toBeInTheDocument();
+    expect(screen.queryByRole('navigation', { name: 'Plan tools' })).toBeNull();
+    const card = within(screen.getByRole('region', { name: 'SNR internal survey plan' }));
+    expect(card.getByRole('link', { name: /PDF/ }).getAttribute('href')).toMatch(/Nashik_Road_CCTV_Plan\.pdf$/);
+    const dxf = card.getByRole('link', { name: /DXF/ });
+    expect(dxf.getAttribute('href')).toMatch(/Nashik_Road_CCTV_Plan\.dxf$/);
+    expect(dxf).toHaveAttribute('download', 'Nashik_Road_CCTV_Plan.dxf');
+    expect(layerBtn('Coverage')).toBeInTheDocument();
+
+    // 3D: no plan switch; back in 2D the chosen plan is still on
+    fireEvent.click(screen.getByRole('switch', { name: '3D view' }));
+    expect(screen.queryByRole('radiogroup', { name: '2D plan' })).toBeNull();
+    expect(screen.queryByRole('region', { name: 'SNR internal survey plan' })).toBeNull();
+    fireEvent.click(screen.getByRole('switch', { name: '3D view' }));
+    expect(screen.getByRole('region', { name: 'SNR internal survey plan' })).toBeInTheDocument();
+
+    // And back to the Railways Plan
+    fireEvent.click(within(screen.getByRole('radiogroup', { name: '2D plan' })).getByRole('radio', { name: 'Railways Plan' }));
+    expect(useAppStore.getState().planSource).toBe('railway');
+    expect(container.querySelector('#map.railplan')).not.toBeNull();
+    expect(screen.queryByRole('region', { name: 'SNR internal survey plan' })).toBeNull();
   });
 
   it('shows the legend and layer chips in the footer', () => {

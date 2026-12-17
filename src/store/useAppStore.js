@@ -29,6 +29,28 @@ const saveFollow = (v) => {
 };
 
 /**
+ * Which 2D plan is shown at a station that has the railway's own plan (Nasik Road):
+ * 'railway' = the railway's plan (current, the default) | 'survey' = SNR internal survey plan
+ * (the plan drawn from SNR's own site survey, as in cad/plans/<Station>_CCTV_Plan.dxf / .pdf).
+ * Remembered for this browser session.
+ */
+const PLAN_SOURCE_KEY = 'nk-plan-source';
+const readPlanSource = () => {
+  try {
+    return window.sessionStorage.getItem(PLAN_SOURCE_KEY) === 'survey' ? 'survey' : 'railway';
+  } catch {
+    return 'railway';
+  }
+};
+const savePlanSource = (v) => {
+  try {
+    window.sessionStorage.setItem(PLAN_SOURCE_KEY, v);
+  } catch {
+    // storage blocked: the choice is still kept in memory for this page
+  }
+};
+
+/**
  * Shared UI, 2D/3D synchronization, BIM cutaway, and CCTV engineering state store.
  */
 const DRAWER_PIN_KEY = 'nk-drawer-pinned';
@@ -107,6 +129,17 @@ export const useAppStore = create((set) => ({
       if (mode === '2d') return { mode, followActive: false };
       const lf = s.lastFollow;
       return lf === 'off' ? { mode } : { mode, followActive: true, followKind: lf, currentRegion: null };
+    }),
+  /** @type {'railway' | 'survey'} 2D plan shown where the railway's plan exists (header switch). */
+  planSource: readPlanSource(),
+  /** @param {'railway' | 'survey'} src */
+  setPlanSource: (src) =>
+    set((s) => {
+      const v = src === 'survey' ? 'survey' : 'railway';
+      if (v === s.planSource) return {};
+      savePlanSource(v);
+      // The two plans are drawn differently: start the other one from its whole view, nothing picked
+      return { planSource: v, currentRegion: null, selectedPointId: null, tourActive: false };
     }),
   /** @param {'light' | 'dark'} theme */
   setTheme: (theme) => set({ theme }),

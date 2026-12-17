@@ -11,6 +11,7 @@ import { SideMenu } from '../features/navigation/SideMenu.jsx';
 import { StationLine } from '../features/navigation/StationLine.jsx';
 import { StationTitle } from '../features/navigation/StationTitle.jsx';
 import { Plan2D } from '../features/plan2d/Plan2D.jsx';
+import { SurveyPlanCard } from '../features/plan2d/SurveyPlanCard.jsx';
 import { RailPlan2D } from '../features/railplan/RailPlan2D.jsx';
 import { RAIL } from '../data/railPlan.js';
 import { SimDrawer } from '../features/scenario/SimDrawer.jsx';
@@ -49,6 +50,10 @@ export function App() {
   const openDetails = useAppStore((s) => s.openDetails);
   const tourActive = useAppStore((s) => s.tourActive);
   const setTourActive = useAppStore((s) => s.setTourActive);
+  const planSource = useAppStore((s) => s.planSource);
+  const setPlanSource = useAppStore((s) => s.setPlanSource);
+  /** The railway's plan is on screen (2D, at a station that has one, and it is the plan chosen). */
+  const railPlanShown = !!RAIL && planSource !== 'survey';
 
   useEffect(() => {
     document.documentElement.dataset.theme = theme;
@@ -103,8 +108,22 @@ export function App() {
       <StationTitle />
       {/* Crowd simulation lives in the 3D view only */}
       <div className="hdr-center">{mode === '3d' ? <SimStats /> : null}</div>
-      {/* View controls in one bordered group of cells: Follow (3D only) · 2D / 3D · light / dark */}
+      {/* View controls in one bordered group of cells: Follow (3D) or Plan (2D, Nasik Road) · 2D / 3D · light / dark */}
       <div className="hdr-ctl" role="group" aria-label="View">
+        {mode === '2d' && RAIL ? (
+          <SegmentSwitch
+            className="seg-follow seg-plan"
+            ariaLabel="2D plan"
+            icon="layers"
+            caption="Plan"
+            value={planSource}
+            onChange={setPlanSource}
+            options={[
+              { value: 'railway', label: 'Railways Plan', title: 'Railways Plan: the plan issued by the railway officials, with the CCTV layout on it (current plan)' },
+              { value: 'survey', label: 'SNR Internal Survey Plan', title: 'SNR Internal Survey Plan: the plan drawn from SNR’s own site survey (drawing: Nashik_Road_CCTV_Plan.dxf / .pdf)' },
+            ]}
+          />
+        ) : null}
         {mode === '3d' ? (
           <SegmentSwitch
             className="seg-follow"
@@ -156,8 +175,15 @@ export function App() {
     <>
       <Layout header={header} line={<StationLine />} footer={<MapFooter />}>
         {mode === '2d' ? (
-          // Stations whose railway line diagram is in use show it as the 2D plan (Nasik Road)
-          RAIL ? <RailPlan2D jumpRequest={jumpRequest} /> : <Plan2D jumpRequest={jumpRequest} />
+          // Nasik Road: the railway's plan, or the SNR internal survey plan (header switch); other stations: the survey plan
+          railPlanShown ? (
+            <RailPlan2D jumpRequest={jumpRequest} />
+          ) : (
+            <>
+              <Plan2D jumpRequest={jumpRequest} />
+              {RAIL ? <SurveyPlanCard /> : null}
+            </>
+          )
         ) : (
           <Suspense fallback={<SceneSkeleton />}>
             <Viewer3D />

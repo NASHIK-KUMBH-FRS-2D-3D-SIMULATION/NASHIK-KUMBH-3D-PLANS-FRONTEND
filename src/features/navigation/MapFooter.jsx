@@ -211,6 +211,8 @@ export function MapFooter() {
   const focus = useAppStore((s) => s.legendFocus);
   const setFocus = useAppStore((s) => s.setLegendFocus);
   const resetView = useAppStore((s) => s.resetView);
+  /** The railway's plan is the 2D plan on screen (not the SNR internal survey plan). */
+  const railPlanShown = useAppStore((s) => !!RAIL && s.planSource !== 'survey');
 
   return (
     <>
@@ -248,7 +250,7 @@ export function MapFooter() {
         <div className="ft-seg">
           {LAYER_GROUPS.map((group, gi) => (
             <span key={gi} className="ft-seg-group">
-              {group.filter(([key, , , only]) => (!only || only === mode) && !(RAIL && mode === '2d' && NOT_ON_RAIL_PLAN.has(key))).map(([key, label, title]) => (
+              {group.filter(([key, , , only]) => (!only || only === mode) && !(railPlanShown && mode === '2d' && NOT_ON_RAIL_PLAN.has(key))).map(([key, label, title]) => (
                 <button
                   key={key}
                   type="button"
