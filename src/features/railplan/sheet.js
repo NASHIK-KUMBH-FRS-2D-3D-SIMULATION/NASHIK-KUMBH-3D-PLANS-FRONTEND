@@ -28,6 +28,12 @@ export const COL = Object.freeze({
 /** How light the railway's drawing is drawn under the CCTV items (portal and export alike). */
 export const RAIL_DRAWING_OPACITY = 0.5;
 
+/**
+ * How strongly the CCTV layer (icons and cable lines) is drawn: a lighter version, so the plan does
+ * not feel cluttered. What the legend highlights comes back at full strength.
+ */
+export const CCTV_LAYER_OPACITY = 0.7;
+
 /** Legend rows: symbol key and words. */
 export const LEGEND_ROWS = Object.freeze([
   ['B', 'Bullet camera (arrow side = view)'],

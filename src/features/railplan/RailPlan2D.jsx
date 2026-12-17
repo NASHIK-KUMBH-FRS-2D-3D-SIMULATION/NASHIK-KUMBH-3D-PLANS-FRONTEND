@@ -5,7 +5,7 @@ import { useAppStore } from '../../store/useAppStore.js';
 import { Icon } from '../../ui/icons.jsx';
 import { CameraCard } from '../plan2d/CameraCard.jsx';
 import { usePanZoom } from '../plan2d/usePanZoom.js';
-import { COL, pointLayout, RAIL_DRAWING_OPACITY } from './sheet.js';
+import { CCTV_LAYER_OPACITY, COL, pointLayout, RAIL_DRAWING_OPACITY } from './sheet.js';
 
 /**
  * Nasik Road 2D plan: the railway's own line diagram, exactly as issued, edge to edge, with the
@@ -111,7 +111,7 @@ export function RailPlan2D({ jumpRequest }) {
   const step = Math.round(Math.log2(Math.max(0.05, scalePxPerUnit)) * 4) / 4;
   const k = 2 ** step;
   // ≈ 6 px on the whole plan, growing to ≈ 12 px close in
-  const targetPx = 8 + 6 * Math.min(1, Math.max(0, (k - 1.4) / 2.6));
+  const targetPx = 7 + 6 * Math.min(1, Math.max(0, (k - 1.4) / 2.6));
   const s = Math.min(6, Math.max(0.5, targetPx / k));
   const showIds = layers.labels !== false && k >= 5.5;
   const showTags = layers.labels !== false && k >= 2.4;
@@ -182,7 +182,8 @@ export function RailPlan2D({ jumpRequest }) {
         <image data-bg="1" href={plan.svg} x={0} y={0} width={plan.page[0]} height={plan.page[1]} opacity={fullColour ? (focus.length ? 0.45 : 1) : focus.length ? 0.3 : RAIL_DRAWING_OPACITY} />
 
         {/* CCTV layout */}
-        <g className="rp-cctv">
+        {/* CCTV layer, lighter; full strength while the legend highlights something */}
+        <g className="rp-cctv" opacity={focus.length ? 1 : CCTV_LAYER_OPACITY}>
           {layers.ofc ? <OfcLayer ofc={O.ofc} jbs={O.jbs} s={s * hiScale(focus, 'ofc')} dim={dimmer(focus, 'ofc')} selRoute={sel?.routeId} /> : null}
           {layers.cat6 ? <Cat6Layer cat6={O.cat6} s={s * hiScale(focus, 'cat6')} dim={dimmer(focus, 'cat6')} selPoint={sel?.id} /> : null}
           {layers.ofc || layers.joints ? <JointsLayer joints={O.joints} s={s * hiScale(focus, 'joint')} strong={!!layers.joints || focus.includes('joint')} dim={dimmer(focus, 'joint')} showIds={showIds} /> : null}

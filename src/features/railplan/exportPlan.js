@@ -13,7 +13,7 @@ import {
   StandardFonts,
 } from '../../vendor/pdf-lib.esm.min.js';
 import { RAIL } from '../../data/railPlan.js';
-import { COL, LEGEND_ROWS, pointLayout, RAIL_DRAWING_OPACITY, sheetDate } from './sheet.js';
+import { CCTV_LAYER_OPACITY, COL, LEGEND_ROWS, pointLayout, RAIL_DRAWING_OPACITY, sheetDate } from './sheet.js';
 
 /**
  * "Export plan": six A3 pages, for what is selected in the legend (everything when nothing is):
@@ -70,7 +70,8 @@ export function selectionOf(focus) {
 }
 
 /** A view of the drawing onto a page: drawing box → page rectangle at (ox, oy) bottom-left, scale sc. */
-function view(page, fonts, box, ox, oy, sc) {
+/** `alpha`: strength of everything drawn through the view (the CCTV layer is drawn lighter). */
+function view(page, fonts, box, ox, oy, sc, alpha = 1) {
   const [bx0, , , by1] = box;
   const base = { x: ox - bx0 * sc, y: oy + by1 * sc, scale: sc };
   const X = (u) => ox + (u - bx0) * sc;
@@ -80,7 +81,7 @@ function view(page, fonts, box, ox, oy, sc) {
     X,
     Y,
     path(d, o) {
-      page.drawSvgPath(d, { ...base, ...o });
+      page.drawSvgPath(d, { ...base, ...o, opacity: alpha * (o?.opacity ?? 1), borderOpacity: alpha * (o?.borderOpacity ?? 1) });
     },
     text(u, v, str, size, { bold = false, color = C.ink } = {}) {
       page.drawText(pdfText(str), { x: X(u), y: Y(v), size: size * sc, font: bold ? fonts.bold : fonts.reg, color });
@@ -270,7 +271,8 @@ async function drawRail(doc, page, fonts, O, src, sel, box, ox, oy, sc, s) {
   page.drawRectangle({ x: ox, y: oy, width: w, height: h, color: WHITE, opacity: 1 - RAIL_DRAWING_OPACITY });
   page.pushOperators(popGraphicsState());
   page.pushOperators(pushGraphicsState(), rectangle(ox, oy, w, h), clip(), endPath());
-  drawOverlay(view(page, fonts, crop, ox, oy, sc), O, sel, s);
+  // Lighter, as in the portal; at full strength when the export is of highlighted items only
+  drawOverlay(view(page, fonts, crop, ox, oy, sc, sel.all ? CCTV_LAYER_OPACITY : 1), O, sel, s);
   page.pushOperators(popGraphicsState());
   return { crop, w, h };
 }
@@ -304,7 +306,7 @@ async function planPage(doc, fonts, O, src, sel, meta) {
   box(page, fonts, M, bTop, half, bH, sel.all ? 'CCTV LEGEND' : 'CCTV LEGEND (ITEMS IN THIS EXPORT)');
   const rows = legendRowsFor(sel);
   const per = Math.ceil(rows.length / 2);
-  const LV = view(page, fonts, [0, 0, 100, 100], M + 12, bTop - 26 - 100 * 1.45, 1.45);
+  const LV = view(page, fonts, [0, 0, 100, 100], M + 12, bTop - 26 - 100 * 1.45, 1.45, sel.all ? CCTV_LAYER_OPACITY : 1);
   rows.forEach(([key, label], i) => {
     const x = Math.floor(i / per) * ((half - 24) / 2 / 1.45);
     const y = (i % per) * 16;
@@ -390,7 +392,7 @@ async function partPage(doc, fonts, O, src, sel, part, n, meta) {
   // Legend
   page.drawText('CCTV LEGEND', { x: sx, y, size: 10, font: fonts.bold, color: C.ink });
   const rows = legendRowsFor(sel);
-  const LV = view(page, fonts, [0, 0, 100, 100], sx, y - 12 - 100 * 1.25, 1.25);
+  const LV = view(page, fonts, [0, 0, 100, 100], sx, y - 12 - 100 * 1.25, 1.25, sel.all ? CCTV_LAYER_OPACITY : 1);
   rows.forEach(([key, label], i) => {
     legendMark(LV, key, 0, i * 14);
     LV.text(15, i * 14 + 7.6, label, 7.4);
