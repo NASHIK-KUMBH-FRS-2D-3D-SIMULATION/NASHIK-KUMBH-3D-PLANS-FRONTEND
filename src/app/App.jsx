@@ -11,6 +11,8 @@ import { SideMenu } from '../features/navigation/SideMenu.jsx';
 import { StationLine } from '../features/navigation/StationLine.jsx';
 import { StationTitle } from '../features/navigation/StationTitle.jsx';
 import { Plan2D } from '../features/plan2d/Plan2D.jsx';
+import { RailPlan2D } from '../features/railplan/RailPlan2D.jsx';
+import { RAIL } from '../data/railPlan.js';
 import { SimDrawer } from '../features/scenario/SimDrawer.jsx';
 import { AlertsBell, SimStats } from '../features/scenario/SimHeader.jsx';
 import { useAppStore } from '../store/useAppStore.js';
@@ -154,7 +156,8 @@ export function App() {
     <>
       <Layout header={header} line={<StationLine />} footer={<MapFooter />}>
         {mode === '2d' ? (
-          <Plan2D jumpRequest={jumpRequest} />
+          // Stations whose railway line diagram is in use show it as the 2D plan (Nasik Road)
+          RAIL ? <RailPlan2D jumpRequest={jumpRequest} /> : <Plan2D jumpRequest={jumpRequest} />
         ) : (
           <Suspense fallback={<SceneSkeleton />}>
             <Viewer3D />

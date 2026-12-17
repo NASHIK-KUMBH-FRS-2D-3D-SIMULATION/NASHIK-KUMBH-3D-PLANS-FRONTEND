@@ -24,10 +24,12 @@ export function boxView(b, aspect, pad = 0.06) {
 /**
  * Manage SVG pan, wheel-zoom, pinch-zoom, double-click zoom, and animated viewBox transitions.
  * @param {import('react').RefObject<SVGSVGElement | null>} svgRef
+ * @param {readonly [number, number, number, number]} [world] what the first view frames (the plan
+ *   by default; the railway's drawing for a station whose 2D plan is the railway's line diagram)
  */
-export function usePanZoom(svgRef) {
+export function usePanZoom(svgRef, world = WORLD) {
   const [size, setSize] = useState({ w: 1200, h: 700 });
-  const [vb, setVb] = useState(() => boxView(WORLD, 1200 / 700, 0.01));
+  const [vb, setVb] = useState(() => boxView(world, 1200 / 700, 0.01));
   const vbRef = useRef(vb);
   vbRef.current = vb;
   const animRef = useRef(0);

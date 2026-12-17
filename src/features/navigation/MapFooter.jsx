@@ -1,3 +1,4 @@
+import { RAIL } from '../../data/railPlan.js';
 import { PLAN } from '../../domain/plan.js';
 import { useAppStore } from '../../store/useAppStore.js';
 import { Icon } from '../../ui/icons.jsx';
@@ -175,6 +176,12 @@ const LEGEND = [
   },
 ];
 
+/**
+ * Layers that do not apply on the railway's line diagram (it is not to scale: no coverage cones,
+ * no walking people); hidden in 2D where the railway drawing is the plan.
+ */
+const NOT_ON_RAIL_PLAN = new Set(['fov', 'walk']);
+
 /** Layer toggles in three groups: coverage | cabling | scene. */
 const LAYER_GROUPS = [
   [['fov', 'Coverage', 'Camera field of view']],
@@ -241,7 +248,7 @@ export function MapFooter() {
         <div className="ft-seg">
           {LAYER_GROUPS.map((group, gi) => (
             <span key={gi} className="ft-seg-group">
-              {group.filter(([, , , only]) => !only || only === mode).map(([key, label, title]) => (
+              {group.filter(([key, , , only]) => (!only || only === mode) && !(RAIL && mode === '2d' && NOT_ON_RAIL_PLAN.has(key))).map(([key, label, title]) => (
                 <button
                   key={key}
                   type="button"

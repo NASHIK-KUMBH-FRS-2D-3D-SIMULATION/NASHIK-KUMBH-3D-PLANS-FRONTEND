@@ -5448,3 +5448,116 @@ table.t-all td.n {
   color: var(--ink2);
   font-size: 13.5px;
 }
+
+/* ── Nasik Road 2D: the railway's line diagram with the CCTV layout (features/railplan) ── */
+/* The railway's drawing on plain white, edge to edge (no sheet edge) */
+#map.railplan {
+  background: #fff;
+}
+#map.railplan .rp-pt,
+#map.railplan .rp-tag {
+  cursor: pointer;
+}
+#map.railplan text {
+  font-family: var(--font-sans);
+}
+#map.railplan .rp-id {
+  pointer-events: none;
+}
+#map.railplan {
+  /* the tool strip is part of the plan area, on its left edge */
+  margin-left: 52px;
+  width: calc(100% - 52px);
+}
+.rp-strip {
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 52px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 10px 0;
+  background: #fff;
+  border-right: 1px solid var(--line);
+  z-index: 16;
+}
+.rp-btn {
+  position: relative;
+  width: 36px;
+  height: 36px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--ink);
+  cursor: pointer;
+  text-decoration: none;
+}
+.rp-btn:hover {
+  background: #f1f5f9;
+}
+.rp-btn.on {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+.rp-btn.accent {
+  background: var(--accent);
+  color: #fff;
+}
+.rp-btn.accent:hover {
+  filter: brightness(1.08);
+}
+.rp-btn.busy {
+  opacity: 0.7;
+  cursor: progress;
+}
+/* Name of each tool beside it on hover */
+.rp-btn::after {
+  content: attr(data-tip);
+  position: absolute;
+  left: calc(100% + 10px);
+  top: 50%;
+  transform: translateY(-50%);
+  white-space: nowrap;
+  max-width: 360px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  background: var(--hdr);
+  color: #fff;
+  font-size: 12px;
+  padding: 5px 8px;
+  border-radius: 6px;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.12s;
+}
+.rp-btn:hover::after,
+.rp-btn:focus-visible::after {
+  opacity: 1;
+}
+.rp-sep {
+  width: 24px;
+  height: 1px;
+  background: var(--line);
+  margin: 4px 0;
+}
+.rp-grow {
+  flex: 1;
+}
+.rp-busy {
+  position: fixed;
+  left: 64px;
+  bottom: calc(var(--ui-b) + 14px);
+  max-width: 420px;
+  background: var(--hdr);
+  color: #fff;
+  font-size: 12.5px;
+  padding: 7px 11px;
+  border-radius: 8px;
+  z-index: 16;
+}
