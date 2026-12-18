@@ -2,6 +2,8 @@ import * as THREE from 'three';
 
 const GROUP_NAMES = [
   'ground',
+  // The town round the station (Nasik Road)
+  'city',
   'rail',
   'struct',
   'mep',

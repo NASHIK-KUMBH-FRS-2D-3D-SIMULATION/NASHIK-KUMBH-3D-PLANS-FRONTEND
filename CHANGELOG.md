@@ -1682,3 +1682,25 @@ All five stations together now come to the LOA Schedule A quantity of every mate
   a one-line note under the table (also in the CSV and the one-sheet PDF).
 - AutoCAD plans regenerated (poles). Tests: every material's five-station total equals the LOA; the
   reserve table is what the current plans give (worked out again in the test).
+
+## 2026-12-18 (2) — Nasik Road: the built-up town round the station (3D)
+
+Nasik Road no longer stands in open fields: an organised, built-up town on both sides of the railway
+(`data/stations/nashik/city.js`, drawn by `builders/CityBuilder.js`, its own `city` layer).
+- **Layout**: shops and commercial buildings (2–4 storeys) facing Station Road, residential
+  colonies (2–6 storeys, a few taller) behind them on a regular street grid — service lanes,
+  avenues and cross streets every ~130 m — lower housing (1–4 storeys) on the PF-4 (Jail Road) side,
+  a small park in every seventh block. The two level-crossing roads carry on as town streets and
+  Station Road carries on past the station. The open forecourt facing the main entrance is kept
+  clear, and nothing comes onto railway land, the station areas or their roads (tested).
+  Representative: OpenStreetMap could not be reached from the build environment, so the blocks
+  follow the station's own axis and roads, not surveyed footprints.
+- **Look** (Poly Haven, CC0, already in `public/textures/pbr`): weathered-concrete stains and
+  ambient occlusion, plaster and rough-plaster relief, asphalt relief, all sampled by world position
+  so every building carries them at true scale. Each building has its own façade — framed windows
+  with sills and chajjas in its own rhythm, blank party walls at the sides, rolling shutters and
+  coloured signboards on the shop rows — balconies with solid parapets, roof parapets, stair
+  head-rooms (mumty) and black water tanks, footpaths with kerbs, dashed centre lines, street trees
+  and park trees in clusters. At night some windows are lit.
+- All instanced: some 1,850 buildings in a few draw calls.
+- Tests: `data/stations/nashik/city.test.js`.

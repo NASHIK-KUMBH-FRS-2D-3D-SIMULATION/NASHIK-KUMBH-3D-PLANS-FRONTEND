@@ -13,6 +13,7 @@ import { PinBuilder } from './builders/PinBuilder.js';
 import { buildPlatforms } from './builders/PlatformBuilder.js';
 import { buildGoodsSheds, buildParcelPassage } from './builders/ShedBuilder.js';
 import { buildSite } from './builders/SiteBuilder.js';
+import { buildCity } from './builders/CityBuilder.js';
 import { buildStationDetail } from './builders/StationDetailBuilder.js';
 import { buildStationIdentity } from './builders/StationIdentityBuilder.js';
 import { buildTracks } from './builders/TrackBuilder.js';
@@ -80,6 +81,8 @@ export class Engine {
     // Every other passenger: the same humans baked into instanced lifelike figures
     this.lifelike = new LifelikeCrowd(groups, this.humans);
     this.site = buildSite(deps);
+    // The built-up town round the station (Nasik Road), beyond Station Road and the PF-4 side
+    this.city = buildCity(deps);
     buildTracks(deps);
     this.parking = buildParking(deps);
     buildGoodsSheds(deps);
@@ -680,6 +683,7 @@ export class Engine {
     this.applyLight();
     this.sky.setTheme(dark);
     this.cams.setNight(dark);
+    this.city?.setNight(dark);
     // By day the station stands on open land under the sky; at night on the plain navy ground
     const outdoors = !dark && !!this.site.terrainMat;
     this.site.ground.material = outdoors ? this.site.terrainMat : this.site.groundMat;
