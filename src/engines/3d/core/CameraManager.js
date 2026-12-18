@@ -39,8 +39,8 @@ export class CameraManager {
     this.controls = new CameraControls(this.camera, domElement);
     this.controls.smoothTime = 0.25;
     this.controls.draggingSmoothTime = 0.12;
-    // Stop above the horizon so the station always fills the view (no empty sky band)
-    this.controls.maxPolarAngle = (64 * Math.PI) / 180;
+    // Tilt up to just short of level: the sky can be brought into view over the station
+    this.controls.maxPolarAngle = (84 * Math.PI) / 180;
     this.controls.minDistance = 2;
     this.controls.maxDistance = 3200;
     this.controls.dollySpeed = 1.2;
@@ -132,7 +132,9 @@ export class CameraManager {
         });
       };
       let best = null;
-      for (let polDeg = 30; polDeg <= 64; polDeg += 2) {
+      // Low three-quarter angles only (10°–12° below level with the 40° lens): the horizon then
+      // sits about three-quarters up the screen, so a calm band of sky shows over the town
+      for (let polDeg = 78; polDeg <= 80; polDeg += 1) {
         for (let azDeg = -50; azDeg <= 10; azDeg += 5) {
           const pol = (polDeg * Math.PI) / 180;
           const az = (azDeg * Math.PI) / 180;

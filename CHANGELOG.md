@@ -1704,3 +1704,11 @@ Nasik Road no longer stands in open fields: an organised, built-up town on both 
   and park trees in clusters. At night some windows are lit.
 - All instanced: some 1,850 buildings in a few draw calls.
 - Tests: `data/stations/nashik/city.test.js`.
+
+## 2026-12-18 (3) — Sky in view by default (3D)
+- The opening whole-station view is now a low three-quarter view (10°–12° below level): the
+  photographed daylight sky with its clouds shows across the top of the screen, the station and
+  the town below it. `CameraManager.flyToRegion` overview search.
+- Outside fly-through (Follow → Outside): the aerial camera looks down no steeper than 11°, so the
+  sky stays in view for the whole tour (`FollowMode` `SKY_PITCH`). The inside walk is unchanged.
+- Orbit tilt limit raised from 64° to 84° so the view can be tilted up towards the sky anywhere.

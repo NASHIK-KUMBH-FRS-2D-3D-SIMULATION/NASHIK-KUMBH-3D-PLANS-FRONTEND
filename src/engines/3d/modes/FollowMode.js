@@ -21,6 +21,11 @@ const LOOK_HOLD = 2.2;
  * part, and it fades in on the new place. The outside fly-through always glides on (no fades).
  */
 const CUT_OVER_M = 30;
+/**
+ * Outside fly-through: steepest downward look (rad). With the 40° lens the horizon then sits about
+ * three-quarters up the picture, so a band of sky always shows above the station.
+ */
+const SKY_PITCH = (11 * Math.PI) / 180;
 /** Fade out, title card, fade in (s). */
 const FADE = { out: 0.35, hold: 0.85, in: 0.5 };
 
@@ -634,8 +639,11 @@ export class FollowMode {
         fl.pitch -= fl.pitch * k;
       }
     }
+    // Outside fly-through: the aerial view looks down no steeper than SKY_PITCH, so the horizon
+    // and the sky stay in the top of the picture while the station fills the rest
+    const gaze = st.kind === 'outside' ? this._skyGaze(st.look) : st.look;
     if (Math.abs(fl.yaw) > 1e-4 || Math.abs(fl.pitch) > 1e-4) {
-      const dir = (this._tmpD ?? (this._tmpD = new THREE.Vector3())).subVectors(st.look, this.camera.position);
+      const dir = (this._tmpD ?? (this._tmpD = new THREE.Vector3())).subVectors(gaze, this.camera.position);
       const dist = dir.length();
       dir.normalize();
       dir.applyAxisAngle(this._up ?? (this._up = new THREE.Vector3(0, 1, 0)), fl.yaw);
@@ -643,7 +651,7 @@ export class FollowMode {
       dir.applyAxisAngle(right, fl.pitch);
       this.camera.lookAt(this.camera.position.clone().addScaledVector(dir, dist));
     } else {
-      this.camera.lookAt(st.look);
+      this.camera.lookAt(gaze);
     }
 
     if (u >= 1 && !st.fade) {
@@ -670,6 +678,23 @@ export class FollowMode {
         this.emit();
       }
     }
+  }
+
+  /**
+   * The route's look point raised, where needed, so the view looks down no steeper than SKY_PITCH
+   * (same compass heading and distance): the sky stays in view over the station.
+   * @param {THREE.Vector3} look
+   */
+  _skyGaze(look) {
+    const pos = this.camera.position;
+    const g = (this._gaze ?? (this._gaze = new THREE.Vector3())).copy(look);
+    const dx = g.x - pos.x;
+    const dz = g.z - pos.z;
+    const flat = Math.hypot(dx, dz);
+    if (flat < 1e-3) return g;
+    const minY = pos.y - flat * Math.tan(SKY_PITCH);
+    if (g.y < minY) g.y = minY;
+    return g;
   }
 
   /** Walking gaze: a point `lookAhead` metres further along the route, half-levelled to eye height. */
