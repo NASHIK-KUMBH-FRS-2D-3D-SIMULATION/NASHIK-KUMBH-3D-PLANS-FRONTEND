@@ -310,7 +310,7 @@ ${loaTable()}
 <h2>11. Notes and points to confirm at site</h2>
 <ul class="note">
   <li>Stabling lines: 4 lines on the PF-4 side at the Manmad (Bhusawal) end; exact track positions, lengths and pole spots to be confirmed at the joint site visit.</li>
-  <li>4K cameras with analytics: face recognition, left / abandoned object and crowd density run on the FR servers (Sch-A 33) and VMS analytics licences (Sch-A 8); final analytics list per OEM datasheet.</li>
+  <li>4K cameras with analytics: face recognition, left / abandoned object and crowd density run on the FR servers (Sch-A 33) with FR licences (Sch-A 32); the Full HD cameras' AI analytics run on the AI Video Analytics servers (Sch-A 6) with AI licences (Sch-A 8); final analytics list per OEM datasheet.</li>
   <li>Renumbered FOBs: FOB-1 = old FOB-3, FOB-2 = old FOB-4, FOB-3 = old FOB-5; camera and JB IDs on them follow the new numbers.</li>
   <li>The old FOB-1 and FOB-2 are not passenger FOBs: no cameras planned on them. If they stay in service for staff use, survey to advise.</li>
   <li>The 4K total for Nashik Road (${T.all.F}) leaves ${88 - T.all.F} of the 5-station LOA quantity (88) for Devlali, Odha, Kherwadi and Kasbe Sukene.</li>

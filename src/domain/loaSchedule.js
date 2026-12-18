@@ -93,7 +93,7 @@ export function buildLoaComparison(plan) {
     { schA: '3', item: 'Full HD PTZ IP Cameras', combinedQty: 177, nkAllocatedQty: plan.totals.all.P, unit: 'Nos', basis: "Department's camera particulars (17-12-2026) + SNR additional" },
     { schA: '31', item: '4K UHD IP Cameras (FRS, left object, crowd analytics)', combinedQty: 88, nkAllocatedQty: plan.totals.all.F, unit: 'Nos', basis: "Department's camera particulars (17-12-2026): FOBs 4, entrances 10, miscellaneous 10" },
     { schA: '13', item: '5-metre Octagonal GI Poles', combinedQty: 161, nkAllocatedQty: plan.totals.poles, unit: 'Nos', basis: "Department's camera particulars (17-12-2026) + SNR additional" },
-    { schA: '18', item: '19-inch 9U wall-mount racks (JB)', combinedQty: 793, nkAllocatedQty: nkJbs, unit: 'Nos', basis: 'Derived 1 JB / 4 cameras' },
+    { schA: '18', item: '19-inch 9U wall-mount racks (JB)', combinedQty: 793, nkAllocatedQty: nkJbs, unit: 'Nos', basis: 'JBs drawn on the plan (up to 4 cameras each)' },
     { schA: '19', item: '8-port L2 managed PoE switches (accepted make DIGISOL 1510PL)', combinedQty: 849, nkAllocatedQty: nkJbs, unit: 'Nos', basis: '1 per JB' },
     { schA: '21', item: '12-port LIUs', combinedQty: 754, nkAllocatedQty: nkJbs, unit: 'Nos', basis: '1 per JB' },
     { schA: '25', item: 'CAT-6E networking cable', combinedQty: 58200, nkAllocatedQty: nkCat6, unit: 'm', basis: 'Calculated JB→Camera runs' },

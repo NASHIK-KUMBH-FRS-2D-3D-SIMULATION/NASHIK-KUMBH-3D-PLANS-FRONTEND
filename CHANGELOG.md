@@ -1738,3 +1738,14 @@ Nasik Road no longer stands in open fields: an organised, built-up town on both 
 - LOA reference list now has all 45 Schedule A items (36, 37, 38, 42, 44 added); the Nasik Road
   VMS / AI licence allocation (289) fixed (it read an undefined total).
 - Tests: `aiServers.test.js`; `loaSchedule.test.js` checks all 45 items against the LOA.
+
+## 2026-12-18 (6) — End-to-end check of every quantity shown
+- Checked in the browser, all five stations: Materials = All Stations column for every row; the
+  Region-wise totals = what the Materials tab says is drawn; Camera List rows = cameras; OFC tab
+  total = drawn OFC; every All Stations total = the LOA (21 rows, all ✓); the one-sheet PDF fits on
+  one page; Details → Print / PDF carries the new rows and the Sch-A column.
+- Railway-plan PDF export: its note now says its quantities are what the plan draws, as in Details →
+  Region-wise Quantities (the Materials tab adds the LOA reserve to the network items); it named a
+  "Bill of materials" tab that no longer exists.
+- Wording: LOA reference basis for JBs; survey report note on which servers / licences the
+  analytics run on (FR: Sch-A 33 + 32; Full HD AI analytics: Sch-A 6 + 8).

@@ -169,7 +169,7 @@ export function buildRailOverlay(plan = PLAN, joints = OFC_JOINTS) {
     })
     .filter(Boolean);
 
-  // Totals: the same figures as Details → Bill of materials
+  // Totals: what the plan draws, the same figures as Details → Region-wise Quantities
   const bom = buildBomItems(plan);
   // What the plan draws (the materials list adds the LOA reserve on top; a drawing shows what is drawn)
   const bomQty = (schA) => bom.find((b) => b.schA === schA)?.drawn ?? 0;

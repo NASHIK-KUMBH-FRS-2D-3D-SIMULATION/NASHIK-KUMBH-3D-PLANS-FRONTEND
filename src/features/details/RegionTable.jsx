@@ -5,7 +5,7 @@ import { useAppStore } from '../../store/useAppStore.js';
 const fmt = (n) => n.toLocaleString('en-IN');
 
 /**
- * 24-region quantities table matching the Bill of Materials totals.
+ * Region-wise quantities table: what the plan draws (the Materials tab adds the LOA reserve on top).
  */
 export function RegionTable() {
   const currentRegion = useAppStore((s) => s.currentRegion);

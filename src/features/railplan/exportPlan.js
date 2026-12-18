@@ -452,7 +452,7 @@ function summaryPage(doc, fonts, O, sel, meta) {
 
   const notes = [
     'Base drawing: "Nashik Railway Station" line diagram, as issued by the railway (not to scale); CCTV items in colour on top, placed at their platform, FOB, building or area.',
-    'Quantities are the planning model’s, the same as the portal’s Details -> Bill of materials. Region by region: page 6. The three parts, larger: pages 2 – 4.',
+    'Quantities are what the plan draws, the same as the portal’s Details -> Region-wise Quantities (the Materials tab adds each station’s LOA reserve to the network items). Region by region: page 6. The three parts, larger: pages 2 – 4.',
   ];
   notes.forEach((n, i) => page.drawText(pdfText(n), { x: M, y: top - i * 16, size: 10, font: fonts.reg, color: C.ink2 }));
   pageFrame(page, fonts, { title: 'OVERVIEW SUMMARY', ...meta, n: 5 });
@@ -508,7 +508,7 @@ function breakdownPage(doc, fonts, O, sel, meta) {
   row(['Total, whole station', ...totals], { bold: true, fill: hex('#fef3c7') });
   y -= 10;
   const note = ['Regions with none of the selected items are left out.'];
-  if (sel.keys.includes('cat6')) note.push('Cat-6E per region is rounded up to 10 m; its total matches the bill of materials.');
+  if (sel.keys.includes('cat6')) note.push('Cat-6E per region is rounded up to 10 m; its total matches Details -> Region-wise Quantities.');
   if (sel.keys.includes('ofc')) note.push('OFC: a route serving several regions is counted once, in its first region.');
   page.drawText(pdfText(note.join(' ')), { x: M, y, size: 9, font: fonts.reg, color: C.ink2 });
   pageFrame(page, fonts, { title: 'BREAKDOWN SUMMARY · REGION BY REGION', ...meta, n: 6 });
