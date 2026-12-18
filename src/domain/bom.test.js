@@ -20,18 +20,18 @@ describe('bom domain', () => {
     expect(bySchA['3']).toBe(34);
     expect(bySchA['31']).toBe(24);
     expect(bySchA['32']).toBe(24);
-    expect(bySchA['33']).toBe(3);
-    expect(bySchA['13']).toBe(63);
-    expect(bySchA['18']).toBe(98);
-    expect(bySchA['19']).toBe(98);
-    expect(bySchA['21']).toBe(98);
-    expect(bySchA['23']).toBe(98);
-    expect(bySchA['22']).toBe(1176);
-    expect(bySchA['24']).toBe(1176);
-    expect(bySchA['25']).toBe(9860); // department layout (17-12-2026): was 14,000
-    expect(bySchA['26']).toBe(9860);
-    expect(bySchA['27']).toBe(8190);
-    expect(bySchA['29']).toBe(8190);
+    expect(bySchA['33']).toBe(6); // one server for every 4 face-recognition cameras
+    expect(bySchA['13']).toBe(66);
+    expect(bySchA['18']).toBe(98 + 183); // drawn + LOA reserve
+    expect(bySchA['19']).toBe(98 + 202);
+    expect(bySchA['21']).toBe(98 + 169);
+    expect(bySchA['23']).toBe(98 + 169);
+    expect(bySchA['22']).toBe(12 * (98 + 169));
+    expect(bySchA['24']).toBe(12 * (98 + 169));
+    expect(bySchA['25']).toBe(9860 + 13120); // drawn (department layout, 17-12-2026) + LOA reserve
+    expect(bySchA['26']).toBe(9860 + 8530);
+    expect(bySchA['27']).toBe(8190 + 4920);
+    expect(bySchA['29']).toBe(8190 + 4580);
 
     expect(regTotals.B).toBe(bySchA['1']);
     expect(regTotals.D).toBe(bySchA['2']);
@@ -39,9 +39,12 @@ describe('bom domain', () => {
     expect(regTotals.F).toBe(bySchA['31']);
     expect(regTotals.n).toBe(313);
     expect(regTotals.poles).toBe(bySchA['13']);
-    expect(regTotals.jb).toBe(bySchA['18']);
-    expect(regTotals.ofc).toBe(bySchA['27']);
-    expect(regTotals.cat6).toBe(bySchA['25']);
+    // The region-wise table shows what is drawn (the materials list adds the LOA reserve on top)
+    const drawn = Object.fromEntries(bom.map((i) => [i.schA, i.drawn]));
+    expect(regTotals.jb).toBe(drawn['18']);
+    expect(regTotals.ofc).toBe(drawn['27']);
+    expect(regTotals.cat6).toBe(drawn['25']);
+    for (const i of bom) expect(i.qty).toBe(i.drawn + i.reserve);
   });
 
   it('provides JB parts, the caution note, and 314-row CSV schedule', () => {

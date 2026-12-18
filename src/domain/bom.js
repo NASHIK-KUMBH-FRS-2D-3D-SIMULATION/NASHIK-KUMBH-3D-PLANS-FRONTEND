@@ -1,4 +1,6 @@
+import { STATION_ID } from '../data/station.js';
 import { dirName } from './cameras.js';
+import { loaReserve } from './loaReserve.js';
 
 /**
  * The one caution note shown on every Details tab, the all-stations summary and every print-out,
@@ -9,8 +11,8 @@ export const SURVEY_NOTE = Object.freeze({
   text: "These quantities are as per the site survey and the plan. They may change once execution starts, depending on actual site conditions (final pole positions, obstructions, cable routes and the railway's approvals). Final quantities will be confirmed by a joint measurement at site.",
 });
 
-/** Face Recognition servers needed: LOA Sch-A 33 serves a minimum of 8 cameras per server. */
-export const frServers = (cams) => Math.ceil(cams / 8);
+/** Face Recognition servers needed: one for every 4 face-recognition (4K) cameras (LOA Sch-A 33: 23 for the 88). */
+export const frServers = (cams) => Math.ceil(cams / 4);
 
 /** Contents inside every junction box (JB). */
 export const JB_PARTS = Object.freeze([
@@ -37,36 +39,43 @@ export const JB_PARTS = Object.freeze([
 ]);
 
 /**
- * Build the Bill of Materials line items matching LOA Sch-A item numbers.
- * Uses the sum of region-wise Cat-6E rows so BOM totals equal region-wise totals.
+ * Build the Bill of Materials line items matching LOA Sch-A item numbers. Each row's `qty` is what the
+ * plan draws (`drawn`; Cat-6E from the region-wise rows so the totals agree) plus the station's share of
+ * the LOA quantity not drawn (`reserve`, network items only; see loaReserve.js), so the five
+ * stations' quantities add up to the LOA Schedule A quantities.
  * @param {ReturnType<import('./plan.js').buildPlan>} plan
+ * @param {string} [stationId] station whose LOA reserve is added (default: the station shown)
  */
-export function buildBomItems(plan) {
+export function buildBomItems(plan, stationId = STATION_ID) {
   const cat6M = plan.regionRows.reduce((sum, r) => sum + r.cat6, 0);
   const ofcM = plan.totals.ofc.total;
   const jbCount = plan.jbs.length;
   const { B, D, P, F } = plan.totals.all;
   const { poles } = plan.totals;
 
-  return [
+  const rows = [
     { sl: 1, item: 'Full HD bullet type IP colour camera with housing & 128 GB SD card', schA: '1', unit: 'Nos', qty: B },
     { sl: 2, item: 'Full HD dome type IP colour camera with housing & 128 GB SD card', schA: '2', unit: 'Nos', qty: D },
     { sl: 3, item: 'Full HD PTZ type IP colour camera with housing & 128 GB SD card', schA: '3', unit: 'Nos', qty: P },
     { sl: 4, item: '4K UHD IP colour camera with video analytics (face recognition, left object, crowd) at entries, exits, stairs, FOBs, holding areas & passages', schA: '31', unit: 'Nos', qty: F },
     { sl: 5, item: 'Face Recognition software licence (one per 4K camera, viewing at station, RPF post & server room)', schA: '32', unit: 'Nos', qty: F },
-    { sl: 6, item: 'Face Recognition server hardware (min. 8 cameras per server)', schA: '33', unit: 'Nos', qty: frServers(F) },
+    { sl: 6, item: 'Face Recognition server hardware (one for every 4 face-recognition cameras)', schA: '33', unit: 'Nos', qty: frServers(F) },
     { sl: 7, item: 'Decorative octagonal GI pole 5 m, double bracket & foundation', schA: '13', unit: 'Nos', qty: poles },
-    { sl: 8, item: 'Field junction box (JB): 19" 9U wall-mount rack (one JB for every 4 cameras)', schA: '18', unit: 'Nos', qty: jbCount },
-    { sl: 9, item: '8-port 10/100/1000 L2 smart managed PoE switch with 2 SFP uplinks (one in every JB)', schA: '19', unit: 'Nos', qty: jbCount },
-    { sl: 10, item: '12-port rack-mount LIU (one in every JB)', schA: '21', unit: 'Nos', qty: jbCount },
+    { sl: 8, item: 'Field junction box (JB): 19" 9U wall-mount rack', schA: '18', unit: 'Nos', qty: jbCount },
+    { sl: 9, item: '8-port 10/100/1000 L2 smart managed PoE switch with 2 SFP uplinks', schA: '19', unit: 'Nos', qty: jbCount },
+    { sl: 10, item: '12-port rack-mount LIU', schA: '21', unit: 'Nos', qty: jbCount },
     { sl: 11, item: 'Installation & commissioning of 12-port LIU', schA: '23', unit: 'Nos', qty: jbCount },
     { sl: 12, item: 'Single-mode SC/ST optic fibre pigtails (12 per LIU)', schA: '22', unit: 'Nos', qty: jbCount * 12 },
-    { sl: 13, item: 'Fusion splicing / termination per fibre (12 per JB)', schA: '24', unit: 'Nos', qty: jbCount * 12 },
+    { sl: 13, item: 'Fusion splicing / termination per fibre (12 per LIU)', schA: '24', unit: 'Nos', qty: jbCount * 12 },
     { sl: 14, item: 'STP Cat-6E networking cable (JB → camera)', schA: '25', unit: 'm', qty: cat6M },
     { sl: 15, item: 'Laying data cable in 25 mm PVC conduit on walls, FOBs, platforms', schA: '26', unit: 'm', qty: cat6M },
     { sl: 16, item: 'Aerial armoured OFC, 6-fibre single-mode', schA: '27', unit: 'm', qty: ofcM },
     { sl: 17, item: 'PLB HDPE pipe 40/33 (duct) for OFC', schA: '29', unit: 'm', qty: ofcM },
   ];
+  return rows.map((r) => {
+    const reserve = loaReserve(stationId, r.schA);
+    return { ...r, drawn: r.qty, reserve, qty: r.qty + reserve };
+  });
 }
 
 /**

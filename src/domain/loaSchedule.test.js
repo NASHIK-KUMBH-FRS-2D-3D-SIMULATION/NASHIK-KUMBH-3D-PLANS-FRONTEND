@@ -17,7 +17,7 @@ describe('loaSchedule domain', () => {
     expect(uhdRow.combinedQty).toBe(88);
     expect(uhdRow.nkAllocatedQty).toBe(24);
     expect(scheduleA.find((r) => r.schA === '32').nkAllocatedQty).toBe(24);
-    expect(scheduleA.find((r) => r.schA === '33').nkAllocatedQty).toBe(3);
+    expect(scheduleA.find((r) => r.schA === '33').nkAllocatedQty).toBe(6);
 
     expect(scheduleBMelaTower.length).toBeGreaterThanOrEqual(4);
   });

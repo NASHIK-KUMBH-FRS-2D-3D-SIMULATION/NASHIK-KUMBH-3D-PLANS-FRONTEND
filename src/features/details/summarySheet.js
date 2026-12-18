@@ -1,4 +1,4 @@
-import { LOA_METADATA, LOA_QTY, loaDifference } from '../../domain/loaSchedule.js';
+import { LOA_METADATA, LOA_QTY } from '../../domain/loaSchedule.js';
 import { SURVEY_NOTE } from '../../domain/bom.js';
 import { STATIONS } from '../../data/station.js';
 import { BRAND } from '../../resources/brand.js';
@@ -29,12 +29,12 @@ export function buildSummarySheetHtml(table, opt = {}) {
       (r) =>
         `<tr><td class="sl">${r.sl}</td><td class="mat">${esc(r.item)}</td><td class="c">${esc(r.schA)}</td><td class="c">${esc(r.unit)}</td>${table.ids
           .map((id) => `<td class="n">${fmt(r.qty[id])}</td>`)
-          .join('')}<td class="n gt">${fmt(r.total)}</td><td class="n loa">${LOA_QTY[r.schA] != null ? fmt(LOA_QTY[r.schA]) : '–'}</td><td class="n loa">${LOA_QTY[r.schA] != null ? fmt(loaDifference(r.schA, r.total)) : '–'}</td></tr>`
+          .join('')}<td class="n gt">${fmt(r.total)}${r.total === LOA_QTY[r.schA] ? ' <span class="tick">✓</span>' : ''}</td></tr>`
     )
     .join('');
   const sum = `<tr class="sum"><td></td><td class="mat">Total cameras (items 1–4: bullet, dome, PTZ, 4K)</td><td></td><td class="c">Nos</td>${table.ids
     .map((id) => `<td class="n">${fmt(camTotal(id))}</td>`)
-    .join('')}<td class="n gt">${fmt(camTotal(null))}</td><td class="n loa">${fmt(cams.reduce((s, r) => s + (LOA_QTY[r.schA] ?? 0), 0))}</td><td class="n loa">${fmt(cams.reduce((s, r) => s + (loaDifference(r.schA, r.total) ?? 0), 0))}</td></tr>`;
+    .join('')}<td class="n gt">${fmt(camTotal(null))}</td></tr>`;
 
   return `<!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8">
@@ -67,7 +67,7 @@ export function buildSummarySheetHtml(table, opt = {}) {
   tbody tr:nth-child(even) td:not(.gt) { background: #fafbfc; }
   tr.sum td { background: #eef2fb !important; font-weight: 700; border-top: 1.2pt solid #2a3a92; }
   tr.sum td.gt { background: #d6e0ff !important; }
-  th.loa, td.loa { color: #334155; }
+  .tick { color: #15803d; font-weight: 700; }
   footer { margin-top: auto; padding-top: 6px; border-top: 0.6pt solid #cbd5e1; color: #475569; font-size: 7.2pt; line-height: 1.4;
            display: flex; gap: 16px; }
   footer .l { flex: 1; }
@@ -86,14 +86,14 @@ export function buildSummarySheetHtml(table, opt = {}) {
   <table>
     <colgroup><col style="width:7mm"><col style="width:118mm"><col style="width:12mm"><col style="width:10mm">${table.ids
       .map(() => `<col>`)
-      .join('')}<col style="width:20mm"><col style="width:18mm"><col style="width:20mm"></colgroup>
+      .join('')}<col style="width:24mm"></colgroup>
     <thead>
-      <tr><th class="c">Sl.</th><th>Material</th><th class="c">LOA Sch-A</th><th class="c">Unit</th>${head}<th class="n gt">Grand total</th><th class="n loa">LOA qty</th><th class="n loa">Difference<br>(LOA − plan)</th></tr>
+      <tr><th class="c">Sl.</th><th>Material</th><th class="c">LOA Sch-A</th><th class="c">Unit</th>${head}<th class="n gt">Grand total</th></tr>
     </thead>
     <tbody>${body}${sum}</tbody>
   </table>
   <footer>
-    <div class="l"><b>${esc(SURVEY_NOTE.title)}</b> ${esc(SURVEY_NOTE.text)} Stations in line order, Manmad end → Mumbai end.</div>
+    <div class="l"><b>${esc(SURVEY_NOTE.title)}</b> ${esc(SURVEY_NOTE.text)} Stations in line order, Manmad end → Mumbai end. <span class="tick">✓</span> = equal to the LOA Schedule A quantity (all five stations); network items include each station's reserve share of the LOA quantity.</div>
     <div class="r">Kumbh Stations CCTV Digital Twin<br>Sheet 1 of 1</div>
   </footer>
 </div></body></html>`;

@@ -171,7 +171,8 @@ export function buildRailOverlay(plan = PLAN, joints = OFC_JOINTS) {
 
   // Totals: the same figures as Details → Bill of materials
   const bom = buildBomItems(plan);
-  const bomQty = (schA) => bom.find((b) => b.schA === schA)?.qty ?? 0;
+  // What the plan draws (the materials list adds the LOA reserve on top; a drawing shows what is drawn)
+  const bomQty = (schA) => bom.find((b) => b.schA === schA)?.drawn ?? 0;
   const t = plan.totals;
   const jk = { branch: 0, through: 0, splice: 0 };
   for (const j of joints) jk[j.kind] = (jk[j.kind] ?? 0) + 1;

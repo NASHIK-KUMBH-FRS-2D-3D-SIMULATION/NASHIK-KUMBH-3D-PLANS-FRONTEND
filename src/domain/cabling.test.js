@@ -8,11 +8,11 @@ describe('cabling domain', () => {
     expect(PLAN.totals.cat6RegionSumM).toBe(9860); // department layout (17-12-2026): was 14,000
   });
 
-  it('verifies 19 OFC routes totalling 8,190 m (4,450 m survey + 3,740 m estimated) and 63 poles', () => {
+  it('verifies 19 OFC routes totalling 8,190 m (4,450 m survey + 3,740 m estimated) and 66 poles', () => {
     expect(PLAN.ofcRoutes).toHaveLength(19);
     expect(PLAN.totals.ofc.survey).toBe(4450);
     expect(PLAN.totals.ofc.estimated).toBe(3740);
     expect(PLAN.totals.ofc.total).toBe(8190);
-    expect(PLAN.totals.poles).toBe(63);
+    expect(PLAN.totals.poles).toBe(66);
   });
 });

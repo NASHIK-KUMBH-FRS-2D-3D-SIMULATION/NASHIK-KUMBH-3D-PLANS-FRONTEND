@@ -5551,12 +5551,20 @@ table.t-all th.n,
 table.t-all td.n {
   white-space: nowrap;
 }
-table.t-all th.diff,
-table.t-all td.diff,
-table.t-all th.loa,
-table.t-all td.loa {
-  border-left: 1px solid var(--line);
+/* LOA: tick beside a total equal to the LOA quantity; the note under the table; drawn + reserve */
+.t-all td.gt .tick {
+  font-weight: 700;
+}
+.note-loa {
+  margin-top: 8px;
+  font-size: 12.5px;
   color: var(--ink2);
+}
+.bom-split {
+  display: block;
+  font-size: 11.5px;
+  color: var(--ink2);
+  font-weight: 400;
 }
 .all-msg {
   padding: 18px 4px;

@@ -67,9 +67,9 @@ describe('Nasik Road CCTV plan on the railway line diagram', () => {
     for (const p of O.points.filter((q) => q.zone === 'HA2')) expect(inside(p.at, [525, 348, 590, 400])).toBe(true);
   });
 
-  it('shows the same totals as Details → Bill of materials', () => {
+  it('shows the same totals as Details → Bill of materials (what is drawn, without the LOA reserve)', () => {
     const bom = buildBomItems(PLAN);
-    const q = (schA) => bom.find((b) => b.schA === schA).qty;
+    const q = (schA) => bom.find((b) => b.schA === schA).drawn;
     expect(O.totals).toMatchObject({
       B: q('1'),
       D: q('2'),

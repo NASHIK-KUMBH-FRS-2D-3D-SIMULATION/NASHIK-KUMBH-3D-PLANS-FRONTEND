@@ -512,8 +512,9 @@ export function makePack(S) {
   }
   // 4K UHD analytics cameras (LOA Sch-A 31): entries / exits, FOB exits and decks
   let fr = 0;
-  const FR = (z, x, v, label, f, mount) => P(z, 'F' + String(++fr).padStart(2, '0'), x, typeof v === 'number' ? v : yv(v[0]), label, { f }, { mount, note: 'Faces the people walking towards it (planned).' });
-  for (const e of S.entries ?? []) FR(e.z, e.x, [e.v], `${e.name} (4K analytics)`, e.dirs ?? [90, 270], e.mount ?? 'Entry portal frame');
+  const FR = (z, x, v, label, f, mount, pole = false) => P(z, 'F' + String(++fr).padStart(2, '0'), x, typeof v === 'number' ? v : yv(v[0]), label, { f }, { mount, pole, note: 'Faces the people walking towards it (planned).' });
+  // An entry may stand on its own GI pole (`pole`), e.g. an open parking entry with no frame to fix to
+  for (const e of S.entries ?? []) FR(e.z, e.x, [e.v], `${e.name} (4K analytics)`, e.dirs ?? [90, 270], e.mount ?? (e.pole ? 'GI pole, 5 m' : 'Entry portal frame'), !!e.pole);
   for (const f of fobs) {
     const fid = f.id.replace('FOB', 'FOB-');
     FR(f.id, f.x + 2.5, (f.top + f.bot) / 2 + 6, `${fid} mid-deck (4K analytics)`, [90, 270], 'FOB roof truss');

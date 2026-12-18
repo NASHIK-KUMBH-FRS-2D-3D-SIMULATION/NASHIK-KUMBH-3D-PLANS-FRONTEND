@@ -404,7 +404,8 @@ export const DEVLALI = {
     { z: 'FOB2', name: 'FOB-2 east side stairs', x: 66, v: -77 },
     { z: 'HA1', name: 'Holding area entry gate', x: 262, v: 75 },
     // LOA (Sch-A 31): 4K cameras at the other ways in and out
-    { z: 'PRK', name: 'Parking side entry (Station Road)', x: -112, v: 17 },
+    // Open parking entry, no frame to fix to: its own GI pole (LOA Sch-A 13)
+    { z: 'PRK', name: 'Parking side entry (Station Road)', x: -112, v: 17, pole: true },
     { z: 'HA1', name: 'Holding area exit to the covered walkway', x: 290, v: 78 },
     { z: 'FOB1', name: 'FOB-1 landing, station side', x: DV.fob1 + 2.5, v: 2 },
     { z: 'FOB3', name: 'FOB-3 landing, shed end', x: DV.fob3 + 2.5, v: 4 },
@@ -919,7 +920,8 @@ export const KHERWADI = {
     // LOA (Sch-A 31): 4K cameras at the other ways in and out
     { z: 'FOB1', name: 'FOB-1 landing, station side', x: KW.fob1 + 2.5, v: 13 },
     { z: 'FOB2', name: 'FOB-2 landing, station side', x: KW.fob2 + 2.5, v: 13 },
-    { z: 'PRK', name: 'Parking entry, PF-1 side', x: 57, v: 30 },
+    // Open parking entry, no frame to fix to: its own GI pole (LOA Sch-A 13)
+    { z: 'PRK', name: 'Parking entry, PF-1 side', x: 57, v: 30, pole: true },
   ],
   gates: [
     { id: 'G1', widthM: 6, name: 'Main entry · village lane, entry beside the station building', side: 'Station side', zone: 'ENT1', x: -19, v: 30, use: 'both', inShare: 0.5, outShare: 0.6 },

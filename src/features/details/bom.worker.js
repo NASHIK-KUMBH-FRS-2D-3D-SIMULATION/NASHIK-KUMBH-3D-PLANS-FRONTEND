@@ -11,7 +11,7 @@ self.NK_STATION = self.name;
   try {
     const { PLAN } = await import('../../domain/plan.js');
     const { buildBomItems } = await import('../../domain/bom.js');
-    self.postMessage({ station: self.name, items: buildBomItems(PLAN) });
+    self.postMessage({ station: self.name, items: buildBomItems(PLAN, self.name) });
   } catch (err) {
     self.postMessage({ station: self.name, error: String(err?.message ?? err) });
   }

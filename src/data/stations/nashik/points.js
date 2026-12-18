@@ -173,8 +173,8 @@ export function buildPoints() {
   P('PF4', 'S18', 472, 92, 'PF-4 CSMT (Devlali) end (PTZ)', { p: 1 }, { mount: 'Platform-end pole' });
   P('PF4', 'S18', -130, 75, 'PF-4 BSL (Manmad) end (PTZ)', { p: 1 }, { mount: 'Platform-end pole' });
   // S19 ORH – Bullet Cam – 03 Nos
-  P('EXPK', 'S19', 158, 300, 'ORH (rest house), front', { b: [0, 180] }, { note: 'Position to be confirmed at site.' });
-  P('EXPK', 'S19', 158, 318, 'ORH (rest house), approach', { b: [90] }, { note: 'Position to be confirmed at site.' });
+  P('EXPK', 'S19', 158, 300, 'ORH (rest house), front', { b: [0, 180] }, { pole: 1, note: 'Position to be confirmed at site.' });
+  P('EXPK', 'S19', 158, 318, 'ORH (rest house), approach', { b: [90] }, { pole: 1, note: 'Position to be confirmed at site.' });
   // S20 PF No.1 CSMT End IOW / PWI / Off / GS area Bullet Cam – 08 Nos
   [222, 252, 282, 312].forEach((x, i) =>
     P('PF1', 'S20', x, 262, 'PF-1 CSMT end, IOW / PWI / office / GS area, pole ' + (i + 1), { b: [0, 180] }, { pole: 1 })
@@ -246,7 +246,7 @@ export function buildPoints() {
   FR('EXPK', 'F02', 127, 350, 'PF-1 exit gate (4K)', [270], 'Exit gate frame', 'Looks back along the exit passage at people leaving.');
   FR('HA1', 'F02', 281, 448, 'Holding area 1 entry gate (4K)', [90], 'Entry gate frame', 'Looks out at people coming in from Station Road.');
   FR('HA2', 'F02', 381, 448, 'Holding area 2 entry gate (4K)', [90], 'Entry gate frame', 'Looks out at people coming in from Station Road.');
-  FR('HOP', 'F02', 186, 444, 'Holding-area parking entry from Station Road (4K)', [90], 'Entry gate pillar', 'Looks out at people and vehicles coming in.');
+  P('HOP', 'F02', 186, 444, 'Holding-area parking entry from Station Road (4K)', { f: [90] }, { pole: 1, note: 'Open parking entry: its own GI pole. Looks out at people and vehicles coming in.' });
   // F03 Miscellaneous 4K Cam – 10 Nos
   [
     ['FOB1', -113.5, 121],

@@ -493,7 +493,7 @@ $SKPOLY
   9
 $TDCREATE
  40
-2461392.7678935183
+2461393.401122685
   9
 $TDUCREATE
  40
@@ -501,7 +501,7 @@ $TDUCREATE
   9
 $TDUPDATE
  40
-2461392.7678935183
+2461393.401122685
   9
 $TDUUPDATE
  40
@@ -933,11 +933,11 @@ $PSTYLEMODE
   9
 $FINGERPRINTGUID
   2
-{05CA480A-0CF2-4FBA-B591-4D365AFCA060}
+{501BCFFF-C0C6-41FD-9368-3D504593A97D}
   9
 $VERSIONGUID
   2
-{07FE165C-7255-41A8-9E02-2D80D56BD563}
+{DB364348-3283-4C50-811E-6E3379A6BA9D}
   9
 $EXTNAMES
 290
@@ -15243,7 +15243,7 @@ AcDbText
  40
 2.2
   1
-63
+66
   7
 RLYB
  72
@@ -17465,7 +17465,7 @@ AcDbText
  40
 2.2
   1
-17-12-2026
+18-12-2026
   7
 RLYB
  11
@@ -22249,7 +22249,7 @@ AcDbText
  40
 2.2
   1
-63
+66
   7
 RLYB
  72
@@ -24471,7 +24471,7 @@ AcDbText
  40
 2.2
   1
-17-12-2026
+18-12-2026
   7
 RLYB
  11
@@ -29255,7 +29255,7 @@ AcDbText
  40
 2.2
   1
-63
+66
   7
 RLYB
  72
@@ -31477,7 +31477,7 @@ AcDbText
  40
 2.2
   1
-17-12-2026
+18-12-2026
   7
 RLYB
  11
@@ -36261,7 +36261,7 @@ AcDbText
  40
 2.2
   1
-63
+66
   7
 RLYB
  72
@@ -38483,7 +38483,7 @@ AcDbText
  40
 2.2
   1
-17-12-2026
+18-12-2026
   7
 RLYB
  11
@@ -43267,7 +43267,7 @@ AcDbText
  40
 2.2
   1
-63
+66
   7
 RLYB
  72
@@ -45489,7 +45489,7 @@ AcDbText
  40
 2.2
   1
-17-12-2026
+18-12-2026
   7
 RLYB
  11
@@ -50273,7 +50273,7 @@ AcDbText
  40
 2.2
   1
-63
+66
   7
 RLYB
  72
@@ -52495,7 +52495,7 @@ AcDbText
  40
 2.2
   1
-17-12-2026
+18-12-2026
   7
 RLYB
  11
@@ -57279,7 +57279,7 @@ AcDbText
  40
 2.2
   1
-63
+66
   7
 RLYB
  72
@@ -59501,7 +59501,7 @@ AcDbText
  40
 2.2
   1
-17-12-2026
+18-12-2026
   7
 RLYB
  11
@@ -96547,7 +96547,7 @@ AcDbText
  40
 1.9
   1
-Column / wall bracket
+GI pole
   7
 RLY
  11
@@ -96853,7 +96853,7 @@ AcDbText
  40
 1.9
   1
-Column / wall bracket
+GI pole
   7
 RLY
  11
@@ -113633,7 +113633,7 @@ AcDbText
  40
 1.9
   1
-Entry gate pillar
+GI pole
   7
 RLY
  11
@@ -126287,7 +126287,7 @@ AcDbText
  40
 2.2
   1
-63
+66
   7
 RLYB
  72
@@ -128271,7 +128271,7 @@ AcDbText
  40
 2.2
   1
-17-12-2026
+18-12-2026
   7
 RLYB
  11
@@ -158323,7 +158323,7 @@ AcDbText
  40
 2.2
   1
-63
+66
   7
 RLYB
  72
@@ -160307,7 +160307,7 @@ AcDbText
  40
 2.2
   1
-17-12-2026
+18-12-2026
   7
 RLYB
  11
@@ -162909,7 +162909,7 @@ AcDbText
  40
 2.2
   1
-63
+66
   7
 RLYB
  72
@@ -164997,7 +164997,7 @@ AcDbText
  40
 2.2
   1
-17-12-2026
+18-12-2026
   7
 RLYB
  11
@@ -211145,11 +211145,11 @@ INSERT
 100
 AcDbEntity
   8
-CCTV-BULLET
+CCTV-POLE
 100
 AcDbBlockReference
   2
-CAM_BULLET
+GI_POLE
  10
 158.0
  20
@@ -211176,8 +211176,6 @@ CAM_BULLET
 -120.0
  30
 0.0
- 50
--180.0
   0
 INSERT
   5
@@ -211187,21 +211185,43 @@ INSERT
 100
 AcDbEntity
   8
-CCTV-MOUNT
+CCTV-BULLET
 100
 AcDbBlockReference
   2
-MOUNT
+CAM_BULLET
  10
 158.0
  20
 -120.0
  30
 0.0
+ 50
+-180.0
   0
 INSERT
   5
 93A
+330
+17
+100
+AcDbEntity
+  8
+CCTV-POLE
+100
+AcDbBlockReference
+  2
+GI_POLE
+ 10
+158.0
+ 20
+-127.2
+ 30
+0.0
+  0
+INSERT
+  5
+93C
 330
 17
 100
@@ -211220,26 +211240,6 @@ CAM_BULLET
 0.0
  50
 -90.0
-  0
-INSERT
-  5
-93C
-330
-17
-100
-AcDbEntity
-  8
-CCTV-MOUNT
-100
-AcDbBlockReference
-  2
-MOUNT
- 10
-158.0
- 20
--127.2
- 30
-0.0
   0
 INSERT
   5
@@ -213941,6 +213941,26 @@ A44
 100
 AcDbEntity
   8
+CCTV-POLE
+100
+AcDbBlockReference
+  2
+GI_POLE
+ 10
+186.0
+ 20
+-177.60000000000002
+ 30
+0.0
+  0
+INSERT
+  5
+A46
+330
+17
+100
+AcDbEntity
+  8
 CCTV-4K
 100
 AcDbBlockReference
@@ -213954,26 +213974,6 @@ CAM_4K
 0.0
  50
 -90.0
-  0
-INSERT
-  5
-A46
-330
-17
-100
-AcDbEntity
-  8
-CCTV-MOUNT
-100
-AcDbBlockReference
-  2
-MOUNT
- 10
-186.0
- 20
--177.60000000000002
- 30
-0.0
   0
 INSERT
   5
@@ -226743,7 +226743,7 @@ AcDbText
  40
 2.2
   1
-63
+66
   7
 RLYB
  72
@@ -228965,7 +228965,7 @@ AcDbText
  40
 2.2
   1
-17-12-2026
+18-12-2026
   7
 RLYB
  11
@@ -230399,7 +230399,7 @@ DictionaryVariables
 280
 0
   1
-1.4.5 @ 2026-12-17T12:55:46.579024+00:00
+1.4.5 @ 2026-12-18T04:07:37.582296+00:00
   0
 VISUALSTYLE
   5
@@ -238241,7 +238241,7 @@ DictionaryVariables
 280
 0
   1
-1.4.5 @ 2026-12-17T12:55:46.732135+00:00
+1.4.5 @ 2026-12-18T04:07:37.794365+00:00
   0
 ENDSEC
   0

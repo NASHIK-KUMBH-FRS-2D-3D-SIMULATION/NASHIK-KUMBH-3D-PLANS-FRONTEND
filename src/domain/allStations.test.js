@@ -31,21 +31,20 @@ describe('all-stations material breakdown', () => {
       expect(r.total).toBe(ids.reduce((s, id) => s + by[id][i].qty, 0));
     }
 
-    // Against the LOA (all five stations): the cameras exactly, everything else within it
-    const { LOA_QTY, LOA_EXACT, loaDifference } = await import('./loaSchedule.js');
-    for (const r of table.rows) {
-      const loa = LOA_QTY[r.schA];
-      expect(loa, `Sch-A ${r.schA} ${r.item}`).toBeDefined();
-      if (LOA_EXACT.has(r.schA)) expect(r.total, `Sch-A ${r.schA} ${r.item}`).toBe(loa);
-      else expect(r.total, `Sch-A ${r.schA} ${r.item}`).toBeLessThanOrEqual(loa);
-      // Difference column: LOA − plan, 0 for the cameras
-      const d = loaDifference(r.schA, r.total);
-      expect(d).toBe(loa - r.total);
-      if (LOA_EXACT.has(r.schA)) expect(d).toBe(0);
+    // Every material, all five stations together, exactly the LOA Schedule A quantity
+    const { LOA_QTY } = await import('./loaSchedule.js');
+    for (const r of table.rows) expect(r.total, `Sch-A ${r.schA} ${r.item}`).toBe(LOA_QTY[r.schA]);
+    // Drawn on the plans: cameras, FR licences / servers and poles in full; network items drawn + reserve
+    for (const id of ids) {
+      for (const row of by[id]) {
+        expect(row.qty).toBe(row.drawn + row.reserve);
+        expect(row.reserve, `${id} ${row.item}`).toBeGreaterThanOrEqual(0);
+        if (['1', '2', '3', '31', '32', '33', '13'].includes(row.schA)) expect(row.reserve).toBe(0);
+      }
     }
 
     const csv = buildAllStationsCsv(table).trim().split('\n');
-    expect(csv[0]).toBe('Sl.,Material,LOA Sch-A item,Unit,Kasbe Sukene,Kherwadi,Odha,Nasik Road,Devlali,Grand total,LOA quantity (all five stations),Difference (LOA - plan)');
+    expect(csv[0]).toBe('Sl.,Material,LOA Sch-A item,Unit,Kasbe Sukene,Kherwadi,Odha,Nasik Road,Devlali,Grand total,As per LOA');
     expect(csv).toHaveLength(1 + table.rows.length);
 
     const { buildSummarySheetHtml } = await import('../features/details/summarySheet.js');

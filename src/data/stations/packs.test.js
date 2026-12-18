@@ -33,10 +33,10 @@ describe('station packs (Devlali, Odha, Kherwadi, Kasbe Sukene)', () => {
     expect(styles).toEqual({ devlali: 'heritage', odha: 'gateway', kherwadi: 'gateway', kasbe: 'porch' });
   });
 
-  it('matches the LOA exactly across the five stations: 550 bullet, 46 dome, 177 PTZ, 88 4K, within 161 poles', () => {
+  it('matches the LOA exactly across the five stations: 550 bullet, 46 dome, 177 PTZ, 88 4K on 161 poles', () => {
     const all = sum([countPts(nkPoints()), ...Object.values(PACKS).map(count)]);
     expect({ B: all.B, D: all.D, P: all.P, F: all.F }).toEqual({ B: LOA.B, D: LOA.D, P: LOA.P, F: LOA.F });
-    expect(all.poles).toBeLessThanOrEqual(LOA.poles);
+    expect(all.poles).toBe(LOA.poles);
     // Every station has face-recognition cameras at its entries
     for (const pack of Object.values(PACKS)) expect(count(pack).F).toBeGreaterThan(0);
   });

@@ -1664,3 +1664,21 @@ approach poles; new 4K cameras at the other entries / exits and FOB stairs.
   the five stations with every Sch-A item within the LOA; each station's share and survey record.
   FOB crowd check: a walker handed over at a building door (a jump of more than 0.5 m in one 0.1 s
   step) is no longer counted as turning round.
+
+## 2026-12-18 — Every material as per the LOA
+
+All five stations together now come to the LOA Schedule A quantity of every material, exactly.
+- **Drawn on the plans**: cameras (550 / 46 / 177 / 88), face-recognition licences (88) and servers —
+  now one for every 4 face-recognition cameras, **23** — and GI poles, **161**: 5 more poles where a
+  camera stood on no frame (Nasik Road: the ORH front and approach and the holding-area parking entry
+  4K; Devlali and Kherwadi: the open parking entry 4K).
+- **Network items** (JB racks 793, PoE switches 849, LIU 754, pigtails / splices 9,048, Cat-6E
+  58,200 m, conduit 46,560 m, OFC 76,400 m, HDPE 74,400 m): each station's materials list is what its
+  plan draws plus its **reserve** share of the LOA quantity not drawn (`domain/loaReserve.js`; shared
+  in proportion to what each station draws, cable in whole 10 m, pigtails / splices 12 per LIU). The
+  drawings, the region-wise table and the Railways Plan show what is drawn.
+- **Details → Materials**: each network row shows *drawn + reserve*. **Details → All Stations**: the
+  LOA qty and Difference columns are gone — the grand total carries a ✓ where it equals the LOA, with
+  a one-line note under the table (also in the CSV and the one-sheet PDF).
+- AutoCAD plans regenerated (poles). Tests: every material's five-station total equals the LOA; the
+  reserve table is what the current plans give (worked out again in the test).
