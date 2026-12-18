@@ -30,19 +30,14 @@ export function BillOfMaterials() {
               <td>{r.sl}</td>
               <td>{r.item}</td>
               <td className="c">{r.schA}</td>
-              <td className="n" title={r.reserve ? `Drawn on the plan ${fmt(r.drawn)} + LOA reserve ${fmt(r.reserve)}` : undefined}>
+              <td className="n">
                 <b>{fmt(r.qty)}</b> <span className="unit">{r.unit}</span>
-                {r.reserve ? (
-                  <small className="bom-split">
-                    drawn {fmt(r.drawn)} + reserve {fmt(r.reserve)}
-                  </small>
-                ) : null}
               </td>
             </tr>
           ))}
         </tbody>
       </table>
-      <p className="note-loa">Network items include this station's reserve share of the LOA quantity (Schedule A, all five stations); the plans draw the rest.</p>
+      <p className="note-loa">Quantities as per the LOA Schedule A and the BOQ; “LOA Sch-A” is the item number (the same numbering as the BOQ).</p>
     </div>
   );
 }

@@ -93,7 +93,7 @@ export function buildSummarySheetHtml(table, opt = {}) {
     <tbody>${body}${sum}</tbody>
   </table>
   <footer>
-    <div class="l"><b>${esc(SURVEY_NOTE.title)}</b> ${esc(SURVEY_NOTE.text)} Stations in line order, Manmad end → Mumbai end. <span class="tick">✓</span> = equal to the LOA Schedule A quantity (all five stations); network items include each station's reserve share of the LOA quantity.</div>
+    <div class="l"><b>${esc(SURVEY_NOTE.title)}</b> ${esc(SURVEY_NOTE.text)} Stations in line order, Manmad end → Mumbai end. <span class="tick">✓</span> = equal to the LOA Schedule A quantity and the BOQ (all five stations).</div>
     <div class="r">Kumbh Stations CCTV Digital Twin<br>Sheet 1 of 1</div>
   </footer>
 </div></body></html>`;

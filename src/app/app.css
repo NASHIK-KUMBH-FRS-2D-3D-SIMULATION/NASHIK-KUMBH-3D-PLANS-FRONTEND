@@ -802,6 +802,7 @@ table.t tr.sum td {
   background: var(--paper);
 }
 
+
 table.t tr.grp td {
   background: var(--accent-soft);
   font-weight: 700;

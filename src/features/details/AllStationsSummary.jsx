@@ -152,7 +152,6 @@ export function AllStationsSummary() {
         <p className="note-loa">
           ✓ = equal to the LOA Schedule A quantity (BSL-N-SNT-20-2026-27, 02-11-2026), all five stations;
           “LOA Sch-A” is the item number in Schedule A (the same numbering as the BOQ).
-          Network items include each station's reserve share of the LOA quantity.
         </p>
       </div>
     </div>

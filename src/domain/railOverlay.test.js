@@ -67,7 +67,7 @@ describe('Nasik Road CCTV plan on the railway line diagram', () => {
     for (const p of O.points.filter((q) => q.zone === 'HA2')) expect(inside(p.at, [525, 348, 590, 400])).toBe(true);
   });
 
-  it('shows the same totals as Details → Bill of materials (what is drawn, without the LOA reserve)', () => {
+  it('shows what is drawn (as Details → Region-wise Quantities) and the network items as per the LOA (as Details → Materials)', () => {
     const bom = buildBomItems(PLAN);
     const q = (schA) => bom.find((b) => b.schA === schA).drawn;
     expect(O.totals).toMatchObject({
@@ -83,6 +83,16 @@ describe('Nasik Road CCTV plan on the railway line diagram', () => {
       ofcM: q('27'),
     });
     expect(O.totals.ofcSurveyM + O.totals.ofcEstimatedM).toBe(O.totals.ofcM);
+    // As per the LOA: the Materials tab's drawn, reserve and quantity, row for row
+    const row = (schA) => bom.find((b) => b.schA === schA);
+    for (const [k, schA] of [['jbs', '18'], ['switches', '19'], ['lius', '21'], ['cat6M', '25'], ['ofcM', '27'], ['ductM', '29']]) {
+      const r = row(schA);
+      expect(O.totals.loa[k], k).toEqual({ drawn: r.drawn, reserve: r.reserve, qty: r.qty });
+      expect(r.qty).toBe(r.drawn + r.reserve);
+    }
+    expect(O.totals.loa.jbs).toEqual({ drawn: 98, reserve: 183, qty: 281 });
+    expect(O.totals.loa.cat6M).toEqual({ drawn: 9860, reserve: 13120, qty: 22980 });
+    expect(O.totals.loa.ofcM).toEqual({ drawn: 8190, reserve: 4920, qty: 13110 });
     expect(O.regions.reduce((a, r) => a + r.counts.n, 0)).toBe(O.totals.cameras);
   });
 });

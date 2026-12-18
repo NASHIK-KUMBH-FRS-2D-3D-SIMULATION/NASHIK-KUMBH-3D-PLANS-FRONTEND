@@ -1749,3 +1749,16 @@ Nasik Road no longer stands in open fields: an organised, built-up town on both 
   "Bill of materials" tab that no longer exists.
 - Wording: LOA reference basis for JBs; survey report note on which servers / licences the
   analytics run on (FR: Sch-A 33 + 32; Full HD AI analytics: Sch-A 6 + 8).
+
+## 2026-12-18 (7) — One total everywhere, as per the LOA and the BOQ
+- Every place that shows the station's quantities now shows one total, equal to the LOA Schedule A
+  / BOQ quantity (the same as Details → Materials), with no "drawn" / "reserve" split:
+  - Details → Materials: one quantity per row; the Region-wise table's Total row; the highlight
+    chips on the 2D plan (Junction boxes, Cat-6E, OFC).
+  - Railway-plan PDF export (2D Railways Plan → download): the overview summary tiles (e.g. Nasik
+    Road: 281 junction boxes, 22,980 m Cat-6E, 13,110 m OFC) and the breakdown page's
+    "Total, whole station" row; its tooltip now says 6 pages (it said 3).
+  - All Stations notes and the one-sheet PDF: "✓ = equal to the LOA Schedule A quantity and the BOQ".
+- Exported PDF: "2100 m²" printed as "2100 m " (the font has no ²); now "2100 sq m".
+- Material names: "AI Video Analytics server hardware", "Face Recognition server hardware (each
+  server for minimum 8 cameras)".

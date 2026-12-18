@@ -209,7 +209,7 @@ export function RailPlan2D({ jumpRequest }) {
         <span className="rp-grow" />
         <StripBtn
           icon="download"
-          tip={exporting ? 'Exporting…' : focus.length ? 'Export plan (PDF, 3 pages): what is highlighted in the legend — plan, summary, breakdown' : 'Export plan (PDF, 3 pages): all CCTV items — plan, summary, breakdown. Highlight legend items first to export only those'}
+          tip={exporting ? 'Exporting…' : focus.length ? 'Export plan (PDF, 6 pages): what is highlighted in the legend — the whole plan, its three parts, the summary and the region-by-region breakdown' : 'Export plan (PDF, 6 pages): all CCTV items — the whole plan, its three parts, the summary and the region-by-region breakdown. Highlight legend items first to export only those'}
           accent
           busy={!!exporting}
           onClick={doExport}

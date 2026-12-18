@@ -56,6 +56,9 @@ export function pdfText(s) {
     .replace(/≤/g, '<=')
     .replace(/≥/g, '>=')
     .replace(/⚠\s*/g, '')
+    // The PDF font has no superscript two: "2100 m²" -> "2100 sq m"
+    .replace(/\s?m²/g, ' sq m')
+    .replace(/²/g, '2')
     .split('')
     .map((ch) => (ch.charCodeAt(0) < 256 || KEEP.has(ch) ? ch : '-'))
     .join('');
@@ -414,9 +417,11 @@ export function selectionTotals(O, sel) {
     tiles.push({ value: fmt(pts), label: 'Camera points', sub: 'with these cameras' });
   }
   if (sel.keys.includes('pole')) tiles.push({ value: fmt(t.poles), label: 'GI poles', sub: '5 m, double bracket' });
-  if (sel.keys.includes('jb')) tiles.push({ value: fmt(t.jbs), label: 'Junction boxes', sub: '9U rack, PoE switch, LIU' });
-  if (sel.keys.includes('cat6')) tiles.push({ value: `${fmt(t.cat6M)} m`, label: 'Cat-6E cable', sub: 'JB to camera, runs under 90 m' });
-  if (sel.keys.includes('ofc')) tiles.push({ value: `${fmt(t.ofcM)} m`, label: 'OFC', sub: `surveyed ${fmt(t.ofcSurveyM)} · estimated ${fmt(t.ofcEstimatedM)}` });
+  // Network items: the station's quantity, as on Details → Materials (as per the LOA / BOQ)
+  const L = t.loa;
+  if (sel.keys.includes('jb')) tiles.push({ value: fmt(L.jbs.qty), label: 'Junction boxes', sub: `9U rack · PoE switches ${fmt(L.switches.qty)} · LIUs ${fmt(L.lius.qty)}` });
+  if (sel.keys.includes('cat6')) tiles.push({ value: `${fmt(L.cat6M.qty)} m`, label: 'Cat-6E cable', sub: 'JB to camera, runs under 90 m' });
+  if (sel.keys.includes('ofc')) tiles.push({ value: `${fmt(L.ofcM.qty)} m`, label: 'OFC', sub: 'Aerial armoured, 6-fibre single-mode' });
   if (sel.keys.includes('joint')) tiles.push({ value: fmt(t.jointsBranch + t.jointsThrough), label: 'OFC joints', sub: `${t.jointsBranch} branch · ${t.jointsThrough} through · ${t.splices} splices at JBs` });
   return tiles;
 }
@@ -438,7 +443,12 @@ function summaryPage(doc, fonts, O, sel, meta) {
     page.drawRectangle({ x, y: y - th, width: tw, height: th, color: hex('#f8fafc'), borderColor: hex('#e2e8f0'), borderWidth: 0.8 });
     page.drawText(pdfText(t.value), { x: x + 16, y: y - 42, size: 30, font: fonts.bold, color: C.ink });
     page.drawText(pdfText(t.label), { x: x + 16, y: y - 62, size: 12, font: fonts.bold, color: C.ink2 });
-    if (t.sub) page.drawText(pdfText(t.sub), { x: x + 16, y: y - 79, size: 9.5, font: fonts.reg, color: C.ink2 });
+    // One or two sub-lines, shrunk to fit the tile if needed
+    [t.sub ?? []].flat().forEach((ln, k) => {
+      const s = pdfText(ln);
+      const size = Math.min(9.5, (9.5 * (tw - 28)) / Math.max(1, fonts.reg.widthOfTextAtSize(s, 9.5)));
+      page.drawText(s, { x: x + 16, y: y - 79 - k * 13, size, font: fonts.reg, color: C.ink2 });
+    });
   });
   top -= Math.ceil(tiles.length / perRow) * (th + 12) + 14;
 
@@ -452,7 +462,7 @@ function summaryPage(doc, fonts, O, sel, meta) {
 
   const notes = [
     'Base drawing: "Nashik Railway Station" line diagram, as issued by the railway (not to scale); CCTV items in colour on top, placed at their platform, FOB, building or area.',
-    'Quantities are what the plan draws, the same as the portal’s Details -> Region-wise Quantities (the Materials tab adds each station’s LOA reserve to the network items). Region by region: page 6. The three parts, larger: pages 2 – 4.',
+    'Quantities as per the LOA Schedule A and the BOQ, the same as the portal’s Details -> Materials. Region by region: page 6. The three parts, larger: pages 2 – 4.',
   ];
   notes.forEach((n, i) => page.drawText(pdfText(n), { x: M, y: top - i * 16, size: 10, font: fonts.reg, color: C.ink2 }));
   pageFrame(page, fonts, { title: 'OVERVIEW SUMMARY', ...meta, n: 5 });
@@ -502,20 +512,20 @@ function breakdownPage(doc, fonts, O, sel, meta) {
   row(['Region', ...cols.map(([h]) => h)], { bold: true, fill: hex('#e2e8f0') });
   rows.forEach(({ r, v }, i) => row([r.railName ? `${r.name} (${r.railName})` : r.name, ...v], { fill: i % 2 ? hex('#f8fafc') : null }));
   const totals = cols.map((_, ci) => rows.reduce((a, { v }) => a + v[ci], 0));
-  // OFC whole-station length (routes run through several regions)
-  const ofcIdx = cols.findIndex(([h]) => h === 'OFC (m)');
-  if (ofcIdx >= 0) totals[ofcIdx] = O.totals.ofcM;
-  row(['Total, whole station', ...totals], { bold: true, fill: hex('#fef3c7') });
+  // Total: the station's quantities as on Details -> Materials (network items as per the LOA / BOQ)
+  const L = O.totals.loa;
+  const loaOf = { 'Junction boxes': L.jbs, 'Cat-6E (m)': L.cat6M, 'OFC (m)': L.ofcM };
+  row(['Total, whole station', ...cols.map(([h], ci) => (loaOf[h] ? loaOf[h].qty : totals[ci]))], { bold: true, fill: hex('#fef3c7') });
   y -= 10;
   const note = ['Regions with none of the selected items are left out.'];
-  if (sel.keys.includes('cat6')) note.push('Cat-6E per region is rounded up to 10 m; its total matches Details -> Region-wise Quantities.');
+  if (sel.keys.includes('cat6')) note.push('Cat-6E per region is rounded up to 10 m.');
   if (sel.keys.includes('ofc')) note.push('OFC: a route serving several regions is counted once, in its first region.');
   page.drawText(pdfText(note.join(' ')), { x: M, y, size: 9, font: fonts.reg, color: C.ink2 });
   pageFrame(page, fonts, { title: 'BREAKDOWN SUMMARY · REGION BY REGION', ...meta, n: 6 });
 }
 
 /**
- * Make the 3-page PDF for the selection and download it.
+ * Make the 6-page PDF for the selection and download it.
  * @param {NonNullable<ReturnType<import('../../domain/railOverlay.js').buildRailOverlay>>} O
  * @param {string[]} [focus] the legend's highlighted keys (none: everything)
  * @param {(msg: string) => void} [progress]

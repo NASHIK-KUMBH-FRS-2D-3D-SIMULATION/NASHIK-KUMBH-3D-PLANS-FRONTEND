@@ -1,15 +1,21 @@
-import { sumRegionRows } from '../../domain/bom.js';
+import { buildBomItems, sumRegionRows } from '../../domain/bom.js';
 import { PLAN } from '../../domain/plan.js';
 import { useAppStore } from '../../store/useAppStore.js';
 
 const fmt = (n) => n.toLocaleString('en-IN');
 
 /**
- * Region-wise quantities table: what the plan draws (the Materials tab adds the LOA reserve on top).
+ * Region-wise quantities table; the total row is the station's quantity, as on the Materials tab.
  */
 export function RegionTable() {
   const currentRegion = useAppStore((s) => s.currentRegion);
   const totals = sumRegionRows(PLAN.regionRows);
+  // Total: the station's quantities as on the Materials tab (as per the LOA / BOQ)
+  const bom = buildBomItems(PLAN);
+  const row = (schA) => bom.find((b) => b.schA === schA);
+  const jb = row('18');
+  const ofc = row('27');
+  const cat6 = row('25');
 
   return (
     <div className="pane">
@@ -23,7 +29,7 @@ export function RegionTable() {
             <th className="n" title="4K UHD cameras with video analytics: face recognition, left object, crowd (LOA Sch-A 31)">4K analytics</th>
             <th className="n">Cameras</th>
             <th className="n">Poles</th>
-            <th className="n">JB / PoE switch</th>
+            <th className="n" title="Junction boxes (19-inch 9U rack), LOA Sch-A 18">JB</th>
             <th className="n">OFC (m)</th>
             <th className="n">Cat-6E (m)</th>
           </tr>
@@ -58,9 +64,9 @@ export function RegionTable() {
             <td className="n">{totals.F}</td>
             <td className="n">{totals.n}</td>
             <td className="n">{totals.poles}</td>
-            <td className="n">{totals.jb}</td>
-            <td className="n">{fmt(totals.ofc)}</td>
-            <td className="n">{fmt(totals.cat6)}</td>
+            <td className="n">{fmt(jb.qty)}</td>
+            <td className="n">{fmt(ofc.qty)}</td>
+            <td className="n">{fmt(cat6.qty)}</td>
           </tr>
         </tbody>
       </table>

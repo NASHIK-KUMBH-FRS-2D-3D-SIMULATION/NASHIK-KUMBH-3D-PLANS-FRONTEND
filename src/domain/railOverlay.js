@@ -169,10 +169,12 @@ export function buildRailOverlay(plan = PLAN, joints = OFC_JOINTS) {
     })
     .filter(Boolean);
 
-  // Totals: what the plan draws, the same figures as Details → Region-wise Quantities
+  // Totals: what the plan draws (as Details → Region-wise Quantities), and for the network items the
+  // station's LOA reserve and the quantity as per the LOA (drawn + reserve, as Details → Materials)
   const bom = buildBomItems(plan);
-  // What the plan draws (the materials list adds the LOA reserve on top; a drawing shows what is drawn)
-  const bomQty = (schA) => bom.find((b) => b.schA === schA)?.drawn ?? 0;
+  const bomRow = (schA) => bom.find((b) => b.schA === schA) ?? { drawn: 0, reserve: 0, qty: 0 };
+  const bomQty = (schA) => bomRow(schA).drawn;
+  const loa = (schA) => ({ drawn: bomRow(schA).drawn, reserve: bomRow(schA).reserve, qty: bomRow(schA).qty });
   const t = plan.totals;
   const jk = { branch: 0, through: 0, splice: 0 };
   for (const j of joints) jk[j.kind] = (jk[j.kind] ?? 0) + 1;
@@ -192,6 +194,8 @@ export function buildRailOverlay(plan = PLAN, joints = OFC_JOINTS) {
     jointsBranch: jk.branch,
     jointsThrough: jk.through,
     splices: jk.splice,
+    /** As per Details → Materials (LOA): drawn + the station's LOA reserve. */
+    loa: { jbs: loa('18'), switches: loa('19'), lius: loa('21'), cat6M: loa('25'), ofcM: loa('27'), ductM: loa('29') },
   };
 
   return { rail: RAIL.RAIL_PLAN, points, pointById, jbs, cat6, ofc, joints: ofcJoints, regions, totals, caution: RAIL_CAUTION };
