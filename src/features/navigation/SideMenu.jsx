@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { GATES } from '../../data/gates.js';
 import { REGION_GROUPS } from '../../data/regionGroups.js';
+import { DEPT_SHEET } from '../../data/survey.js';
 import { PLAN } from '../../domain/plan.js';
 import { signOut } from '../../app/auth.js';
 import { navigate, ROUTES } from '../../app/router.js';
@@ -150,7 +151,7 @@ export function SideMenu({ onJumpToPoint }) {
               className="sm-item"
               title="Materials and quantities, region-wise quantities, OFC cable, camera list"
               onClick={() => {
-                openDetails(true, currentRegion ? 'region' : 'bom');
+                openDetails(true, currentRegion ? 'region' : DEPT_SHEET ? 'dept' : 'bom');
                 close();
               }}
             >

@@ -1625,3 +1625,42 @@ unchanged.
 - Post-processing (`RealismPipeline.js`) keeps a plain backdrop only at night, so the sky shows by day.
 - Tests: `visualization/sky.test.js` (the photo's sun turned to the scene sun's bearing; haze
   colour from the photo's horizon).
+
+## 2026-12-17 (3) — Nasik Road: Railways Plan / SNR Internal Survey Plan switch
+
+- **Header switch in 2D (Nasik Road)**: *Railways Plan* (the plan issued by the railway officials,
+  the default) or *SNR Internal Survey Plan* (the plan drawn from SNR's own site survey). The survey
+  plan shows a card with its AutoCAD drawing — `cad/plans/Nashik_Road_CCTV_Plan.pdf` (opens) and
+  `.dxf` (downloads), served straight from `cad/plans`. The choice is kept for the browser session;
+  3D and the other stations are unchanged. Phones: the header takes two rows, as in 3D.
+
+## 2026-12-17 (4) — Nasik Road to the department's camera particulars; the other stations to the LOA
+
+**Nasik Road** follows the department's *Location Wise Camera Particulars* (17-12-2026) line for line
+(`data/stations/nashik/points.js`, `survey.js`): 197 bullet + 30 PTZ + 18 dome + 24 4K = 269, every
+line of the sheet drawn at its place (lines S01–S29, F01–F03 in the sheet's order; "PF No.1 –
+covering passage 12" is on the sheet twice and both are on PF-1). On top, 44 **SNR additional**
+cameras (lines A01–A11, dashed ring on the plan) at places the sheet leaves uncovered: **313** in all,
+the agreed maximum. Both 2D plans, the 3D model, junction boxes, cabling and every quantity follow
+(98 JBs, 63 GI poles, Cat-6E 9,860 m, OFC 8,190 m with a short spur OF-21 to the PF-1 CSMT-end
+IOW / PWI / office / GS area, so every Cat-6E run stays ≤ 90 m).
+- **Details → Camera Particulars** (new first tab at Nasik Road): the sheet line by line with the
+  cameras drawn for each and a check, the department summary, the SNR additional lines and the
+  station total against 313. Clicking a camera shows its line of the sheet.
+- A pole can carry cameras of two lines of the sheet (`typeLine`: e.g. a yard pole's PTZ and bullets).
+
+**Devlali, Odha, Kherwadi, Kasbe Sukene** share exactly what the LOA (Sch-A, all five stations)
+leaves after Nasik Road — 327 bullet, 14 dome, 143 PTZ, 64 4K — in proportion to their surveyed plans:
+Devlali 85 / 5 / 36 / 24 = 150, Odha 72 / 4 / 62 / 15 = 153, Kherwadi 80 / 2 / 22 / 18 = 122, Kasbe
+Sukene 90 / 3 / 23 / 7 = 123. The five together are **550 bullet / 46 dome / 177 PTZ / 88 4K**,
+exactly the LOA, on **156 GI poles** (LOA 161). Each site-survey line keeps the survey's figure; a
+line drawn with fewer cameras says so (`reason`: drawn as per the LOA quantities). Domes come mostly
+off the holding areas, PTZ and poles off the long track approaches, extra bullets off FOB decks and
+approach poles; new 4K cameras at the other entries / exits and FOB stairs.
+- **Details → All Stations**: an *LOA qty* column (Sch-A, all five stations) with a check on every
+  row (cameras exactly, the rest within the LOA); also in the CSV and the one-sheet PDF.
+- AutoCAD plans of all five stations regenerated (`cad/plans`, `cad/README.md`).
+- Tests: the department sheet word for word and camera for camera; 313 maximum; LOA exact across
+  the five stations with every Sch-A item within the LOA; each station's share and survey record.
+  FOB crowd check: a walker handed over at a building door (a jump of more than 0.5 m in one 0.1 s
+  step) is no longer counted as turning round.

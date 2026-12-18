@@ -776,9 +776,13 @@ def notes(ps, d, top, bottom):
     # Generated stations with a site survey (Devlali, Kherwadi): say where the cameras come from
     sv = sorted({m.group(1) for p in d['plan']['points'] if p.get('src') == 'S'
                  for m in [re.search(r'[Ss]ite survey (\d\d-\d\d-\d{4})', p.get('note', ''))] if m})
-    if sv and not is_nk:
-        lines.append(f'10. Bullet / dome / PTZ cameras as listed by the site survey of {sv[0]}; 4K')
-        lines.append('    analytics cameras planned. Layout drawn from the survey sketch.')
+    if is_nk:
+        lines.append("10. Cameras as per the department's Location Wise Camera Particulars")
+        lines.append('    (17-12-2026): 269 (197 bullet, 30 PTZ, 18 dome, 24 4K), plus 44 SNR')
+        lines.append('    additional cameras = 313 (the agreed maximum).')
+    elif sv:
+        lines.append(f'10. Bullet / dome / PTZ cameras from the site survey of {sv[0]}, drawn')
+        lines.append('    within the LOA quantities (Sch-A 1, 2, 3, 31, 13 for all five stations).')
     y = top - 11
     for s in lines:
         for part in s.split('\n'):

@@ -1,4 +1,5 @@
 import { pointCat6TotalM } from '../../domain/cabling.js';
+import { DEPT_SHEET, SVM } from '../../data/survey.js';
 import { PLAN } from '../../domain/plan.js';
 import { useAppStore } from '../../store/useAppStore.js';
 import { Icon } from '../../ui/icons.jsx';
@@ -22,6 +23,8 @@ export function CameraCard() {
   const pt = PLAN.pointById[selectedPointId];
   if (!pt) return null;
   const jb = PLAN.jbById[pt.jbId];
+  // Nasik Road: the line(s) of the department's camera particulars (or SNR additional) these cameras are
+  const lines = DEPT_SHEET ? [...new Set([pt.line, ...Object.values(pt.typeLine ?? {})])].map((id) => SVM[id]).filter(Boolean) : [];
 
   return (
     <div id="card" role="dialog" aria-label="Camera point details">
@@ -55,6 +58,19 @@ export function CameraCard() {
             </div>
           ))}
         </dd>
+
+        {lines.length ? (
+          <>
+            <dt className="wide">{lines.some((l) => l.src !== 'A') ? 'Department particulars' : 'SNR additional'}</dt>
+            <dd className="wide">
+              {lines.map((l) => (
+                <div key={l.id} className="card-line">
+                  {l.sl ? <b>{l.sl}.</b> : null} {l.text}
+                </div>
+              ))}
+            </dd>
+          </>
+        ) : null}
 
         <dt>Junction box</dt>
         <dd>

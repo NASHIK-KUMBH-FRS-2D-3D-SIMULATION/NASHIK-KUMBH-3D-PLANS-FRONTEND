@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { buildCameraCsv, SURVEY_NOTE } from '../../domain/bom.js';
 import { STATION } from '../../data/station.js';
+import { DEPT_SHEET } from '../../data/survey.js';
 import { PLAN } from '../../domain/plan.js';
 import { useAppStore } from '../../store/useAppStore.js';
 import { BRAND } from '../../resources/brand.js';
@@ -11,10 +12,13 @@ import { Note } from '../../ui/Note.jsx';
 import { AllStationsSummary } from './AllStationsSummary.jsx';
 import { BillOfMaterials } from './BillOfMaterials.jsx';
 import { CameraList } from './CameraList.jsx';
+import { CameraParticulars } from './CameraParticulars.jsx';
 import { OfcTable } from './OfcTable.jsx';
 import { RegionTable } from './RegionTable.jsx';
 
 const TABS = [
+  // Nasik Road: the department's location-wise camera particulars first
+  ...(DEPT_SHEET ? [['dept', 'Camera Particulars']] : []),
   ['bom', 'Materials'],
   ['region', 'Region-wise Quantities'],
   ['ofc', 'OFC Cable'],
@@ -90,6 +94,7 @@ export function DetailsModal() {
           </div>
           <div style={{ paddingTop: 14 }}>
             <Note title={SURVEY_NOTE.title} text={SURVEY_NOTE.text} />
+            {tab === 'dept' ? <CameraParticulars /> : null}
             {tab === 'bom' ? <BillOfMaterials /> : null}
             {tab === 'region' ? <RegionTable /> : null}
             {tab === 'ofc' ? <OfcTable /> : null}
@@ -107,6 +112,12 @@ export function DetailsModal() {
             </div>
           </div>
           <Note title={SURVEY_NOTE.title} text={SURVEY_NOTE.text} />
+          {DEPT_SHEET ? (
+            <>
+              <h2>Camera Particulars</h2>
+              <CameraParticulars />
+            </>
+          ) : null}
           <h2>Materials</h2>
           <BillOfMaterials />
           <h2>Region-wise Quantities</h2>

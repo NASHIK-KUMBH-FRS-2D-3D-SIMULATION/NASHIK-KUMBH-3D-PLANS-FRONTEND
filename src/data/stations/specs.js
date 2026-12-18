@@ -32,6 +32,17 @@ const ZC = {
   GDS: '#57534e',
   LCR: '#0f766e',
 };
+/**
+ * LOA quantities (Letter of Acceptance BSL-N-SNT-20-2026-27, 02-11-2026, Schedule A) are for all five
+ * stations together, with no station-wise split: Sch-A 1 Full HD bullet 550, Sch-A 2 Full HD dome 46,
+ * Sch-A 3 Full HD P/T/Z 177, Sch-A 31 4K UHD 88, Sch-A 13 decorative octagonal GI pole 5 m 161. Nasik
+ * Road follows the department's camera particulars (313 with the SNR additional cameras); these four
+ * stations share exactly what is left — 327 bullet, 14 dome, 143 PTZ, 64 4K — in proportion to their
+ * surveyed plans, and the five together stay within the 161 poles. A survey line drawn with fewer
+ * cameras than the survey lists says so in its `reason`; its `count` stays the survey's figure.
+ */
+const LOA_CUT = (what) => `Drawn as per the LOA quantities (Sch-A, all five stations): ${what}.`;
+
 const zone = (id, name, sub, box) => ({ id, name, sub, col: ZC[id], ...(box ? { box } : {}) });
 const PF_HI = (n) => `प्लेटफार्म ${n}`;
 
@@ -63,30 +74,31 @@ const DV_NOTE = 'Site survey 09-12-2026.';
 /** Platform extents (m chainage) and FOB deck lines. */
 const DV = { pf1: [-230, 520], isl: [-200, 450], pf4: [-230, 520], fob1: -150, fob2: 52, fob3: 262 };
 
-/** Approach poles: n poles evenly to the station limit, 2 PTZ on each (one each way). */
-const approach = (z, label, v, from, len, n) => ({
-  item: `${label} (${Math.abs(len)} m): ${n} pole, ${2 * n} PTZ`,
-  count: { P: 2 * n },
-  z,
-  label,
-  v,
-  p: 2,
-  pole: true,
-  mount: 'GI pole, 8 m (2 PTZ, one each way)',
-  points: Array.from({ length: n }, (_, i) => {
-    const x = Math.round(from + (Math.sign(len) * Math.abs(len) * (i + 1)) / n);
-    return { x, label: `${label} pole ${i + 1}${i === n - 1 ? ' (station limit)' : ''}` };
-  }),
-});
+/**
+ * Approach poles: the survey lists n poles evenly to the station limit, 2 PTZ on each (one each way).
+ * `fit` (LOA): the poles drawn and the PTZ on each, nearest the station first.
+ */
+const approach = (z, label, v, from, len, n, fit = null) => {
+  const ptz = fit?.ptz ?? Array.from({ length: n }, () => 2);
+  const m = ptz.length;
+  return {
+    item: `${label} (${Math.abs(len)} m): ${n} pole, ${2 * n} PTZ`,
+    count: { P: 2 * n },
+    ...(fit ? { reason: LOA_CUT(`${m} pole, ${ptz.reduce((a, q) => a + q, 0)} PTZ`) } : {}),
+    z,
+    label,
+    v,
+    pole: true,
+    mount: 'GI pole, 8 m',
+    points: ptz.map((p, i) => {
+      const x = Math.round(from + (Math.sign(len) * Math.abs(len) * (i + 1)) / m);
+      return { x, p, label: `${label} pole ${i + 1}${i === m - 1 ? ' (station limit)' : ''}${p === 2 ? ' (2 PTZ, one each way)' : ''}` };
+    }),
+  };
+};
 
-/** Holding area: 6 blocks (columns) × 4 rows, one dome over each bay. */
+/** Holding area: 6 blocks (columns) × 4 rows. */
 const HA = { x0: 150, x1: 390, v0: 74, v1: 134 };
-const haDomes = [];
-for (let c = 0; c < 6; c++) {
-  for (let r = 0; r < 4; r++) {
-    haDomes.push({ x: HA.x0 + 20 + c * 40, v: HA.v0 + 7.5 + r * 15, label: `Holding area block ${c + 1}, bay ${r + 1}` });
-  }
-}
 
 const DEVLALI_SURVEY = {
   date: '2026-12-09',
@@ -102,10 +114,8 @@ const DEVLALI_SURVEY = {
       b: [0, 180],
       mount: 'Verandah / shelter column',
       note: 'Site survey 09-12-2026: 4 more bullets on Platform 1 (main entry and ticket centre frontage).',
-      points: [
-        { x: -60, label: 'Platform 1 at the main entry' },
-        { x: 0, label: 'Platform 1 at the ticket centre / parcel office' },
-      ],
+      reason: LOA_CUT('2 bullet, at the main entry'),
+      points: [{ x: -60, label: 'Platform 1 at the main entry' }],
     },
     {
       item: 'Platform 1: 2 PTZ (both ends)',
@@ -150,14 +160,13 @@ const DEVLALI_SURVEY = {
     {
       item: 'FOB-1: 10 bullet',
       count: { B: 10 },
+      reason: LOA_CUT('6 bullet, one pair over each platform'),
       z: 'FOB1',
       b: [90, 270],
       mount: 'FOB roof truss',
       points: [
         { x: DV.fob1, v: -4, label: 'FOB-1 deck over Platform 1' },
-        { x: DV.fob1, v: -14, label: 'FOB-1 deck over the main lines' },
         { x: DV.fob1, v: -25, label: 'FOB-1 deck over Platform 2 / 3' },
-        { x: DV.fob1, v: -34.5, label: 'FOB-1 deck over the PF-3 / PF-4 lines' },
         { x: DV.fob1, v: -44, label: 'FOB-1 deck over Platform 4' },
       ],
     },
@@ -176,10 +185,10 @@ const DEVLALI_SURVEY = {
     {
       item: 'FOB-2: 5 bullet',
       count: { B: 5 },
+      reason: LOA_CUT('4 bullet (the station-side end is seen by the FOB-1 / FOB-3 and Platform 1 cameras)'),
       z: 'FOB2',
       mount: 'FOB roof truss',
       points: [
-        { x: DV.fob2, v: 4, b: [270], label: 'FOB-2 deck: station-side end' },
         { x: DV.fob2, v: -14, b: [90, 270], label: 'FOB-2 deck over the main lines' },
         { x: DV.fob2, v: -66.5, b: [90, 270], label: 'FOB-2 deck over the cleaning yard' },
       ],
@@ -187,15 +196,13 @@ const DEVLALI_SURVEY = {
     {
       item: 'FOB-3: 12 bullet',
       count: { B: 12 },
+      reason: LOA_CUT('6 bullet, one pair over each platform'),
       z: 'FOB3',
       b: [90, 270],
       mount: 'FOB roof truss',
       points: [
-        { x: DV.fob3, v: 6, label: 'FOB-3 deck: shed end' },
         { x: DV.fob3, v: -4, label: 'FOB-3 deck over Platform 1' },
-        { x: DV.fob3, v: -14, label: 'FOB-3 deck over the main lines' },
         { x: DV.fob3, v: -25, label: 'FOB-3 deck over Platform 2 / 3' },
-        { x: DV.fob3, v: -34.5, label: 'FOB-3 deck over the PF-3 / PF-4 lines' },
         { x: DV.fob3, v: -44, label: 'FOB-3 deck over Platform 4' },
       ],
     },
@@ -203,38 +210,34 @@ const DEVLALI_SURVEY = {
     {
       item: 'Waiting hall inside: 2 dome; ticket centre: 2 dome',
       count: { D: 4 },
+      reason: LOA_CUT('2 dome, one in the waiting hall and one at the ticket centre'),
       z: 'STN',
       d: 1,
       mount: 'Ceiling (indoor)',
       points: [
-        { x: -95, v: 5, label: 'Waiting hall (Nashik end)' },
-        { x: -55, v: 5, label: 'Waiting hall (LTT end)' },
-        { x: -38, v: 4.6, label: 'Ticket centre counters' },
-        { x: -28, v: 4.6, label: 'Ticket centre queue' },
+        { x: -75, v: 5, label: 'Waiting hall' },
+        { x: -33, v: 4.6, label: 'Ticket centre counters and queue' },
       ],
     },
     { item: 'Ticket centre: 1 PTZ', count: { P: 1 }, z: 'ENT1', p: 1, mount: 'Ticket centre facade', points: [{ x: -33, v: 13, label: 'Ticket centre forecourt (PTZ)' }] },
     {
       item: 'Entry road, 200 m from the entry: 2 pole, 4 bullet, 1 PTZ',
       count: { B: 4, P: 1 },
+      reason: LOA_CUT('1 pole, 1 bullet + 1 PTZ (the PTZ also watches the junction)'),
       z: 'ROAD',
       pole: true,
-      points: [
-        { x: -200, v: 20, p: 1, b: [180], label: 'Station approach road, entry side (PTZ + bullet)' },
-        { x: -296, v: 31, b: [0, 90, 180], label: 'Station approach road, junction (3 bullets)' },
-      ],
+      points: [{ x: -200, v: 20, p: 1, b: [180], label: 'Station approach road, entry side (PTZ + bullet)' }],
     },
     {
       item: 'Parking: 4 pole, 8 bullet',
       count: { B: 8 },
+      reason: LOA_CUT('2 pole, 4 bullet (one pole in each parking)'),
       z: 'PRK',
       b: [0, 180],
       pole: true,
       points: [
-        { x: -126, v: 13, label: 'Parking A pole 1' },
-        { x: -126, v: 25, label: 'Parking A pole 2' },
-        { x: -70, v: 44, label: 'Parking B pole 1' },
-        { x: -35, v: 44, label: 'Parking B pole 2' },
+        { x: -126, v: 19, label: 'Parking A pole' },
+        { x: -52, v: 44, label: 'Parking B pole' },
       ],
     },
     // ---- far side: east entry & parking (2 poles, PTZ + bullet each), cleaning yard ----
@@ -257,10 +260,12 @@ const DEVLALI_SURVEY = {
       p: 2,
       pole: true,
       mount: 'GI pole, 8 m (2 PTZ)',
-      points: [-129, 193, 515, 837, 1159].map((x, i) => ({ x, label: `Cleaning yard pole ${i + 1}` })),
+      reason: LOA_CUT('4 pole, 8 PTZ'),
+      points: [-129, 300, 730, 1159].map((x, i) => ({ x, label: `Cleaning yard pole ${i + 1}` })),
     },
     // ---- holding area: 24 domes (6 blocks × 4), 2 PTZ, 4 bullets at the gates ----
-    { item: 'Holding area: 24 dome (6 blocks × 4)', count: { D: 24 }, z: 'HA1', d: 1, mount: 'Holding-area shed column', points: haDomes },
+    // LOA: 46 domes for all five stations; the holding area is watched by its 2 PTZ, 4 bullets and the 4K cameras at its gates
+    { item: 'Holding area: 24 dome (6 blocks × 4)', count: { D: 24 }, reason: LOA_CUT('no dome; the 2 PTZ, 4 bullet and the 4K cameras at the gates watch the holding area'), z: 'HA1', d: 1, mount: 'Holding-area shed column', points: [] },
     {
       item: 'Holding area: 2 PTZ',
       count: { P: 2 },
@@ -284,10 +289,10 @@ const DEVLALI_SURVEY = {
       ],
     },
     // ---- track approaches (station limits) ----
-    approach('APM', 'PF-4 line towards Nashik', -43.5, DV.pf4[0], -1000, 5),
-    approach('APM', 'PF-1 line towards Nashik', 4, DV.pf1[0], -840, 5),
-    approach('APD', 'PF-1 line towards LTT', 4, DV.pf1[1], 840, 4),
-    approach('APD', 'PF-4 line towards LTT', -43.5, DV.pf4[1], 940, 5),
+    approach('APM', 'PF-4 line towards Nashik', -43.5, DV.pf4[0], -1000, 5, { ptz: [1, 1, 2] }),
+    approach('APM', 'PF-1 line towards Nashik', 4, DV.pf1[0], -840, 5, { ptz: [1, 1, 2] }),
+    approach('APD', 'PF-1 line towards LTT', 4, DV.pf1[1], 840, 4, { ptz: [1, 1, 2] }),
+    approach('APD', 'PF-4 line towards LTT', -43.5, DV.pf4[1], 940, 5, { ptz: [1, 1, 2] }),
   ],
 };
 
@@ -398,6 +403,11 @@ export const DEVLALI = {
     { z: 'STN', name: 'Ticket centre doorway', x: -33, v: 9 },
     { z: 'FOB2', name: 'FOB-2 east side stairs', x: 66, v: -77 },
     { z: 'HA1', name: 'Holding area entry gate', x: 262, v: 75 },
+    // LOA (Sch-A 31): 4K cameras at the other ways in and out
+    { z: 'PRK', name: 'Parking side entry (Station Road)', x: -112, v: 17 },
+    { z: 'HA1', name: 'Holding area exit to the covered walkway', x: 290, v: 78 },
+    { z: 'FOB1', name: 'FOB-1 landing, station side', x: DV.fob1 + 2.5, v: 2 },
+    { z: 'FOB3', name: 'FOB-3 landing, shed end', x: DV.fob3 + 2.5, v: 4 },
   ],
   gates: [
     { id: 'G1', widthM: 8, name: 'Main entry · porch (Cantonment side)', side: 'Station side', zone: 'ENT1', x: -75, v: 15, use: 'both', inShare: 0.45, outShare: 0.5 },
@@ -485,13 +495,12 @@ const odApproach = (z, label, v, from, len, n, { bulletPoles, ptzAll }, item, co
   }),
 });
 
+/** FOB deck bullet pairs (LOA: 5 of the survey's 7 places — both ends, over each platform, mid-lines). */
 const odDeck = (fob, x, vEnd) => [
   { x, v: vEnd, label: `${fob} deck: station-side end` },
   { x, v: -1, label: `${fob} deck over Platform 1` },
-  { x, v: -12, label: `${fob} deck over the PF-1 line / Up main` },
   { x, v: -21, label: `${fob} deck over the Down main` },
   { x, v: -32, label: `${fob} deck over Platform 2 / 3` },
-  { x, v: -42, label: `${fob} deck over the PF-3 line` },
   { x, v: -50, label: `${fob} deck: far-side end` },
 ];
 
@@ -528,29 +537,28 @@ const ODHA_SURVEY = {
       points: [-600, -480, -360, -240, -120, 0].map((x, i) => ({ x, label: `Platform 3 column ${i + 1}` })),
     },
     // ---- foot over bridges: 14 bullets each ----
-    { item: 'FOB-1: 14 bullet (10 + 4 on the sketch)', count: { B: 14 }, z: 'FOB1', b: [90, 270], mount: 'FOB roof truss', points: odDeck('FOB-1', OD.fob1, 8) },
-    { item: 'FOB-2: 14 bullet', count: { B: 14 }, z: 'FOB2', b: [90, 270], mount: 'FOB roof truss', points: odDeck('FOB-2', OD.fob2, 5) },
+    { item: 'FOB-1: 14 bullet (10 + 4 on the sketch)', count: { B: 14 }, reason: LOA_CUT('10 bullet'), z: 'FOB1', b: [90, 270], mount: 'FOB roof truss', points: odDeck('FOB-1', OD.fob1, 8) },
+    { item: 'FOB-2: 14 bullet', count: { B: 14 }, reason: LOA_CUT('10 bullet'), z: 'FOB2', b: [90, 270], mount: 'FOB roof truss', points: odDeck('FOB-2', OD.fob2, 5) },
     // ---- station building, entry & exit ----
     {
       item: 'Waiting hall: 2 dome',
       count: { D: 2 },
+      reason: LOA_CUT('1 dome'),
       z: 'STN',
       d: 1,
       mount: 'Ceiling (indoor)',
-      points: [
-        { x: 6, v: 8, label: 'Waiting hall (Manmad end)' },
-        { x: 16, v: 8, label: 'Waiting hall (Mumbai end)' },
-      ],
+      points: [{ x: 11, v: 8, label: 'Waiting hall' }],
     },
     {
       item: 'Entry & exit: 10 camera (entry 4 bullet + 1 PTZ, exit 4 bullet + 1 PTZ)',
       count: { B: 8, P: 2 },
+      reason: LOA_CUT('entry 2 bullet + 1 PTZ, exit 2 bullet + 1 PTZ'),
       z: 'ENT1',
       pole: true,
       mount: 'GI pole, 5 m',
       points: [
-        { x: 30, v: 18, b: [0, 90, 180, 270], p: 1, label: 'Entry (4 bullet + PTZ)' },
-        { x: 55, v: 18, b: [0, 90, 180, 270], p: 1, label: 'Exit (4 bullet + PTZ)' },
+        { x: 30, v: 18, b: [0, 180], p: 1, label: 'Entry (2 bullet + PTZ)' },
+        { x: 55, v: 18, b: [0, 180], p: 1, label: 'Exit (2 bullet + PTZ)' },
       ],
     },
     { item: 'Entry: 1 dome (on the sketch)', count: { D: 1 }, z: 'ENT1', d: 1, mount: 'Entry arch, inside', points: [{ x: 30, v: 6, label: 'Entry gate, inside the arch' }] },
@@ -558,17 +566,22 @@ const ODHA_SURVEY = {
     {
       item: 'Holding area (200 m): 20 camera (dome)',
       count: { D: 20 },
+      reason: LOA_CUT('2 dome, one in each half; the 4K cameras at the entry gate and the exit watch it too'),
       z: 'HA1',
       d: 1,
       mount: 'Holding-area shed column',
-      points: Array.from({ length: 20 }, (_, i) => ({ x: OHA.x0 + 10 + (i % 10) * 20, v: OHA.v0 + 12 + Math.floor(i / 10) * 24, label: `Holding area bay ${i + 1}` })),
+      points: [
+        { x: OHA.x0 + 50, v: (OHA.v0 + OHA.v1) / 2, label: 'Holding area, Manmad half' },
+        { x: OHA.x1 - 50, v: (OHA.v0 + OHA.v1) / 2, label: 'Holding area, Mumbai half' },
+      ],
     },
     // ---- track approaches (station limits) ----
-    odApproach('APM', 'PF-1 line towards Manmad', -2.5, OD.pf1[0], -4300, 22, { bulletPoles: 2 }, 'PF-1 towards Manmad (4300 m; 4100 m on the sketch): 22 pole, 40 PTZ + 4 bullet', { B: 4, P: 40 }),
-    odApproach('APM', 'PF-3 line towards Manmad', -45, OD.isl[0], -4300, 22, { bulletPoles: 2 }, 'PF-3 towards Manmad (4300 m): 22 pole, 40 PTZ + 4 bullet', { B: 4, P: 40 }),
-    odApproach('APD', 'PF-1 line towards Nashik', -2.5, OD.pf1[1], 1000, 5, { bulletPoles: 1, ptzAll: true }, 'PF-1 towards Nashik (1000 m): 5 pole, 10 PTZ + 2 bullet', { B: 2, P: 10 }),
+    // LOA: 12 poles (1 with 2 bullet, 11 with 2 PTZ) on each Manmad approach, 5 (1 bullet + 4 PTZ poles) towards Nashik
+    { ...odApproach('APM', 'PF-1 line towards Manmad', -2.5, OD.pf1[0], -4300, 12, { bulletPoles: 1 }, 'PF-1 towards Manmad (4300 m; 4100 m on the sketch): 22 pole, 40 PTZ + 4 bullet', { B: 4, P: 40 }), reason: LOA_CUT('12 pole, 22 PTZ + 2 bullet') },
+    { ...odApproach('APM', 'PF-3 line towards Manmad', -45, OD.isl[0], -4300, 12, { bulletPoles: 1 }, 'PF-3 towards Manmad (4300 m): 22 pole, 40 PTZ + 4 bullet', { B: 4, P: 40 }), reason: LOA_CUT('12 pole, 22 PTZ + 2 bullet') },
+    { ...odApproach('APD', 'PF-1 line towards Nashik', -2.5, OD.pf1[1], 1000, 5, { bulletPoles: 1 }, 'PF-1 towards Nashik (1000 m): 5 pole, 10 PTZ + 2 bullet', { B: 2, P: 10 }), reason: LOA_CUT('5 pole, 8 PTZ + 2 bullet') },
     // Between the Down main and the PF-3 line, clear of the siding that leaves the Down main at 370 m
-    odApproach('APD', 'PF-3 line towards Nashik', -32, OD.isl[1], 1050, 5, { bulletPoles: 1, ptzAll: true }, 'PF-3 towards Nashik (1050 m): 5 pole, 10 PTZ + 2 bullet', { B: 2, P: 10 }),
+    { ...odApproach('APD', 'PF-3 line towards Nashik', -32, OD.isl[1], 1050, 5, { bulletPoles: 1 }, 'PF-3 towards Nashik (1050 m): 5 pole, 10 PTZ + 2 bullet', { B: 2, P: 10 }), reason: LOA_CUT('5 pole, 8 PTZ + 2 bullet') },
   ],
 };
 
@@ -636,6 +649,10 @@ export const ODHA = {
     { z: 'ENT1', name: 'Entry gate onto Platform 1', x: 30, v: 5 },
     { z: 'FOB2', name: 'FOB-2 far-side stairs', x: -11, v: -49.5 },
     { z: 'HA1', name: 'Holding area entry gate', x: -70, v: 83 },
+    // LOA (Sch-A 31): 4K cameras at the other ways in and out
+    { z: 'ENT1', name: 'Exit to the forecourt (Station Road)', x: 55, v: 12 },
+    { z: 'FOB1', name: 'FOB-1 far-side stairs', x: OD.fob1, v: -49.5 },
+    { z: 'HA1', name: 'Holding area exit to the platform', x: -70, v: 38, dirs: [270] },
   ],
   gates: [
     { id: 'G1', widthM: 6, name: 'Main entry · gate from the forecourt (Station Road)', side: 'Station side', zone: 'ENT1', x: 30, v: 8, use: 'both', inShare: 0.55, outShare: 0.5 },
@@ -708,11 +725,10 @@ const kwApproach = (z, label, v, from, len, n, cams, item) => ({
   }),
 });
 
+/** FOB deck bullet pairs (LOA: 3 of the survey's 5 places — both ends and over the island). */
 const kwDeck = (fob, x) => [
   { x, v: 15, label: `${fob} deck: station-side end` },
-  { x, v: 4, label: `${fob} deck over Platform 1` },
   { x, v: -19.5, label: `${fob} deck over Platform 2 / 3` },
-  { x, v: -39.5, label: `${fob} deck over Platform 4` },
   { x, v: -48, label: `${fob} deck: far-side end` },
 ];
 
@@ -781,20 +797,19 @@ const KHERWADI_SURVEY = {
       points: [-340, -230, -120, -10, 100, 205].map((x, i) => ({ x, label: `Platform 4 column ${i + 1}` })),
     },
     // ---- foot over bridges: 10 bullets each ----
-    { item: 'FOB-1: 10 bullet', count: { B: 10 }, z: 'FOB1', b: [90, 270], mount: 'FOB roof truss', points: kwDeck('FOB-1', KW.fob1) },
-    { item: 'FOB-2: 10 bullet', count: { B: 10 }, z: 'FOB2', b: [90, 270], mount: 'FOB roof truss', points: kwDeck('FOB-2', KW.fob2) },
+    { item: 'FOB-1: 10 bullet', count: { B: 10 }, reason: LOA_CUT('6 bullet'), z: 'FOB1', b: [90, 270], mount: 'FOB roof truss', points: kwDeck('FOB-1', KW.fob1) },
+    { item: 'FOB-2: 10 bullet', count: { B: 10 }, reason: LOA_CUT('6 bullet'), z: 'FOB2', b: [90, 270], mount: 'FOB roof truss', points: kwDeck('FOB-2', KW.fob2) },
     // ---- station side: waiting hall + ticket counter, parking ----
     {
       item: 'Waiting hall + ticket counter: 4 dome',
       count: { D: 4 },
+      reason: LOA_CUT('2 dome, one in the waiting hall and one at the ticket counter'),
       z: 'STN',
       d: 1,
       mount: 'Ceiling (indoor)',
       points: [
-        { x: 5, v: 13.5, label: 'Waiting hall (Manmad end)' },
-        { x: 12, v: 13.5, label: 'Waiting hall (middle)' },
-        { x: 19, v: 13.5, label: 'Ticket counter' },
-        { x: 26, v: 13.5, label: 'Ticket counter queue' },
+        { x: 9, v: 13.5, label: 'Waiting hall' },
+        { x: 22, v: 13.5, label: 'Ticket counter and queue' },
       ],
     },
     {
@@ -820,16 +835,18 @@ const KHERWADI_SURVEY = {
     {
       item: 'Holding area: 10 camera (dome)',
       count: { D: 10 },
+      reason: LOA_CUT('no dome; the 4K cameras at the holding-area gate and the PF-1 side parking PTZ watch it'),
       z: 'HA1',
       d: 1,
       mount: 'Holding-area shed column',
-      points: Array.from({ length: 10 }, (_, i) => ({ x: KHA.x0 + 11 + (i % 5) * 22, v: KHA.v0 + 10 + Math.floor(i / 5) * 20, label: `Holding area bay ${i + 1}` })),
+      points: [],
     },
     // ---- track approaches (station limits) ----
-    kwApproach('APD', 'PF-1 line towards Nashik', 3, KW.pf1[1], 450, 4, { count: { B: 8, P: 1 }, mount: 'GI pole, 8 m', at: (last) => ({ b: [0, 180], ...(last ? { p: 1 } : {}) }) }, 'PF-1 towards Nashik (450 m): 4 pole, 8 bullet + 1 PTZ'),
-    kwApproach('APD', 'PF-4 line towards Nashik', -40, KW.pf4[1], 650, 6, { count: { B: 12, P: 1 }, mount: 'GI pole, 8 m', at: (last) => ({ b: [0, 180], ...(last ? { p: 1 } : {}) }) }, 'PF-4 towards Nashik (650 m): 6 pole, 12 bullet + 1 PTZ'),
-    kwApproach('APM', 'PF-1 line towards Manmad', 3, KW.pf1[0], -1500, 8, { count: { P: 16 }, mount: 'GI pole, 8 m (2 PTZ, one each way)', at: () => ({ p: 2 }) }, 'PF-1 towards Manmad (1500 m): 8 pole, 16 PTZ'),
-    kwApproach('APM', 'PF-4 line towards Manmad', -40, KW.pf4[0], -1500, 7, { count: { P: 14 }, mount: 'GI pole, 8 m (2 PTZ, one each way)', at: () => ({ p: 2 }) }, 'PF-4 towards Manmad (1500 m; 1400 m on the sketch): 7 pole, 14 PTZ'),
+    // LOA: half the survey's approach poles (bullets towards Nashik, 2 PTZ each towards Manmad)
+    { ...kwApproach('APD', 'PF-1 line towards Nashik', 3, KW.pf1[1], 450, 2, { count: { B: 8, P: 1 }, mount: 'GI pole, 8 m', at: (last) => ({ b: [0, 180], ...(last ? { p: 1 } : {}) }) }, 'PF-1 towards Nashik (450 m): 4 pole, 8 bullet + 1 PTZ'), reason: LOA_CUT('2 pole, 4 bullet + 1 PTZ') },
+    { ...kwApproach('APD', 'PF-4 line towards Nashik', -40, KW.pf4[1], 650, 3, { count: { B: 12, P: 1 }, mount: 'GI pole, 8 m', at: (last) => ({ b: [0, 180], ...(last ? { p: 1 } : {}) }) }, 'PF-4 towards Nashik (650 m): 6 pole, 12 bullet + 1 PTZ'), reason: LOA_CUT('3 pole, 6 bullet + 1 PTZ') },
+    { ...kwApproach('APM', 'PF-1 line towards Manmad', 3, KW.pf1[0], -1500, 4, { count: { P: 16 }, mount: 'GI pole, 8 m (2 PTZ, one each way)', at: () => ({ p: 2 }) }, 'PF-1 towards Manmad (1500 m): 8 pole, 16 PTZ'), reason: LOA_CUT('4 pole, 8 PTZ') },
+    { ...kwApproach('APM', 'PF-4 line towards Manmad', -40, KW.pf4[0], -1500, 4, { count: { P: 14 }, mount: 'GI pole, 8 m (2 PTZ, one each way)', at: () => ({ p: 2 }) }, 'PF-4 towards Manmad (1500 m; 1400 m on the sketch): 7 pole, 14 PTZ'), reason: LOA_CUT('4 pole, 8 PTZ') },
   ],
 };
 
@@ -899,6 +916,10 @@ export const KHERWADI = {
     { z: 'FOB1', name: 'FOB-1 far-side stairs', x: 164, v: -47.5 },
     { z: 'FOB2', name: 'FOB-2 far-side stairs', x: -214, v: -47.5 },
     { z: 'HA1', name: 'Holding area entry gate', x: -95, v: 53 },
+    // LOA (Sch-A 31): 4K cameras at the other ways in and out
+    { z: 'FOB1', name: 'FOB-1 landing, station side', x: KW.fob1 + 2.5, v: 13 },
+    { z: 'FOB2', name: 'FOB-2 landing, station side', x: KW.fob2 + 2.5, v: 13 },
+    { z: 'PRK', name: 'Parking entry, PF-1 side', x: 57, v: 30 },
   ],
   gates: [
     { id: 'G1', widthM: 6, name: 'Main entry · village lane, entry beside the station building', side: 'Station side', zone: 'ENT1', x: -19, v: 30, use: 'both', inShare: 0.5, outShare: 0.6 },
@@ -975,12 +996,11 @@ const kbApproach = (z, label, v, from, len, n, mode, item, count) => ({
   }),
 });
 
+/** FOB deck bullet pairs (LOA: 4 of the survey's 6 places — both ends and over each platform). */
 const kbDeck = (fob, x) => [
   { x, v: 13, label: `${fob} deck: station-side end` },
   { x, v: -4, label: `${fob} deck over Platform 1` },
-  { x, v: -16, label: `${fob} deck over the main lines` },
   { x, v: -28, label: `${fob} deck over Platform 2 / 3` },
-  { x, v: -39, label: `${fob} deck over the PF-3 line` },
   { x, v: -45, label: `${fob} deck: far-side end` },
 ];
 
@@ -1013,12 +1033,13 @@ const KASBE_SURVEY = {
     {
       item: 'Beside Platform 1 (station-side boundary): 8 bullet, and 1 PTZ + 1 bullet',
       count: { B: 9, P: 1 },
+      reason: LOA_CUT('8 bullet + 1 PTZ (the Nashik-end pole carries the PTZ only)'),
       z: 'PFB',
       v: 3,
       mount: 'Boundary wall / fence post',
       points: [
         ...[-430, -290, -150, -10].map((x, i) => ({ x, b: [0, 180], label: `Beside Platform 1, post ${i + 1}` })),
-        { x: 110, b: [180], p: 1, pole: true, mount: 'GI pole, 5 m', label: 'Beside Platform 1, Nashik end (PTZ + bullet)' },
+        { x: 110, p: 1, pole: true, mount: 'GI pole, 5 m', label: 'Beside Platform 1, Nashik end (PTZ)' },
       ],
     },
     // ---- island: 12 bullets on each face ----
@@ -1041,8 +1062,8 @@ const KASBE_SURVEY = {
       points: [-400, -290, -180, -75, 30, 165].map((x, i) => ({ x, label: `Platform 3 column ${i + 1}` })),
     },
     // ---- foot over bridges: 12 bullets each ----
-    { item: 'FOB-1: 12 bullet', count: { B: 12 }, z: 'FOB1', b: [90, 270], mount: 'FOB roof truss', points: kbDeck('FOB-1', KB.fob1) },
-    { item: 'FOB-2: 12 bullet', count: { B: 12 }, z: 'FOB2', b: [90, 270], mount: 'FOB roof truss', points: kbDeck('FOB-2', KB.fob2) },
+    { item: 'FOB-1: 12 bullet', count: { B: 12 }, reason: LOA_CUT('8 bullet'), z: 'FOB1', b: [90, 270], mount: 'FOB roof truss', points: kbDeck('FOB-1', KB.fob1) },
+    { item: 'FOB-2: 12 bullet', count: { B: 12 }, reason: LOA_CUT('8 bullet'), z: 'FOB2', b: [90, 270], mount: 'FOB roof truss', points: kbDeck('FOB-2', KB.fob2) },
     // ---- entry / exit and parking ----
     {
       item: 'Entry & exit: 6 camera (4 bullet + 2 PTZ)',
@@ -1074,24 +1095,30 @@ const KASBE_SURVEY = {
     {
       item: 'Holding area 1: 8 camera (dome)',
       count: { D: 8 },
+      reason: LOA_CUT('1 dome, in the middle'),
       z: 'HA1',
       d: 1,
       mount: 'Holding-area shed column',
-      points: Array.from({ length: 8 }, (_, i) => ({ x: KHA1.x0 + 10 + (i % 4) * 20, v: KHA1.v0 + 7 + Math.floor(i / 4) * 12, label: `Holding area 1 bay ${i + 1}` })),
+      points: [{ x: (KHA1.x0 + KHA1.x1) / 2, v: (KHA1.v0 + KHA1.v1) / 2, label: 'Holding area 1, middle' }],
     },
     {
       item: 'Holding area 2: 14 camera (dome)',
       count: { D: 14 },
+      reason: LOA_CUT('2 dome, one in each half'),
       z: 'HA2',
       d: 1,
       mount: 'Holding-area shed column',
-      points: Array.from({ length: 14 }, (_, i) => ({ x: KHA2.x0 + 14 + (i % 7) * 27, v: KHA2.v0 + 11 + Math.floor(i / 7) * 20, label: `Holding area 2 bay ${i + 1}` })),
+      points: [
+        { x: KHA2.x0 + (KHA2.x1 - KHA2.x0) * 0.28, v: (KHA2.v0 + KHA2.v1) / 2, label: 'Holding area 2, Manmad half' },
+        { x: KHA2.x0 + (KHA2.x1 - KHA2.x0) * 0.72, v: (KHA2.v0 + KHA2.v1) / 2, label: 'Holding area 2, Nashik half' },
+      ],
     },
     // ---- track approaches (station limits) ----
-    kbApproach('APD', 'PF-1 line towards Nashik', -5.5, KB.pf1[1], 600, 6, 'bullets', 'PF-1 towards Nashik (600 m): 6 pole, 12 bullet + 1 PTZ', { B: 12, P: 1 }),
-    kbApproach('APD', 'PF-3 line towards Nashik', -41.5, KB.isl[1], 800, 8, 'bullets', 'PF-3 towards Nashik (800 m): 8 pole, 16 bullet + 1 PTZ', { B: 16, P: 1 }),
-    kbApproach('APM', 'PF-1 line towards Manmad', -5.5, KB.pf1[0], -1100, 6, 'ptz', 'PF-1 towards Manmad (500 + 600 m): 6 pole, 12 PTZ + 2 bullet', { B: 2, P: 12 }),
-    kbApproach('APM', 'PF-3 line towards Manmad', -41.5, KB.isl[0], -1450, 8, 'ptz', 'PF-3 towards Manmad (800 + 650 m): 8 pole, 16 PTZ + 2 bullet', { B: 2, P: 16 }),
+    // LOA: about half the survey's approach poles
+    { ...kbApproach('APD', 'PF-1 line towards Nashik', -5.5, KB.pf1[1], 600, 3, 'bullets', 'PF-1 towards Nashik (600 m): 6 pole, 12 bullet + 1 PTZ', { B: 12, P: 1 }), reason: LOA_CUT('3 pole, 6 bullet + 1 PTZ') },
+    { ...kbApproach('APD', 'PF-3 line towards Nashik', -41.5, KB.isl[1], 800, 5, 'bullets', 'PF-3 towards Nashik (800 m): 8 pole, 16 bullet + 1 PTZ', { B: 16, P: 1 }), reason: LOA_CUT('5 pole, 10 bullet + 1 PTZ') },
+    { ...kbApproach('APM', 'PF-1 line towards Manmad', -5.5, KB.pf1[0], -1100, 3, 'ptz', 'PF-1 towards Manmad (500 + 600 m): 6 pole, 12 PTZ + 2 bullet', { B: 2, P: 12 }), reason: LOA_CUT('3 pole, 6 PTZ + 2 bullet') },
+    { ...kbApproach('APM', 'PF-3 line towards Manmad', -41.5, KB.isl[0], -1450, 4, 'ptz', 'PF-3 towards Manmad (800 + 650 m): 8 pole, 16 PTZ + 2 bullet', { B: 2, P: 16 }), reason: LOA_CUT('4 pole, 8 PTZ + 2 bullet') },
   ],
 };
 
@@ -1153,8 +1180,9 @@ export const KASBE = {
   ],
   lcs: [{ x: 190, name: 'Level crossing (Kasbe Sukene)', z: ['LCR'], camV: 6 }],
   entries: [
-    // One 4K camera at the porch (the planned 4K total for the four stations is at the LOA's 43)
     { z: 'STN', name: 'Main entrance porch', x: 58, v: 13, dirs: [90] },
+    // LOA (Sch-A 31): the far-side way in over FOB-2
+    { z: 'FOB2', name: 'FOB-2 far-side stairs', x: KB.fob2 + 2.5, v: -44 },
   ],
   gates: [
     { id: 'G1', widthM: 6, name: 'Main entry · porch (Station Road)', side: 'Station side', zone: 'ENT1', x: 56, v: 15, use: 'both', inShare: 0.45, outShare: 0.5 },

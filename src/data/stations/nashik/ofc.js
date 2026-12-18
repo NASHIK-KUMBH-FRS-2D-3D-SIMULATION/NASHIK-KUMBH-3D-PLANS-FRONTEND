@@ -1,7 +1,7 @@
 import { KY } from './frame.js';
 
 /**
- * Control room and 19 OFC routes (survey lengths where given; others estimated from the drawing).
+ * Control room and 20 OFC routes (survey lengths where given; others estimated from the drawing).
  * Ported verbatim from Nashik_Road_CCTV_Plan_Survey_01-12-2026.html.
  */
 
@@ -21,6 +21,7 @@ const RAW_OFC = [
   { id: 'OF-13', name: 'PF-1 exit & back-side parking', z: ['EXPK'], len: 300, src: 'S', segs: [[[-32, 316], [-32, 340], [120, 340]], [[120, 286], [120, 432]]] },
   { id: 'OF-14', name: 'Parcel office, parcel track, parcel outside area', z: ['PCL'], len: null, src: 'E', segs: [[[-334, 267], [-334, 430]], [[-334, 298], [-468, 298]]] },
   { id: 'OF-15', name: 'Holding areas & HA parking (from the PF-1 Devlali end)', z: ['HOP', 'HA1', 'HA2'], len: null, src: 'E', segs: [[[204, 267], [216, 267], [216, 333], [452, 333]]] },
+  { id: 'OF-21', name: 'PF-1 CSMT end: IOW / PWI / office / GS area (spur off the holding-area route)', z: ['PF1'], len: null, src: 'E', segs: [[[216, 267], [318, 267]]] },
   { id: 'OF-16', name: 'Yard 1', z: ['YD1'], len: 600, src: 'S', segs: [[[216, 331], [880, 331]]] },
   { id: 'OF-17', name: 'Yards 2 & 3', z: ['YD2', 'YD3'], len: null, src: 'E', segs: [[[452, 333], [452, 346], [872, 346]]] },
   { id: 'OF-18', name: 'Goods office → LC → end shunt', z: ['GDS'], len: null, src: 'E', segs: [[[880, 331], [880, 334], [1272, 334], [1272, 252]]] },

@@ -205,7 +205,17 @@ describe('App shell', () => {
     expect(screen.getByRole('dialog', { name: /Plan details/i })).toBeInTheDocument();
     expect(screen.getAllByText(/may change once execution starts/i).length).toBeGreaterThan(0);
     const tabs = screen.getAllByRole('tab').map((t) => t.textContent);
-    expect(tabs).toEqual(['Materials', 'Region-wise Quantities', 'OFC Cable', 'Camera List', 'All Stations']);
+    expect(tabs).toEqual(['Camera Particulars', 'Materials', 'Region-wise Quantities', 'OFC Cable', 'Camera List', 'All Stations']);
+    // Camera Particulars first: the department's sheet line by line, every line drawn, 269 + 44 = 313
+    expect(screen.getByRole('tab', { name: 'Camera Particulars' })).toHaveAttribute('aria-selected', 'true');
+    expect(screen.getAllByText('PF No.1 – Bullet Cam covering Passage 12 No.')).toHaveLength(2);
+    expect(screen.getByText('Stabling Lines (4 Lines) PTZ – 10 Nos')).toBeInTheDocument();
+    expect(screen.queryAllByText('check')).toHaveLength(0);
+    expect(screen.getAllByText('✓ drawn')).toHaveLength(41);
+    expect(screen.getByText(/Total Cam at NK 269 Nos/)).toHaveTextContent('✓ matches the plan');
+    const total = screen.getByText(/Total at Nasik Road \(maximum 313\)/).closest('tr');
+    expect(within(total).getAllByRole('cell').map((c) => c.textContent)).toEqual(['', 'Total at Nasik Road (maximum 313)', '223', '34', '32', '24', '313', '']);
+    fireEvent.click(screen.getByRole('tab', { name: 'Materials' }));
     expect(screen.getByRole('columnheader', { name: 'Material' })).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: /^Close$/i }));

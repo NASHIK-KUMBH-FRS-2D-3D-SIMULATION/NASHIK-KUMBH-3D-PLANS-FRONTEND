@@ -24,7 +24,9 @@ describe('coverageEngine domain', () => {
     const boxes = getObstructionBoxes();
     const ha1 = analyzeRegionCoverage(PLAN.zoneById.HA1, PLAN.points, boxes);
     expect(ha1.totalCells).toBeGreaterThan(10);
-    expect(ha1.coveragePct).toBeGreaterThan(50);
+    // Department layout (17-12-2026): 4 corner bullets + 4 domes per holding area; the region box
+    // also takes in the ground beside the fenced area
+    expect(ha1.coveragePct).toBeGreaterThan(25);
 
     const summary = analyzeStationCoverage(PLAN);
     expect(summary.byRegion).toHaveLength(23);

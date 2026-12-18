@@ -53,7 +53,7 @@ describe('Nasik Road CCTV plan on the railway line diagram', () => {
   });
 
   it('routes every Cat-6E run like the OFC: from its JB to its camera point, inside the frame', () => {
-    expect(O.cat6.length).toBeGreaterThan(200);
+    expect(O.cat6.length).toBeGreaterThan(150);
     for (const c of O.cat6) {
       expect(c.path[0]).toEqual(c.from);
       expect(c.path[c.path.length - 1]).toEqual(c.to);

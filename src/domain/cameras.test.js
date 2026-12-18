@@ -3,27 +3,27 @@ import { buildPoints } from '../data/points.js';
 import { assignCameras, camSummary, dirName } from './cameras.js';
 
 describe('cameras domain', () => {
-  it('assigns 246 points and 391 deterministic, unique camera IDs', () => {
+  it('assigns 201 points and 313 deterministic, unique camera IDs', () => {
     const first = assignCameras(buildPoints());
     const second = assignCameras(buildPoints());
 
-    expect(first.points).toHaveLength(246);
-    expect(first.cameras).toHaveLength(391);
+    expect(first.points).toHaveLength(201);
+    expect(first.cameras).toHaveLength(313);
 
     const ids = first.cameras.map((c) => c.id);
-    expect(new Set(ids).size).toBe(391);
+    expect(new Set(ids).size).toBe(313);
     expect(ids).toEqual(second.cameras.map((c) => c.id));
     for (const id of ids) {
       expect(id).toMatch(/^NK-[A-Z0-9]+-\d{2}[BDPF]$/);
     }
   });
 
-  it('appends the 4K analytics points after the 205 surveyed points (Full HD IDs unchanged)', () => {
+  it('keeps the 4K cameras on their own points (lines F01–F03), 24 of them as on the department sheet', () => {
     const { points, cameras } = assignCameras(buildPoints());
-    expect(points.slice(0, 205).every((p) => p.src !== 'F')).toBe(true);
-    expect(points.slice(205).every((p) => p.src === 'F' && p.frs.length > 0)).toBe(true);
+    for (const p of points) expect(p.src === 'F', p.label).toBe(p.frs.length > 0);
+    for (const p of points.filter((q) => q.src === 'F')) expect(p.bullets.length + p.domes + p.ptz, p.label).toBe(0);
     const fr = cameras.filter((c) => c.type === 'F');
-    expect(fr).toHaveLength(55);
+    expect(fr).toHaveLength(24);
     for (const c of fr) expect([0, 90, 180, 270]).toContain(c.dir);
   });
 

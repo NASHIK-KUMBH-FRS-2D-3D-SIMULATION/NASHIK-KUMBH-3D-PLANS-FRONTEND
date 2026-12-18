@@ -7,11 +7,12 @@ One plan per station in `plans/`, each as:
 
 | Station | Sheets | Cameras (B / D / PTZ / 4K) | GI poles | JBs |
 |---|---|---|---|---|
-| Nasik Road | 10 | 269 / 31 / 36 / 55 = 391 | 100 | 122 |
-| Devlali (site survey 09-12-2026) | 12 | 105 / 31 / 60 / 16 = 212 | 32 | 67 |
-| Odha (site survey 09-12-2026) | 23 | 88 / 23 / 102 / 10 = 223 | 56 | 60 |
-| Kherwadi (site survey 09-12-2026) | 12 | 98 / 14 / 36 / 12 = 160 | 28 | 51 |
-| Kasbe Sukene (site survey 09-12-2026) | 12 | 111 / 22 / 37 / 5 = 175 | 33 | 53 |
+| Nasik Road (department particulars 17-12-2026 + SNR additional) | 10 | 223 / 32 / 34 / 24 = 313 | 63 | 98 |
+| Devlali (site survey 09-12-2026, within the LOA) | 12 | 85 / 5 / 36 / 24 = 150 | 21 | 54 |
+| Odha (site survey 09-12-2026, within the LOA) | 23 | 72 / 4 / 62 / 15 = 153 | 36 | 42 |
+| Kherwadi (site survey 09-12-2026, within the LOA) | 12 | 80 / 2 / 22 / 18 = 122 | 16 | 42 |
+| Kasbe Sukene (site survey 09-12-2026, within the LOA) | 12 | 90 / 3 / 23 / 7 = 123 | 20 | 41 |
+| **All five = LOA Sch-A 1 / 2 / 3 / 31** | | **550 / 46 / 177 / 88 = 861** | **156 (LOA Sch-A 13: 161)** | 277 |
 
 ## What is in each drawing
 

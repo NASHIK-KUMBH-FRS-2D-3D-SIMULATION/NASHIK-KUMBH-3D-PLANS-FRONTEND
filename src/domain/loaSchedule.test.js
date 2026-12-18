@@ -10,14 +10,14 @@ describe('loaSchedule domain', () => {
 
     const bulletRow = scheduleA.find((r) => r.item === 'Full HD Bullet IP Cameras');
     expect(bulletRow.combinedQty).toBe(550);
-    expect(bulletRow.nkAllocatedQty).toBe(269);
-    expect(bulletRow.unallocatedCombinedQty).toBe(281);
+    expect(bulletRow.nkAllocatedQty).toBe(223);
+    expect(bulletRow.unallocatedCombinedQty).toBe(327);
 
     const uhdRow = scheduleA.find((r) => r.schA === '31');
     expect(uhdRow.combinedQty).toBe(88);
-    expect(uhdRow.nkAllocatedQty).toBe(55);
-    expect(scheduleA.find((r) => r.schA === '32').nkAllocatedQty).toBe(55);
-    expect(scheduleA.find((r) => r.schA === '33').nkAllocatedQty).toBe(7);
+    expect(uhdRow.nkAllocatedQty).toBe(24);
+    expect(scheduleA.find((r) => r.schA === '32').nkAllocatedQty).toBe(24);
+    expect(scheduleA.find((r) => r.schA === '33').nkAllocatedQty).toBe(3);
 
     expect(scheduleBMelaTower.length).toBeGreaterThanOrEqual(4);
   });

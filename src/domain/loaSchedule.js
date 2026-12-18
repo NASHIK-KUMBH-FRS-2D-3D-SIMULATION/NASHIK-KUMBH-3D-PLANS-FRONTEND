@@ -33,6 +33,33 @@ export const LOA_METADATA = Object.freeze({
 });
 
 /**
+ * LOA Schedule A quantities (all five stations together) for the materials the station plans count,
+ * by Sch-A item: what the five stations' plans together may not exceed (cameras: exactly).
+ */
+export const LOA_QTY = Object.freeze({
+  1: 550, // Full HD bullet IP camera
+  2: 46, // Full HD dome IP camera
+  3: 177, // Full HD P/T/Z IP camera
+  31: 88, // 4K UHD IP camera
+  32: 88, // Face recognition licence
+  33: 23, // Face recognition server
+  13: 161, // Decorative octagonal GI pole 5 m
+  18: 793, // 19" 9U wall-mount rack (JB)
+  19: 849, // 8-port L2 managed PoE switch
+  21: 754, // 12-port LIU
+  23: 754, // LIU installation
+  22: 9048, // SM optic fibre pigtails
+  24: 9048, // Fusion splicing / termination
+  25: 58200, // STP Cat-6E cable (m)
+  26: 46560, // Laying data cable in 25 mm PVC conduit (m)
+  27: 76400, // Aerial armoured OFC 6F (m)
+  29: 74400, // PLB HDPE pipe 40/33 (m)
+});
+
+/** Sch-A items whose LOA quantity the five stations' plans must meet exactly (the cameras). */
+export const LOA_EXACT = Object.freeze(new Set(['1', '2', '3', '31']));
+
+/**
  * Combined 5-station Schedule A quantities from LOA LETTER DTD02112026.pdf.
  * Nashik Road allocations are shown alongside ONLY from verified survey plan data;
  * remaining combined quantities belong to Devlali, Odha, Kherwadi, Kasbe Sukene & tender reserve.
@@ -44,11 +71,11 @@ export function buildLoaComparison(plan) {
   const nkJbs = plan.totals.jbs;
 
   const scheduleA = [
-    { schA: '1', item: 'Full HD Bullet IP Cameras', combinedQty: 550, nkAllocatedQty: plan.totals.all.B, unit: 'Nos', basis: 'Survey plan (01-12-2026, rev. 04-12-2026)' },
-    { schA: '2', item: 'Full HD Dome IP Cameras', combinedQty: 46, nkAllocatedQty: plan.totals.all.D, unit: 'Nos', basis: 'Survey plan (01-12-2026, rev. 04-12-2026)' },
-    { schA: '3', item: 'Full HD PTZ IP Cameras', combinedQty: 177, nkAllocatedQty: plan.totals.all.P, unit: 'Nos', basis: 'Survey plan (01-12-2026, rev. 04-12-2026)' },
-    { schA: '31', item: '4K UHD IP Cameras (FRS, left object, crowd analytics)', combinedQty: 88, nkAllocatedQty: plan.totals.all.F, unit: 'Nos', basis: 'Entries, exits, stairs, FOBs, holding areas, passages (survey comment 04-12-2026)' },
-    { schA: '13', item: '5-metre Octagonal GI Poles', combinedQty: 161, nkAllocatedQty: plan.totals.poles, unit: 'Nos', basis: 'Survey plan (01-12-2026, rev. 04-12-2026)' },
+    { schA: '1', item: 'Full HD Bullet IP Cameras', combinedQty: 550, nkAllocatedQty: plan.totals.all.B, unit: 'Nos', basis: "Department's camera particulars (17-12-2026) + SNR additional" },
+    { schA: '2', item: 'Full HD Dome IP Cameras', combinedQty: 46, nkAllocatedQty: plan.totals.all.D, unit: 'Nos', basis: "Department's camera particulars (17-12-2026) + SNR additional" },
+    { schA: '3', item: 'Full HD PTZ IP Cameras', combinedQty: 177, nkAllocatedQty: plan.totals.all.P, unit: 'Nos', basis: "Department's camera particulars (17-12-2026) + SNR additional" },
+    { schA: '31', item: '4K UHD IP Cameras (FRS, left object, crowd analytics)', combinedQty: 88, nkAllocatedQty: plan.totals.all.F, unit: 'Nos', basis: "Department's camera particulars (17-12-2026): FOBs 4, entrances 10, miscellaneous 10" },
+    { schA: '13', item: '5-metre Octagonal GI Poles', combinedQty: 161, nkAllocatedQty: plan.totals.poles, unit: 'Nos', basis: "Department's camera particulars (17-12-2026) + SNR additional" },
     { schA: '18', item: '19-inch 9U wall-mount racks (JB)', combinedQty: 793, nkAllocatedQty: nkJbs, unit: 'Nos', basis: 'Derived 1 JB / 4 cameras' },
     { schA: '19', item: '8-port L2 managed PoE switches (accepted make DIGISOL 1510PL)', combinedQty: 849, nkAllocatedQty: nkJbs, unit: 'Nos', basis: '1 per JB' },
     { schA: '21', item: '12-port LIUs', combinedQty: 754, nkAllocatedQty: nkJbs, unit: 'Nos', basis: '1 per JB' },

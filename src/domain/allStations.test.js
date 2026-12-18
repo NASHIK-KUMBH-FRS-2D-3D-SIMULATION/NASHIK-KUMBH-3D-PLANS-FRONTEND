@@ -31,8 +31,17 @@ describe('all-stations material breakdown', () => {
       expect(r.total).toBe(ids.reduce((s, id) => s + by[id][i].qty, 0));
     }
 
+    // Against the LOA (all five stations): the cameras exactly, everything else within it
+    const { LOA_QTY, LOA_EXACT } = await import('./loaSchedule.js');
+    for (const r of table.rows) {
+      const loa = LOA_QTY[r.schA];
+      expect(loa, `Sch-A ${r.schA} ${r.item}`).toBeDefined();
+      if (LOA_EXACT.has(r.schA)) expect(r.total, `Sch-A ${r.schA} ${r.item}`).toBe(loa);
+      else expect(r.total, `Sch-A ${r.schA} ${r.item}`).toBeLessThanOrEqual(loa);
+    }
+
     const csv = buildAllStationsCsv(table).trim().split('\n');
-    expect(csv[0]).toBe('Sl.,Material,LOA Sch-A item,Unit,Kasbe Sukene,Kherwadi,Odha,Nasik Road,Devlali,Grand total');
+    expect(csv[0]).toBe('Sl.,Material,LOA Sch-A item,Unit,Kasbe Sukene,Kherwadi,Odha,Nasik Road,Devlali,Grand total,LOA quantity (all five stations)');
     expect(csv).toHaveLength(1 + table.rows.length);
 
     const { buildSummarySheetHtml } = await import('../features/details/summarySheet.js');

@@ -5551,6 +5551,11 @@ table.t-all th.n,
 table.t-all td.n {
   white-space: nowrap;
 }
+table.t-all th.loa,
+table.t-all td.loa {
+  border-left: 1px solid var(--line);
+  color: var(--ink2);
+}
 .all-msg {
   padding: 18px 4px;
   color: var(--ink2);
@@ -5701,4 +5706,18 @@ table.t-all td.n {
 }
 .rp-part button:hover {
   background: #f1f5f9;
+}
+
+/* Camera card: the department line(s) of the cameras at the point */
+.card-line {
+  font-size: 12.5px;
+  line-height: 1.35;
+  color: var(--ink2);
+}
+.card-line b {
+  color: var(--ink);
+}
+/* Camera Particulars (Details): long location names wrap, numbers stay in their columns */
+table.t-part td:nth-child(2) {
+  min-width: 260px;
 }

@@ -22,7 +22,7 @@ function countTypes(cameras) {
 }
 
 /**
- * Verify every survey line's drawn counts against its plan counts and check the 347–350 budget
+ * Verify every line's drawn counts against its plan counts and check the station's Full HD range
  * (the budget is for the Full HD survey cameras; the 4K analytics cameras are LOA Sch-A 31).
  * @param {readonly import('../data/types.js').CameraPoint[]} points
  * @param {readonly import('../data/types.js').Camera[]} cameras
@@ -31,7 +31,12 @@ function countTypes(cameras) {
  */
 export function computeBudgetAndSurvey(points, cameras, surveyLines, budget) {
   const pointSrc = new Map(points.map((p) => [p.id, p.src]));
-  const pointLine = new Map(points.map((p) => [p.id, p.line]));
+  const pointById = new Map(points.map((p) => [p.id, p]));
+  /** A camera's line: the point's line, or the line its type is listed under on that pole. */
+  const lineOf = (c) => {
+    const p = pointById.get(c.pointId);
+    return p?.typeLine?.[c.type] ?? p?.line;
+  };
 
   const all = countTypes(cameras);
   const bySource = {
@@ -46,17 +51,18 @@ export function computeBudgetAndSurvey(points, cameras, surveyLines, budget) {
     surveyTotals.D += line.survey.D || 0;
     surveyTotals.P += line.survey.P || 0;
 
-    const lineCams = cameras.filter((c) => pointLine.get(c.pointId) === line.id);
+    const lineCams = cameras.filter((c) => lineOf(c) === line.id);
     const got = countTypes(lineCams);
     const ok =
       (line.plan.B || 0) === got.B &&
       (line.plan.D || 0) === got.D &&
-      (line.plan.P || 0) === got.P;
+      (line.plan.P || 0) === got.P &&
+      (line.plan.F ?? got.F) === got.F;
 
     return {
       id: line.id,
       plan: line.plan,
-      got: { B: got.B, D: got.D, P: got.P },
+      got: { B: got.B, D: got.D, P: got.P, F: got.F },
       ok,
     };
   });

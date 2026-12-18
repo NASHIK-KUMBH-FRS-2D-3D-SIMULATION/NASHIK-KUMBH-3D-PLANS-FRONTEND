@@ -127,6 +127,10 @@ for (const id of STATIONS) {
           if (!q) continue;
           const f = deckOf(S, p.x, p.y, p.z);
           const dz = p.z - q.z;
+          // A walker covers ≈0.13 m in a 0.1 s step: a bigger move between two frames is a hand-over
+          // (someone leaving by a building door at deck level and someone else arriving there), so
+          // the slot's last direction belongs to the one who left
+          if (Math.hypot(p.x - q.x, p.z - q.z) > 0.5) lastDir.delete(i);
           if (f && Math.abs(dz) > 0.05 && Math.abs(dz) > 4 * Math.abs(p.x - q.x)) {
             // Facing +z the left hand is +x
             if (dz > 0 ? p.x > f.x : p.x < f.x) ok++;
@@ -134,7 +138,7 @@ for (const id of STATIONS) {
             const d = Math.sign(dz);
             const was = lastDir.get(i);
             // (someone leaving by a building door at deck level and someone else arriving there is not a turn)
-            const jump = Math.hypot(p.x - q.x, p.z - q.z) > 2;
+            const jump = Math.hypot(p.x - q.x, p.z - q.z) > 0.5;
             if (was && was.f === f && was.d !== d && k - was.k < 5 && !jump) flips++;
             lastDir.set(i, { f, d, k });
           }

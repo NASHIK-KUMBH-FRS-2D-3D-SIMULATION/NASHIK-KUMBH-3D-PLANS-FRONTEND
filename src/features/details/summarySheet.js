@@ -1,4 +1,4 @@
-import { LOA_METADATA } from '../../domain/loaSchedule.js';
+import { LOA_METADATA, LOA_QTY } from '../../domain/loaSchedule.js';
 import { SURVEY_NOTE } from '../../domain/bom.js';
 import { STATIONS } from '../../data/station.js';
 import { BRAND } from '../../resources/brand.js';
@@ -29,12 +29,12 @@ export function buildSummarySheetHtml(table, opt = {}) {
       (r) =>
         `<tr><td class="sl">${r.sl}</td><td class="mat">${esc(r.item)}</td><td class="c">${esc(r.schA)}</td><td class="c">${esc(r.unit)}</td>${table.ids
           .map((id) => `<td class="n">${fmt(r.qty[id])}</td>`)
-          .join('')}<td class="n gt">${fmt(r.total)}</td></tr>`
+          .join('')}<td class="n gt">${fmt(r.total)}</td><td class="n loa">${LOA_QTY[r.schA] != null ? fmt(LOA_QTY[r.schA]) : '–'}</td></tr>`
     )
     .join('');
   const sum = `<tr class="sum"><td></td><td class="mat">Total cameras (items 1–4: bullet, dome, PTZ, 4K)</td><td></td><td class="c">Nos</td>${table.ids
     .map((id) => `<td class="n">${fmt(camTotal(id))}</td>`)
-    .join('')}<td class="n gt">${fmt(camTotal(null))}</td></tr>`;
+    .join('')}<td class="n gt">${fmt(camTotal(null))}</td><td class="n loa">${fmt(cams.reduce((s, r) => s + (LOA_QTY[r.schA] ?? 0), 0))}</td></tr>`;
 
   return `<!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8">
@@ -67,6 +67,7 @@ export function buildSummarySheetHtml(table, opt = {}) {
   tbody tr:nth-child(even) td:not(.gt) { background: #fafbfc; }
   tr.sum td { background: #eef2fb !important; font-weight: 700; border-top: 1.2pt solid #2a3a92; }
   tr.sum td.gt { background: #d6e0ff !important; }
+  th.loa, td.loa { color: #334155; }
   footer { margin-top: auto; padding-top: 6px; border-top: 0.6pt solid #cbd5e1; color: #475569; font-size: 7.2pt; line-height: 1.4;
            display: flex; gap: 16px; }
   footer .l { flex: 1; }
@@ -85,9 +86,9 @@ export function buildSummarySheetHtml(table, opt = {}) {
   <table>
     <colgroup><col style="width:7mm"><col style="width:118mm"><col style="width:12mm"><col style="width:10mm">${table.ids
       .map(() => `<col>`)
-      .join('')}<col style="width:20mm"></colgroup>
+      .join('')}<col style="width:20mm"><col style="width:18mm"></colgroup>
     <thead>
-      <tr><th class="c">Sl.</th><th>Material</th><th class="c">LOA Sch-A</th><th class="c">Unit</th>${head}<th class="n gt">Grand total</th></tr>
+      <tr><th class="c">Sl.</th><th>Material</th><th class="c">LOA Sch-A</th><th class="c">Unit</th>${head}<th class="n gt">Grand total</th><th class="n loa">LOA qty</th></tr>
     </thead>
     <tbody>${body}${sum}</tbody>
   </table>

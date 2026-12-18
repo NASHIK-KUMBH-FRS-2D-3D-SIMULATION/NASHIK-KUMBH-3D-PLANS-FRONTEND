@@ -5,6 +5,7 @@ import {
   loadAllStationBoms,
   mergeStationBoms,
 } from "../../domain/allStations.js";
+import { LOA_EXACT, LOA_QTY } from "../../domain/loaSchedule.js";
 import { snrXLlogo } from "../../resources/images.js";
 import { Button } from "../../ui/Button.jsx";
 import { buildSummarySheetHtml, printSheet } from "./summarySheet.js";
@@ -20,6 +21,22 @@ function download(text, filename, type) {
   a.download = filename;
   a.click();
   URL.revokeObjectURL(url);
+}
+
+/** The row's LOA quantity and whether the five stations' total meets it. */
+function LoaCell({ row }) {
+  const loa = LOA_QTY[row.schA];
+  if (loa == null) return <td className="n loa">–</td>;
+  const exact = LOA_EXACT.has(row.schA);
+  const ok = exact ? row.total === loa : row.total <= loa;
+  return (
+    <td className="n loa" title={`LOA Sch-A ${row.schA}: ${fmt(loa)} ${row.unit}`}>
+      {fmt(loa)}{" "}
+      <span className={ok ? "ok" : "bad"}>
+        {ok ? (exact ? "✓ =" : "✓") : row.total > loa ? "over" : "short"}
+      </span>
+    </td>
+  );
 }
 
 /**
@@ -80,7 +97,8 @@ export function AllStationsSummary() {
       <div className="all-bar">
         <span>
           Materials at all five stations, Manmad end → Mumbai end, with the
-          grand total. <b>{name(STATION_ID)?.en}</b> is the station open now.
+          grand total against the LOA (cameras exactly as the LOA, the rest within it).{" "}
+          <b>{name(STATION_ID)?.en}</b> is the station open now.
         </span>
         <span className="sp" />
         <Button
@@ -112,6 +130,10 @@ export function AllStationsSummary() {
                 </th>
               ))}
               <th className="n gt">Grand total</th>
+              <th className="n loa" title="LOA Schedule A quantity, all five stations together">
+                LOA qty
+                <small>Sch-A</small>
+              </th>
             </tr>
           </thead>
           <tbody>
@@ -131,6 +153,7 @@ export function AllStationsSummary() {
                 <td className="n gt">
                   <b>{fmt(r.total)}</b>
                 </td>
+                <LoaCell row={r} />
               </tr>
             ))}
           </tbody>

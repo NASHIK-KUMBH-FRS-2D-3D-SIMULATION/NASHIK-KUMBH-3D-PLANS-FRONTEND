@@ -18,8 +18,9 @@ import { PLATFORM_LEVEL_M } from './nashik/structures.js';
  * station-building side, PF23 = an island platform (band ISL, faces PF3 / PF2), PF4 = the
  * platform on the far side. Display names come from the spec.
  *
- * Cameras: where a station has been surveyed (`spec.survey`, Devlali 09-12-2026) every bullet, dome
- * and PTZ point is the one the survey records. Elsewhere they are a PLANNED DESIGN (no station-wise
+ * Cameras: where a station has been surveyed (`spec.survey`, 09-12-2026) every bullet, dome and PTZ
+ * point is one the survey records; a survey group drawn with fewer cameras than it lists (to stay
+ * within the LOA quantities, `reason`) keeps the survey's figure as its `survey` count. Elsewhere they are a PLANNED DESIGN (no station-wise
  * allocation exists in the LOA / tender, and no site survey yet): bullets back-to-back along each
  * platform, PTZ at platform ends and station limits, domes at FOB landings and in the halls. 4K
  * analytics cameras at entries / exits and FOB decks are planned at every station.
@@ -447,7 +448,7 @@ export function makePack(S) {
       // The survey line: what the survey lists (`count`) against what is drawn
       const drawn = pts.slice(first).reduce((a, q) => ({ B: a.B + q.bullets.length, D: a.D + q.domes, P: a.P + q.ptz }), { B: 0, D: 0, P: 0 });
       const plan = Object.fromEntries(Object.entries(drawn).filter(([, n]) => n));
-      SURVEY_LINES.push(freeze({ id: line, zone: g.z, text: g.item ?? g.label ?? line, survey: freeze({ ...(g.count ?? plan) }), plan: freeze(plan), reason: '', src: 'S' }));
+      SURVEY_LINES.push(freeze({ id: line, zone: g.z, text: g.item ?? g.label ?? line, survey: freeze({ ...(g.count ?? plan) }), plan: freeze(plan), reason: g.reason ?? '', src: 'S' }));
     }
   }
 

@@ -1,4 +1,5 @@
 import { create } from 'zustand';
+import { DEPT_SHEET } from '../data/survey.js';
 
 /**
  * @typedef {Object} LayerVisibility
@@ -92,7 +93,8 @@ export const useAppStore = create((set) => ({
   detailsOpen: false,
   menuOpen: false,
   /** @type {'bom' | 'region' | 'ofc' | 'list'} */
-  detailsTab: 'bom',
+  /** Details tab shown first: Camera Particulars where the department's sheet applies (Nasik Road). */
+  detailsTab: DEPT_SHEET ? 'dept' : 'bom',
   tourActive: false,
   /** Non-destructive camera pan overrides (`cameraId -> deg`) for engineering optimization */
   /** @type {Record<string, number>} */
