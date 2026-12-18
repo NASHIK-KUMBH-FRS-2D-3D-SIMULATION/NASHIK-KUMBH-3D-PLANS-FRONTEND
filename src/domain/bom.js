@@ -11,8 +11,41 @@ export const SURVEY_NOTE = Object.freeze({
   text: "These quantities are as per the site survey and the plan. They may change once execution starts, depending on actual site conditions (final pole positions, obstructions, cable routes and the railway's approvals). Final quantities will be confirmed by a joint measurement at site.",
 });
 
-/** Face Recognition servers needed: one for every 4 face-recognition (4K) cameras (LOA Sch-A 33: 23 for the 88). */
+/**
+ * Face Recognition servers (LOA Sch-A 33: 23 servers for the 88 face-recognition 4K cameras, each
+ * server for a minimum of 8 cameras). The 23 are shared by the stations' 4K cameras, one server for
+ * every 4 cameras or part of 4, which comes to the LOA's 23 for the five stations.
+ */
 export const frServers = (cams) => Math.ceil(cams / 4);
+
+/** LOA Sch-A 6 / 7: AI video analytics servers for all five stations. */
+export const AI_SERVERS_LOA = 25;
+/**
+ * AI video analytics servers at each station (LOA Sch-A 6 supply, Sch-A 7 installation): the LOA's 25
+ * shared in proportion to each station's Full HD cameras (the cameras the AI analytics licences,
+ * Sch-A 8, are for), largest remainder. A test checks this is what `computeAiServers` gives for
+ * the current plans.
+ */
+export const AI_SERVERS = Object.freeze({ nashik: 9, devlali: 4, odha: 5, kherwadi: 3, kasbe: 4 });
+
+/**
+ * Share the LOA's AI analytics servers in proportion to each station's Full HD cameras.
+ * @param {Record<string, number>} hd station id → Full HD cameras (bullet + dome + PTZ)
+ * @returns {Record<string, number>}
+ */
+export function computeAiServers(hd) {
+  const ids = Object.keys(AI_SERVERS);
+  const total = ids.reduce((s, id) => s + hd[id], 0);
+  const raw = Object.fromEntries(ids.map((id) => [id, (AI_SERVERS_LOA * hd[id]) / total]));
+  const out = Object.fromEntries(ids.map((id) => [id, Math.floor(raw[id])]));
+  let left = AI_SERVERS_LOA - ids.reduce((s, id) => s + out[id], 0);
+  for (const id of [...ids].sort((a, b) => raw[b] - out[b] - (raw[a] - out[a]) || ids.indexOf(a) - ids.indexOf(b))) {
+    if (left <= 0) break;
+    out[id] += 1;
+    left -= 1;
+  }
+  return out;
+}
 
 /** Contents inside every junction box (JB). */
 export const JB_PARTS = Object.freeze([
@@ -58,19 +91,23 @@ export function buildBomItems(plan, stationId = STATION_ID) {
     { sl: 2, item: 'Full HD dome type IP colour camera with housing & 128 GB SD card', schA: '2', unit: 'Nos', qty: D },
     { sl: 3, item: 'Full HD PTZ type IP colour camera with housing & 128 GB SD card', schA: '3', unit: 'Nos', qty: P },
     { sl: 4, item: '4K UHD IP colour camera with video analytics (face recognition, left object, crowd) at entries, exits, stairs, FOBs, holding areas & passages', schA: '31', unit: 'Nos', qty: F },
-    { sl: 5, item: 'Face Recognition software licence (one per 4K camera, viewing at station, RPF post & server room)', schA: '32', unit: 'Nos', qty: F },
-    { sl: 6, item: 'Face Recognition server hardware (one for every 4 face-recognition cameras)', schA: '33', unit: 'Nos', qty: frServers(F) },
-    { sl: 7, item: 'Decorative octagonal GI pole 5 m, double bracket & foundation', schA: '13', unit: 'Nos', qty: poles },
-    { sl: 8, item: 'Field junction box (JB): 19" 9U wall-mount rack', schA: '18', unit: 'Nos', qty: jbCount },
-    { sl: 9, item: '8-port 10/100/1000 L2 smart managed PoE switch with 2 SFP uplinks', schA: '19', unit: 'Nos', qty: jbCount },
-    { sl: 10, item: '12-port rack-mount LIU', schA: '21', unit: 'Nos', qty: jbCount },
-    { sl: 11, item: 'Installation & commissioning of 12-port LIU', schA: '23', unit: 'Nos', qty: jbCount },
-    { sl: 12, item: 'Single-mode SC/ST optic fibre pigtails (12 per LIU)', schA: '22', unit: 'Nos', qty: jbCount * 12 },
-    { sl: 13, item: 'Fusion splicing / termination per fibre (12 per LIU)', schA: '24', unit: 'Nos', qty: jbCount * 12 },
-    { sl: 14, item: 'STP Cat-6E networking cable (JB → camera)', schA: '25', unit: 'm', qty: cat6M },
-    { sl: 15, item: 'Laying data cable in 25 mm PVC conduit on walls, FOBs, platforms', schA: '26', unit: 'm', qty: cat6M },
-    { sl: 16, item: 'Aerial armoured OFC, 6-fibre single-mode', schA: '27', unit: 'm', qty: ofcM },
-    { sl: 17, item: 'PLB HDPE pipe 40/33 (duct) for OFC', schA: '29', unit: 'm', qty: ofcM },
+    { sl: 5, item: 'Video Management & Recording software licence (one per Full HD camera)', schA: '5', unit: 'Nos', qty: B + D + P },
+    { sl: 6, item: 'AI Video Analytics software licence (one per Full HD camera)', schA: '8', unit: 'Nos', qty: B + D + P },
+    { sl: 7, item: 'AI Video Analytics server hardware (the LOA 25 shared by Full HD cameras)', schA: '6', unit: 'Nos', qty: AI_SERVERS[stationId] ?? 0 },
+    { sl: 8, item: 'Installation, testing & commissioning of AI Video Analytics server', schA: '7', unit: 'Nos', qty: AI_SERVERS[stationId] ?? 0 },
+    { sl: 9, item: 'Face Recognition software licence (one per 4K camera, viewing at station, RPF post & server room)', schA: '32', unit: 'Nos', qty: F },
+    { sl: 10, item: 'Face Recognition server hardware (the LOA 23, each server for minimum 8 cameras, shared by 4K cameras)', schA: '33', unit: 'Nos', qty: frServers(F) },
+    { sl: 11, item: 'Decorative octagonal GI pole 5 m, double bracket & foundation', schA: '13', unit: 'Nos', qty: poles },
+    { sl: 12, item: 'Field junction box (JB): 19" 9U wall-mount rack', schA: '18', unit: 'Nos', qty: jbCount },
+    { sl: 13, item: '8-port 10/100/1000 L2 smart managed PoE switch with 2 SFP uplinks', schA: '19', unit: 'Nos', qty: jbCount },
+    { sl: 14, item: '12-port rack-mount LIU', schA: '21', unit: 'Nos', qty: jbCount },
+    { sl: 15, item: 'Installation & commissioning of 12-port LIU', schA: '23', unit: 'Nos', qty: jbCount },
+    { sl: 16, item: 'Single-mode SC/ST optic fibre pigtails (12 per LIU)', schA: '22', unit: 'Nos', qty: jbCount * 12 },
+    { sl: 17, item: 'Fusion splicing / termination per fibre (12 per LIU)', schA: '24', unit: 'Nos', qty: jbCount * 12 },
+    { sl: 18, item: 'STP Cat-6E networking cable (JB → camera)', schA: '25', unit: 'm', qty: cat6M },
+    { sl: 19, item: 'Laying data cable in 25 mm PVC conduit on walls, FOBs, platforms', schA: '26', unit: 'm', qty: cat6M },
+    { sl: 20, item: 'Aerial armoured OFC, 6-fibre single-mode', schA: '27', unit: 'm', qty: ofcM },
+    { sl: 21, item: 'PLB HDPE pipe 40/33 (duct) for OFC', schA: '29', unit: 'm', qty: ofcM },
   ];
   return rows.map((r) => {
     const reserve = loaReserve(stationId, r.schA);

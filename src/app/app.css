@@ -2397,6 +2397,16 @@ table.t-mat th {
   padding: 10px 12px;
 }
 
+/* LOA Schedule A item number (same numbering as the BOQ) */
+table.t-mat td.c,
+table.t-mat th.c {
+  text-align: center;
+  white-space: nowrap;
+}
+table.t-mat td.c {
+  color: var(--ink2);
+  font-variant-numeric: tabular-nums;
+}
 table.t-mat .unit {
   color: var(--ink2);
   font-weight: 400;

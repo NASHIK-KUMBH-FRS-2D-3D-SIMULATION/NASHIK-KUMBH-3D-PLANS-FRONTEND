@@ -1,4 +1,4 @@
-import { frServers } from './bom.js';
+import { AI_SERVERS, frServers } from './bom.js';
 
 /**
  * LOA-based technical & contractual reference (Tender No. BSL-N-SNT-20-2026-27, LOA dated 02/11/2026).
@@ -40,6 +40,10 @@ export const LOA_QTY = Object.freeze({
   1: 550, // Full HD bullet IP camera
   2: 46, // Full HD dome IP camera
   3: 177, // Full HD P/T/Z IP camera
+  5: 773, // Video management & recording licence (one per Full HD camera)
+  6: 25, // AI video analytics server hardware
+  7: 25, // AI video analytics server installation
+  8: 773, // AI video analytics licence (one per Full HD camera)
   31: 88, // 4K UHD IP camera
   32: 88, // Face recognition licence
   33: 23, // Face recognition server
@@ -81,6 +85,7 @@ export function buildLoaComparison(plan) {
   const nkCat6 = plan.totals.cat6RegionSumM;
   const nkOfc = plan.totals.ofc.total;
   const nkJbs = plan.totals.jbs;
+  const hd = plan.totals.all.B + plan.totals.all.D + plan.totals.all.P;
 
   const scheduleA = [
     { schA: '1', item: 'Full HD Bullet IP Cameras', combinedQty: 550, nkAllocatedQty: plan.totals.all.B, unit: 'Nos', basis: "Department's camera particulars (17-12-2026) + SNR additional" },
@@ -96,13 +101,13 @@ export function buildLoaComparison(plan) {
     { schA: '29', item: 'PLB HDPE 40/33 duct', combinedQty: 74400, nkAllocatedQty: nkOfc, unit: 'm', basis: 'Matched to NK OFC routes' },
     { schA: '17', item: '19-inch 42U racks', combinedQty: 10, nkAllocatedQty: null, unit: 'Nos', basis: 'Control room allocation pending verification' },
     { schA: '4', item: 'Type-2 VMS Servers / NVR equipment', combinedQty: 26, nkAllocatedQty: null, unit: 'Nos', basis: 'Station-wise NVR allocation pending' },
-    { schA: '5', item: 'Video Management & Recording Licences', combinedQty: 773, nkAllocatedQty: plan.totals.all.hd, unit: 'Nos', basis: '1 per planned NK Full HD camera (verify)' },
-    { schA: '6', item: 'AI Video Analytics Servers', combinedQty: 25, nkAllocatedQty: null, unit: 'Nos', basis: 'Station-wise allocation pending' },
-    { schA: '8', item: 'AI Video Analytics Licences', combinedQty: 773, nkAllocatedQty: plan.totals.all.F, unit: 'Nos', basis: 'One per 4K analytics camera (FRS, left object, crowd); Full HD allocation pending' },
+    { schA: '5', item: 'Video Management & Recording Licences', combinedQty: 773, nkAllocatedQty: hd, unit: 'Nos', basis: '1 per Full HD camera (the 773 = 550 bullet + 46 dome + 177 PTZ)' },
+    { schA: '6', item: 'AI Video Analytics Server Hardware', combinedQty: 25, nkAllocatedQty: AI_SERVERS.nashik, unit: 'Nos', basis: 'The 25 shared by the stations’ Full HD cameras' },
+    { schA: '8', item: 'AI Video Analytics Licences', combinedQty: 773, nkAllocatedQty: hd, unit: 'Nos', basis: '1 per Full HD camera (the 773 = 550 bullet + 46 dome + 177 PTZ)' },
     { schA: '32', item: 'Face Recognition Licences', combinedQty: 88, nkAllocatedQty: plan.totals.all.F, unit: 'Nos', basis: '1 per planned 4K camera' },
-    { schA: '33', item: 'Face Recognition Server Hardware', combinedQty: 23, nkAllocatedQty: frServers(plan.totals.all.F), unit: 'Nos', basis: 'Min. 8 cameras per server (LOA)' },
+    { schA: '33', item: 'Face Recognition Server Hardware', combinedQty: 23, nkAllocatedQty: frServers(plan.totals.all.F), unit: 'Nos', basis: 'The 23 shared by the stations’ 4K cameras (each server min. 8 cameras, LOA)' },
     { schA: '34', item: '4K-related external storage (min. 240 TB each)', combinedQty: 26, nkAllocatedQty: null, unit: 'Units', basis: 'Station-wise allocation pending' },
-    { schA: '7', item: 'AI analytics server installation & commissioning', combinedQty: 25, nkAllocatedQty: null, unit: 'Nos', basis: 'Station-wise allocation pending' },
+    { schA: '7', item: 'AI analytics server installation & commissioning', combinedQty: 25, nkAllocatedQty: AI_SERVERS.nashik, unit: 'Nos', basis: 'One per AI analytics server (Sch-A 6)' },
     { schA: '9', item: '65-inch UHD smart display (Sony)', combinedQty: 73, nkAllocatedQty: null, unit: 'Nos', basis: 'Station-wise allocation pending' },
     { schA: '10', item: 'Power cable 3C × 2.5 sq mm', combinedQty: 49600, nkAllocatedQty: null, unit: 'm', basis: 'Station-wise allocation pending' },
     { schA: '11', item: 'Laying power cable in 25 mm PVC conduit', combinedQty: 39680, nkAllocatedQty: null, unit: 'm', basis: 'Station-wise allocation pending' },
@@ -123,6 +128,11 @@ export function buildLoaComparison(plan) {
     { schA: '41', item: 'PTZ keyboard joystick (ONVIF)', combinedQty: 22, nkAllocatedQty: null, unit: 'Nos', basis: 'Station-wise allocation pending' },
     { schA: '43', item: 'Online 3 kVA UPS, 60 min backup', combinedQty: 3, nkAllocatedQty: null, unit: 'Nos', basis: 'Station-wise allocation pending' },
     { schA: '45', item: '55-inch display monitor', combinedQty: 20, nkAllocatedQty: null, unit: 'Nos', basis: 'Station-wise allocation pending' },
+    { schA: '36', item: 'Wireless HDMI transmitter & receiver kit', combinedQty: 4, nkAllocatedQty: null, unit: 'Nos', basis: 'Station-wise allocation pending' },
+    { schA: '37', item: 'Wireless laser pointer / slide changer', combinedQty: 4, nkAllocatedQty: null, unit: 'Nos', basis: 'Station-wise allocation pending' },
+    { schA: '38', item: 'Portable data storage / programming device (Core i7, 16 GB, 512 GB SSD)', combinedQty: 5, nkAllocatedQty: null, unit: 'Nos', basis: 'Station-wise allocation pending' },
+    { schA: '42', item: 'LAN cable tester & RJ45 crimping tool kit', combinedQty: 10, nkAllocatedQty: null, unit: 'Nos', basis: 'Station-wise allocation pending' },
+    { schA: '44', item: 'Extension board / spike guard, 4 socket, 1.5 m, 6 A', combinedQty: 90, nkAllocatedQty: null, unit: 'Nos', basis: 'Station-wise allocation pending' },
   ]
     .sort((a, b) => Number(a.schA) - Number(b.schA))
     .map((row) => ({

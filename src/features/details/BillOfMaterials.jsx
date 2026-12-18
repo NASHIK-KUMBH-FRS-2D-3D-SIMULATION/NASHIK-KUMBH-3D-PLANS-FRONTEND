@@ -16,6 +16,9 @@ export function BillOfMaterials() {
           <tr>
             <th style={{ width: 56 }}>Sl.</th>
             <th>Material</th>
+            <th className="c" style={{ width: 70 }} title="Item number in LOA Schedule A (same as the BOQ)">
+              LOA Sch-A
+            </th>
             <th className="n" style={{ width: 200 }}>
               Quantity
             </th>
@@ -26,6 +29,7 @@ export function BillOfMaterials() {
             <tr key={r.sl}>
               <td>{r.sl}</td>
               <td>{r.item}</td>
+              <td className="c">{r.schA}</td>
               <td className="n" title={r.reserve ? `Drawn on the plan ${fmt(r.drawn)} + LOA reserve ${fmt(r.reserve)}` : undefined}>
                 <b>{fmt(r.qty)}</b> <span className="unit">{r.unit}</span>
                 {r.reserve ? (

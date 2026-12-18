@@ -118,6 +118,7 @@ export function AllStationsSummary() {
             <tr>
               <th style={{ width: 44 }}>Sl.</th>
               <th>Material</th>
+              <th className="c" style={{ width: 70 }} title="Item number in LOA Schedule A (same as the BOQ)">LOA Sch-A</th>
               <th style={{ width: 58 }}>Unit</th>
               {table.ids.map((id) => (
                 <th key={id} className={`n${id === STATION_ID ? " cur" : ""}`}>
@@ -133,6 +134,7 @@ export function AllStationsSummary() {
               <tr key={r.sl}>
                 <td>{r.sl}</td>
                 <td>{r.item}</td>
+                <td className="c">{r.schA}</td>
                 <td className="unit">{r.unit}</td>
                 {table.ids.map((id) => (
                   <td
@@ -148,7 +150,8 @@ export function AllStationsSummary() {
           </tbody>
         </table>
         <p className="note-loa">
-          ✓ = equal to the LOA Schedule A quantity (BSL-N-SNT-20-2026-27, 02-11-2026), all five stations.
+          ✓ = equal to the LOA Schedule A quantity (BSL-N-SNT-20-2026-27, 02-11-2026), all five stations;
+          “LOA Sch-A” is the item number in Schedule A (the same numbering as the BOQ).
           Network items include each station's reserve share of the LOA quantity.
         </p>
       </div>

@@ -20,7 +20,11 @@ describe('bom domain', () => {
     expect(bySchA['3']).toBe(34);
     expect(bySchA['31']).toBe(24);
     expect(bySchA['32']).toBe(24);
-    expect(bySchA['33']).toBe(6); // one server for every 4 face-recognition cameras
+    expect(bySchA['33']).toBe(6); // the LOA's 23 FR servers shared by 4K cameras (one per 4 or part)
+    expect(bySchA['5']).toBe(223 + 32 + 34); // VMS licence: one per Full HD camera
+    expect(bySchA['8']).toBe(223 + 32 + 34); // AI analytics licence: one per Full HD camera
+    expect(bySchA['6']).toBe(9); // AI analytics servers: Nasik Road's share of the LOA's 25
+    expect(bySchA['7']).toBe(9); // their installation
     expect(bySchA['13']).toBe(66);
     expect(bySchA['18']).toBe(98 + 183); // drawn + LOA reserve
     expect(bySchA['19']).toBe(98 + 202);

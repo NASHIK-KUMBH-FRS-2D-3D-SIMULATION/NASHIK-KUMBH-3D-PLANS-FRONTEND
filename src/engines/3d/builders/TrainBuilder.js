@@ -71,9 +71,18 @@ const APPROACH_S = 55;
 const DWELL_S = 22;
 const DEPART_S = 50;
 const REST_S = 18;
-const CYCLE_S = APPROACH_S + DWELL_S + DEPART_S + REST_S;
 const FREIGHT_SPEED = 14; // m/s
-const SPAN = [X_LIMITS[0] - 260, X_LIMITS[1] + 200];
+/** Freight: off the scene for this many metres of running (about 45 s) before it comes round again. */
+const FREIGHT_GAP_M = 630;
+/**
+ * The modelled track: trains run only on it. A train comes in at one end and goes out at the
+ * other, and nothing of it is drawn past either end (each vehicle is cut off exactly at the track
+ * end, as if the line ran on out of the picture); once the whole rake is past the end the train is
+ * taken out of the scene until its next run.
+ */
+const SPAN = [X_LIMITS[0], X_LIMITS[1]];
+/** World-space planes that keep only what lies within the track's chainage (moving trains only). */
+const TRACK_CLIP = [new THREE.Plane(new THREE.Vector3(1, 0, 0), -SPAN[0]), new THREE.Plane(new THREE.Vector3(-1, 0, 0), SPAN[1])];
 const COUPLER_Y = 1.105;
 
 /**
@@ -343,14 +352,26 @@ export function buildTrains({ groups, materials }) {
     if (last) P.red.push(at(cylX(0.1, 0.06), x - D.L - 0.05, 1.9, 0.6));
   };
 
-  /** Merge each part list into one mesh with its material, under group g. */
-  const addMeshes = (g, P) => {
+  /** Moving-train copy of a material, cut off at the track ends (shadows too). */
+  const clipped = new Map();
+  const clipMat = (m) => {
+    if (!clipped.has(m)) {
+      const c = m.clone();
+      c.clippingPlanes = TRACK_CLIP;
+      c.clipShadows = true;
+      clipped.set(m, materials.trackMaterial(c));
+    }
+    return clipped.get(m);
+  };
+
+  /** Merge each part list into one mesh with its material, under group g (clip: a moving train). */
+  const addMeshes = (g, P, clip = false) => {
     for (const [k, list] of Object.entries(P)) {
       if (k === 'decals' || !list.length) continue;
       const merged = mergeGeometries(list, false);
       for (const geo of list) geo.dispose();
       const mat = k.startsWith('body:') ? coachMat(...k.slice(5).split('-')) : mats[k];
-      const m = new THREE.Mesh(merged, mat);
+      const m = new THREE.Mesh(merged, clip ? clipMat(mat) : mat);
       m.castShadow = k !== 'lamp' && k !== 'glass' && k !== 'red';
       g.add(m);
     }
@@ -362,7 +383,7 @@ export function buildTrains({ groups, materials }) {
    */
   const codeTex = {};
   const routeTex = {};
-  const addDecals = (g, P) => {
+  const addDecals = (g, P, clip = false) => {
     const list = P.decals ?? [];
     if (!list.length) return;
     const codes = [...new Set(list.map((d) => d.code).filter(Boolean))].sort();
@@ -410,7 +431,7 @@ export function buildTrains({ groups, materials }) {
         if (d.route) (routeGeos[d.route.no] ??= { rake: d.route, list: [] }).list.push(plane(3.2, 0.36, d.cx, 1.74, z, sz < 0));
       }
     }
-    if (geos.length) g.add(new THREE.Mesh(mergeGeometries(geos), atlas));
+    if (geos.length) g.add(new THREE.Mesh(mergeGeometries(geos), clip ? clipMat(atlas) : atlas));
     for (const { rake, list: rg } of Object.values(routeGeos)) {
       const m = (routeTex[rake.no] ??= materials.basic(0xffffff, {
         map: materials.canvasTexture(1024, 116, (c, w, h) => {
@@ -431,7 +452,7 @@ export function buildTrains({ groups, materials }) {
           c.fillText(rake.en, 600, 86, 790);
         }),
       }));
-      g.add(new THREE.Mesh(mergeGeometries(rg), m));
+      g.add(new THREE.Mesh(mergeGeometries(rg), clip ? clipMat(m) : m));
     }
     for (const x of [...geos, ...Object.values(routeGeos).flatMap((r) => r.list)]) x.dispose();
   };
@@ -508,8 +529,8 @@ export function buildTrains({ groups, materials }) {
       }
     }
 
-    addMeshes(g, P);
-    addDecals(g, P);
+    addMeshes(g, P, true);
+    addDecals(g, P, true);
 
     const length = -x;
     // Turn (not mirror) trains running towards -x so liveries and lettering read correctly
@@ -517,13 +538,64 @@ export function buildTrains({ groups, materials }) {
     return { run, g, length };
   });
 
-  /** Head position for a stopping train at a stage of its call. */
+  /**
+   * Timing of a stopping train's call, so it comes in from the track end and goes out past the
+   * other: it runs in at line speed from the end until the last APPROACH_M, brakes to its stop,
+   * stands, pulls away accelerating, and keeps going at that speed until its last coach has passed
+   * the far end of the track.
+   */
+  const timing = new Map();
+  const timingOf = (run, length) => {
+    if (!timing.has(run)) {
+      const d = run.dir;
+      const headStop = run.stopX + (d * length) / 2;
+      const inDist = Math.max(APPROACH_M, d > 0 ? headStop - SPAN[0] : SPAN[1] - headStop);
+      const vIn = (2 * APPROACH_M) / APPROACH_S;
+      const cIn = (inDist - APPROACH_M) / vIn;
+      const base = APPROACH_M + length;
+      const vOut = (2 * base) / DEPART_S;
+      const need = (d > 0 ? SPAN[1] - headStop : headStop - SPAN[0]) + length + 2;
+      const cOut = Math.max(0, need - base) / vOut;
+      const app = cIn + APPROACH_S;
+      const dep = DEPART_S + cOut;
+      timing.set(run, { headStop, inDist, cIn, base, vOut, app, dep, cycle: app + DWELL_S + dep + REST_S });
+    }
+    return timing.get(run);
+  };
+
+  /** Head position for a stopping train at a stage of its call (u: 0…1 through the stage). */
   const headAt = (run, length, stage, u) => {
     const d = run.dir;
-    const headStop = run.stopX + (d * length) / 2;
-    if (stage === 'approach') return headStop - d * APPROACH_M * (1 - u) * (1 - u); // braking
-    if (stage === 'dwell') return headStop;
-    return headStop + d * (APPROACH_M + length) * u * u; // accelerating away
+    const T = timingOf(run, length);
+    if (stage === 'approach') {
+      const t = u * T.app;
+      if (t < T.cIn) return T.headStop - d * (T.inDist - (T.inDist - APPROACH_M) * (t / T.cIn)); // running in
+      const k = (t - T.cIn) / APPROACH_S;
+      return T.headStop - d * APPROACH_M * (1 - k) * (1 - k); // braking
+    }
+    if (stage === 'dwell') return T.headStop;
+    const t = u * T.dep;
+    if (t <= DEPART_S) {
+      const k = t / DEPART_S;
+      return T.headStop + d * T.base * k * k; // accelerating away
+    }
+    return T.headStop + d * (T.base + T.vOut * (t - DEPART_S)); // on out past the track end
+  };
+
+  /** Stage and progress of a stopping train's everyday call at time e (null: off the scene). */
+  const callAt = (run, length, e) => {
+    const T = timingOf(run, length);
+    const t = (e + run.phase) % T.cycle;
+    if (t < T.app) return headAt(run, length, 'approach', t / T.app);
+    if (t < T.app + DWELL_S) return headAt(run, length, 'dwell', 0);
+    if (t < T.app + DWELL_S + T.dep) return headAt(run, length, 'depart', (t - T.app - DWELL_S) / T.dep);
+    return null;
+  };
+
+  /** Whether any part of a rake with its head at x lies on the track. */
+  const onTrack = (run, length, head) => {
+    const tail = head - run.dir * length;
+    return Math.max(head, tail) > SPAN[0] && Math.min(head, tail) < SPAN[1];
   };
 
   /**
@@ -555,6 +627,7 @@ export function buildTrains({ groups, materials }) {
         g.visible = !!st;
         if (st) g.position.x = headAt(run, length, st.stage, st.u);
         if (st) g.position.z = laneZ(run, g.position.x, length);
+        if (st) g.visible = onTrack(run, length, g.position.x);
         continue;
       }
       if (run.scenarioOnly) {
@@ -563,19 +636,15 @@ export function buildTrains({ groups, materials }) {
       }
       if (run.stopX == null) {
         // Freight: constant speed through the station, then wraps round
-        const travel = SPAN[1] - SPAN[0] + length;
+        const travel = SPAN[1] - SPAN[0] + length + FREIGHT_GAP_M;
         const s = ((elapsed + run.phase) * FREIGHT_SPEED) % travel;
         g.position.x = d > 0 ? SPAN[0] + s : SPAN[1] - s;
-        g.visible = true;
+        g.visible = onTrack(run, length, g.position.x);
         continue;
       }
       // Head stops so the rake sits centred on the platform
-      const t = (elapsed + run.phase) % CYCLE_S;
-      let head;
-      if (t < APPROACH_S) head = headAt(run, length, 'approach', t / APPROACH_S);
-      else if (t < APPROACH_S + DWELL_S) head = headAt(run, length, 'dwell', 0);
-      else if (t < APPROACH_S + DWELL_S + DEPART_S) head = headAt(run, length, 'depart', (t - APPROACH_S - DWELL_S) / DEPART_S);
-      else {
+      const head = callAt(run, length, elapsed);
+      if (head == null || !onTrack(run, length, head)) {
         g.visible = false;
         continue;
       }
@@ -596,7 +665,6 @@ export function buildTrains({ groups, materials }) {
    * @returns {Array<{ y: number, x0: number, x1: number, body: [number, number] | null }>}
    */
   const WARN_S = 20;
-  const DUR = { approach: APPROACH_S, dwell: DWELL_S, depart: DEPART_S };
   const NEXT = { approach: 'dwell', dwell: 'depart', depart: null };
   /** Head x of a run `dt` seconds after the last update (null: not in the scene then). */
   const headLater = (run, length, dt) => {
@@ -606,6 +674,8 @@ export function buildTrains({ groups, materials }) {
       // On through the stages at the everyday run's pace (the scenario's own pace is not known here)
       let { stage, u } = st;
       let rem = dt;
+      const T = timingOf(run, length);
+      const DUR = { approach: T.app, dwell: DWELL_S, depart: T.dep };
       while (stage && rem > 0) {
         const left = (1 - u) * DUR[stage];
         if (rem < left) {
@@ -622,15 +692,11 @@ export function buildTrains({ groups, materials }) {
     if (run.scenarioOnly) return null;
     const e = lastElapsed + dt;
     if (run.stopX == null) {
-      const travel = SPAN[1] - SPAN[0] + length;
+      const travel = SPAN[1] - SPAN[0] + length + FREIGHT_GAP_M;
       const s = ((e + run.phase) * FREIGHT_SPEED) % travel;
       return run.dir > 0 ? SPAN[0] + s : SPAN[1] - s;
     }
-    const t = (e + run.phase) % CYCLE_S;
-    if (t < APPROACH_S) return headAt(run, length, 'approach', t / APPROACH_S);
-    if (t < APPROACH_S + DWELL_S) return headAt(run, length, 'dwell', 0);
-    if (t < APPROACH_S + DWELL_S + DEPART_S) return headAt(run, length, 'depart', (t - APPROACH_S - DWELL_S) / DEPART_S);
-    return null;
+    return callAt(run, length, e);
   };
   const spans = () => {
     const out = [];

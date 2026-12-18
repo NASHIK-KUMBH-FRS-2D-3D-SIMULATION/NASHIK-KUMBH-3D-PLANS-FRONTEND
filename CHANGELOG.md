@@ -1712,3 +1712,29 @@ Nasik Road no longer stands in open fields: an organised, built-up town on both 
 - Outside fly-through (Follow → Outside): the aerial camera looks down no steeper than 11°, so the
   sky stays in view for the whole tour (`FollowMode` `SKY_PITCH`). The inside walk is unchanged.
 - Orbit tilt limit raised from 64° to 84° so the view can be tilted up towards the sky anywhere.
+
+## 2026-12-18 (4) — Trains stay on the track (3D)
+- Moving trains now run only on the modelled track: a train comes in at one track end and goes out
+  at the other, each vehicle cut off exactly at the end of the rails (shadows too), and the train
+  is taken out of the scene once its last vehicle is past the end. Nothing runs on into the open
+  land any more. `TrainBuilder` (track-end clipping on the moving trains' own materials).
+- Passenger trains run in from the track end at line speed before braking to the platform, and
+  after pulling out keep going until the last coach has passed the far end; the freight comes round
+  again about 45 s after it has gone.
+- `SectionManager` keeps per-material clipping on (the section cut is unchanged).
+
+## 2026-12-18 (5) — Materials checked line by line against the LOA and the BOQ
+- The BOQ working sheet (BUSAAWAL_MAIN_SHEET_WORKING_26102026_F.xlsx) has the same quantities as
+  the LOA (02-11-2026) for all 45 Schedule A items and all 103 Schedule B items.
+- Materials list and All Stations: four LOA items added, each five-station total equal to the LOA:
+  Sch-A 5 Video Management & Recording licence and Sch-A 8 AI Video Analytics licence (one per Full
+  HD camera: 773 = 550 + 46 + 177), Sch-A 6 AI Video Analytics server hardware and Sch-A 7 its
+  installation (the LOA's 25, shared by each station's Full HD cameras: Kasbe Sukene 4, Kherwadi 3,
+  Odha 5, Nasik Road 9, Devlali 4; `AI_SERVERS`, checked against the plans by a test).
+- Face Recognition server hardware is LOA Sch-A 33 = 23 (each server for a minimum of 8 cameras);
+  its wording no longer says "one for every 4 cameras". The 25 in the BOQ/LOA is Sch-A 6, the AI
+  Video Analytics server, now its own row.
+- New "LOA Sch-A" column on the Materials and All Stations tabs, so every row matches the BOQ.
+- LOA reference list now has all 45 Schedule A items (36, 37, 38, 42, 44 added); the Nasik Road
+  VMS / AI licence allocation (289) fixed (it read an undefined total).
+- Tests: `aiServers.test.js`; `loaSchedule.test.js` checks all 45 items against the LOA.
