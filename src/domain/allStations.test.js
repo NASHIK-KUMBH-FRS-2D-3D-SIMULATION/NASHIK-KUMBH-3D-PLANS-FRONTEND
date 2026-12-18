@@ -32,16 +32,20 @@ describe('all-stations material breakdown', () => {
     }
 
     // Against the LOA (all five stations): the cameras exactly, everything else within it
-    const { LOA_QTY, LOA_EXACT } = await import('./loaSchedule.js');
+    const { LOA_QTY, LOA_EXACT, loaDifference } = await import('./loaSchedule.js');
     for (const r of table.rows) {
       const loa = LOA_QTY[r.schA];
       expect(loa, `Sch-A ${r.schA} ${r.item}`).toBeDefined();
       if (LOA_EXACT.has(r.schA)) expect(r.total, `Sch-A ${r.schA} ${r.item}`).toBe(loa);
       else expect(r.total, `Sch-A ${r.schA} ${r.item}`).toBeLessThanOrEqual(loa);
+      // Difference column: LOA − plan, 0 for the cameras
+      const d = loaDifference(r.schA, r.total);
+      expect(d).toBe(loa - r.total);
+      if (LOA_EXACT.has(r.schA)) expect(d).toBe(0);
     }
 
     const csv = buildAllStationsCsv(table).trim().split('\n');
-    expect(csv[0]).toBe('Sl.,Material,LOA Sch-A item,Unit,Kasbe Sukene,Kherwadi,Odha,Nasik Road,Devlali,Grand total,LOA quantity (all five stations)');
+    expect(csv[0]).toBe('Sl.,Material,LOA Sch-A item,Unit,Kasbe Sukene,Kherwadi,Odha,Nasik Road,Devlali,Grand total,LOA quantity (all five stations),Difference (LOA - plan)');
     expect(csv).toHaveLength(1 + table.rows.length);
 
     const { buildSummarySheetHtml } = await import('../features/details/summarySheet.js');

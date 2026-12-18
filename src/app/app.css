@@ -5551,6 +5551,8 @@ table.t-all th.n,
 table.t-all td.n {
   white-space: nowrap;
 }
+table.t-all th.diff,
+table.t-all td.diff,
 table.t-all th.loa,
 table.t-all td.loa {
   border-left: 1px solid var(--line);

@@ -1,4 +1,4 @@
-import { LOA_METADATA, LOA_QTY } from '../../domain/loaSchedule.js';
+import { LOA_METADATA, LOA_QTY, loaDifference } from '../../domain/loaSchedule.js';
 import { SURVEY_NOTE } from '../../domain/bom.js';
 import { STATIONS } from '../../data/station.js';
 import { BRAND } from '../../resources/brand.js';
@@ -29,12 +29,12 @@ export function buildSummarySheetHtml(table, opt = {}) {
       (r) =>
         `<tr><td class="sl">${r.sl}</td><td class="mat">${esc(r.item)}</td><td class="c">${esc(r.schA)}</td><td class="c">${esc(r.unit)}</td>${table.ids
           .map((id) => `<td class="n">${fmt(r.qty[id])}</td>`)
-          .join('')}<td class="n gt">${fmt(r.total)}</td><td class="n loa">${LOA_QTY[r.schA] != null ? fmt(LOA_QTY[r.schA]) : '–'}</td></tr>`
+          .join('')}<td class="n gt">${fmt(r.total)}</td><td class="n loa">${LOA_QTY[r.schA] != null ? fmt(LOA_QTY[r.schA]) : '–'}</td><td class="n loa">${LOA_QTY[r.schA] != null ? fmt(loaDifference(r.schA, r.total)) : '–'}</td></tr>`
     )
     .join('');
   const sum = `<tr class="sum"><td></td><td class="mat">Total cameras (items 1–4: bullet, dome, PTZ, 4K)</td><td></td><td class="c">Nos</td>${table.ids
     .map((id) => `<td class="n">${fmt(camTotal(id))}</td>`)
-    .join('')}<td class="n gt">${fmt(camTotal(null))}</td><td class="n loa">${fmt(cams.reduce((s, r) => s + (LOA_QTY[r.schA] ?? 0), 0))}</td></tr>`;
+    .join('')}<td class="n gt">${fmt(camTotal(null))}</td><td class="n loa">${fmt(cams.reduce((s, r) => s + (LOA_QTY[r.schA] ?? 0), 0))}</td><td class="n loa">${fmt(cams.reduce((s, r) => s + (loaDifference(r.schA, r.total) ?? 0), 0))}</td></tr>`;
 
   return `<!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8">
@@ -86,9 +86,9 @@ export function buildSummarySheetHtml(table, opt = {}) {
   <table>
     <colgroup><col style="width:7mm"><col style="width:118mm"><col style="width:12mm"><col style="width:10mm">${table.ids
       .map(() => `<col>`)
-      .join('')}<col style="width:20mm"><col style="width:18mm"></colgroup>
+      .join('')}<col style="width:20mm"><col style="width:18mm"><col style="width:20mm"></colgroup>
     <thead>
-      <tr><th class="c">Sl.</th><th>Material</th><th class="c">LOA Sch-A</th><th class="c">Unit</th>${head}<th class="n gt">Grand total</th><th class="n loa">LOA qty</th></tr>
+      <tr><th class="c">Sl.</th><th>Material</th><th class="c">LOA Sch-A</th><th class="c">Unit</th>${head}<th class="n gt">Grand total</th><th class="n loa">LOA qty</th><th class="n loa">Difference<br>(LOA − plan)</th></tr>
     </thead>
     <tbody>${body}${sum}</tbody>
   </table>

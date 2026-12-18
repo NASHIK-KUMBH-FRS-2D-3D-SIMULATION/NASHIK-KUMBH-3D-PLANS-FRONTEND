@@ -60,6 +60,18 @@ export const LOA_QTY = Object.freeze({
 export const LOA_EXACT = Object.freeze(new Set(['1', '2', '3', '31']));
 
 /**
+ * Difference between the LOA quantity and the five stations' planned total for a Sch-A item:
+ * LOA − plan (0 = exactly as the LOA; more than 0 = LOA quantity still left; below 0 = over the LOA).
+ * @param {string} schA
+ * @param {number} total
+ * @returns {number | null} null where the LOA has no quantity for the item
+ */
+export function loaDifference(schA, total) {
+  const loa = LOA_QTY[schA];
+  return loa == null ? null : loa - total;
+}
+
+/**
  * Combined 5-station Schedule A quantities from LOA LETTER DTD02112026.pdf.
  * Nashik Road allocations are shown alongside ONLY from verified survey plan data;
  * remaining combined quantities belong to Devlali, Odha, Kherwadi, Kasbe Sukene & tender reserve.

@@ -1,6 +1,6 @@
 import { STATION_ID, STATIONS } from '../data/station.js';
 import { buildBomItems } from './bom.js';
-import { LOA_QTY } from './loaSchedule.js';
+import { LOA_QTY, loaDifference } from './loaSchedule.js';
 import { PLAN } from './plan.js';
 
 /**
@@ -47,8 +47,8 @@ const csvCell = (v) => {
  */
 export function buildAllStationsCsv(table) {
   const name = (id) => STATIONS.find((s) => s.id === id)?.en ?? id;
-  const lines = [['Sl.', 'Material', 'LOA Sch-A item', 'Unit', ...table.ids.map(name), 'Grand total', 'LOA quantity (all five stations)']];
-  for (const r of table.rows) lines.push([r.sl, r.item, r.schA, r.unit, ...table.ids.map((id) => r.qty[id]), r.total, LOA_QTY[r.schA] ?? '']);
+  const lines = [['Sl.', 'Material', 'LOA Sch-A item', 'Unit', ...table.ids.map(name), 'Grand total', 'LOA quantity (all five stations)', 'Difference (LOA - plan)']];
+  for (const r of table.rows) lines.push([r.sl, r.item, r.schA, r.unit, ...table.ids.map((id) => r.qty[id]), r.total, LOA_QTY[r.schA] ?? '', loaDifference(r.schA, r.total) ?? '']);
   return lines.map((l) => l.map(csvCell).join(',')).join('\n') + '\n';
 }
 

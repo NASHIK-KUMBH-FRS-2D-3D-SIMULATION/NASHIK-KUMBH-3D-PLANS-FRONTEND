@@ -5,7 +5,7 @@ import {
   loadAllStationBoms,
   mergeStationBoms,
 } from "../../domain/allStations.js";
-import { LOA_EXACT, LOA_QTY } from "../../domain/loaSchedule.js";
+import { LOA_EXACT, LOA_QTY, loaDifference } from "../../domain/loaSchedule.js";
 import { snrXLlogo } from "../../resources/images.js";
 import { Button } from "../../ui/Button.jsx";
 import { buildSummarySheetHtml, printSheet } from "./summarySheet.js";
@@ -35,6 +35,33 @@ function LoaCell({ row }) {
       <span className={ok ? "ok" : "bad"}>
         {ok ? (exact ? "✓ =" : "✓") : row.total > loa ? "over" : "short"}
       </span>
+    </td>
+  );
+}
+
+/** LOA − plan for the row: 0 where they match, what is left of the LOA, or how far over it. */
+function DiffCell({ row }) {
+  const d = loaDifference(row.schA, row.total);
+  if (d == null) return <td className="n diff">–</td>;
+  const exact = LOA_EXACT.has(row.schA);
+  const title = `LOA ${fmt(LOA_QTY[row.schA])} − plan ${fmt(row.total)} = ${fmt(d)} ${row.unit}`;
+  if (d === 0) {
+    return (
+      <td className="n diff" title={title}>
+        0 <span className="ok">✓ matches</span>
+      </td>
+    );
+  }
+  if (d < 0) {
+    return (
+      <td className="n diff" title={title}>
+        <span className="bad">{fmt(-d)} over</span>
+      </td>
+    );
+  }
+  return (
+    <td className="n diff" title={title}>
+      {fmt(d)} <span className={exact ? "bad" : "unit"}>{exact ? "short" : "left"}</span>
     </td>
   );
 }
@@ -97,7 +124,8 @@ export function AllStationsSummary() {
       <div className="all-bar">
         <span>
           Materials at all five stations, Manmad end → Mumbai end, with the
-          grand total against the LOA (cameras exactly as the LOA, the rest within it).{" "}
+          grand total against the LOA and the difference (LOA − plan): cameras exactly as
+          the LOA, the rest within it.{" "}
           <b>{name(STATION_ID)?.en}</b> is the station open now.
         </span>
         <span className="sp" />
@@ -134,6 +162,10 @@ export function AllStationsSummary() {
                 LOA qty
                 <small>Sch-A</small>
               </th>
+              <th className="n diff" title="LOA quantity minus the five stations' planned total">
+                Difference
+                <small>LOA − plan</small>
+              </th>
             </tr>
           </thead>
           <tbody>
@@ -154,6 +186,7 @@ export function AllStationsSummary() {
                   <b>{fmt(r.total)}</b>
                 </td>
                 <LoaCell row={r} />
+                <DiffCell row={r} />
               </tr>
             ))}
           </tbody>
