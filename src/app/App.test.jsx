@@ -210,11 +210,10 @@ describe('App shell', () => {
     expect(screen.getByRole('tab', { name: 'Camera Particulars' })).toHaveAttribute('aria-selected', 'true');
     expect(screen.getAllByText('PF No.1 – Bullet Cam covering Passage 12 No.')).toHaveLength(2);
     expect(screen.getByText('Stabling Lines (4 Lines) PTZ – 10 Nos')).toBeInTheDocument();
-    expect(screen.queryAllByText('check')).toHaveLength(0);
-    expect(screen.getAllByText('✓ drawn')).toHaveLength(41);
+    expect(screen.queryByRole('columnheader', { name: 'On the plan' })).toBeNull();
     expect(screen.getByText(/Total Cam at NK 269 Nos/)).toHaveTextContent('✓ matches the plan');
     const total = screen.getByText(/Total at Nasik Road \(maximum 313\)/).closest('tr');
-    expect(within(total).getAllByRole('cell').map((c) => c.textContent)).toEqual(['', 'Total at Nasik Road (maximum 313)', '223', '34', '32', '24', '313', '']);
+    expect(within(total).getAllByRole('cell').map((c) => c.textContent)).toEqual(['', 'Total at Nasik Road (maximum 313)', '223', '34', '32', '24', '313']);
     fireEvent.click(screen.getByRole('tab', { name: 'Materials' }));
     expect(screen.getByRole('columnheader', { name: 'Material' })).toBeInTheDocument();
 

@@ -16,16 +16,16 @@ const sumOf = (rows) => {
 
 /**
  * Camera Particulars tab (Nasik Road): the department's "Location Wise Camera Particulars", line for
- * line and in its order, each with the cameras the plan draws for it and a check that they agree;
- * the department summary; then the SNR additional cameras and the station total against the
- * agreed maximum.
+ * line and in its order, with the cameras the plan draws for each (checked line by line by the
+ * tests); the department summary; then the SNR additional cameras and the station total against
+ * the agreed maximum.
  */
 export function CameraParticulars() {
   if (!DEPT_SHEET) return null;
   const check = Object.fromEntries(PLAN.lineChecks.map((c) => [c.id, c]));
   const rows = [...PLAN.surveyLines]
     .sort((a, b) => (a.sl ?? 0) - (b.sl ?? 0))
-    .map((l) => ({ ...l, got: check[l.id]?.got ?? {}, ok: !!check[l.id]?.ok }));
+    .map((l) => ({ ...l, got: check[l.id]?.got ?? {} }));
   const dept = rows.filter((r) => r.src !== 'A');
   const added = rows.filter((r) => r.src === 'A');
   const d = sumOf(dept);
@@ -50,7 +50,6 @@ export function CameraParticulars() {
         </td>
       ))}
       <td className="n">{t.n}</td>
-      <td />
     </tr>
   );
 
@@ -72,9 +71,6 @@ export function CameraParticulars() {
             <th className="n" style={{ width: 70 }}>
               Total
             </th>
-            <th className="n" style={{ width: 92 }} title="The plan draws exactly these cameras for the line">
-              On the plan
-            </th>
           </tr>
         </thead>
         <tbody>
@@ -84,7 +80,6 @@ export function CameraParticulars() {
               <td>{r.text}</td>
               {cells(r)}
               <td className="n">{TYPES.reduce((s, [k]) => s + (r.got[k] || 0), 0)}</td>
-              <td className="n">{r.ok ? <span className="ok">✓ drawn</span> : <span className="bad">check</span>}</td>
             </tr>
           ))}
           {sumRow('Summary (department)', d)}
@@ -109,9 +104,6 @@ export function CameraParticulars() {
             <th className="n" style={{ width: 70 }}>
               Total
             </th>
-            <th className="n" style={{ width: 92 }}>
-              On the plan
-            </th>
           </tr>
         </thead>
         <tbody>
@@ -121,7 +113,6 @@ export function CameraParticulars() {
               <td>{r.text.replace(/^SNR additional:\s*/, '')}</td>
               {cells(r)}
               <td className="n">{TYPES.reduce((s, [k]) => s + (r.got[k] || 0), 0)}</td>
-              <td className="n">{r.ok ? <span className="ok">✓ drawn</span> : <span className="bad">check</span>}</td>
             </tr>
           ))}
           {sumRow('SNR additional', a)}
