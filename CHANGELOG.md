@@ -1762,3 +1762,24 @@ Nasik Road no longer stands in open fields: an organised, built-up town on both 
 - Exported PDF: "2100 m²" printed as "2100 m " (the font has no ²); now "2100 sq m".
 - Material names: "AI Video Analytics server hardware", "Face Recognition server hardware (each
   server for minimum 8 cameras)".
+
+## 2026-12-19 — Railways Plan at Devlali, Odha and Kasbe Sukene
+- The 2D plan of Devlali, Odha and Kasbe Sukene now has the same two plans as Nasik Road, chosen in
+  the header: **Railways Plan** (default) — the railway's own line diagram as issued, with the
+  station's CCTV layout on it (cameras, GI poles, JBs, Cat-6E, OFC, OFC joints) — and **SNR Internal
+  Survey Plan** — the plan from SNR's site survey, with its drawing (PDF / DXF) linked. Kherwadi keeps
+  its survey plan until the railway sends its line diagram.
+- The drawings are in the codebase: `public/plans/railway/<Station>_Line_Diagram.pdf` (as received,
+  byte for byte the same as sent again on 19-12-2026) and the on-screen copies
+  `<Station>_Line_Diagram.svg` (sheet frame left out; `scripts/railplan/make_svg.py`).
+- Placement on each drawing (`src/data/stations/<station>/railPlan.js`, shared
+  `railPlanKit.js`): by what each item belongs to — platform, FOB, station building, holding area,
+  station end — between reference points read off the drawing, as for Nasik Road. Every platform's
+  cameras land on that platform as drawn, the holding areas' cameras inside the holding areas as
+  drawn; approach poles kept clear of the drawings' end labels.
+- Same tools as Nasik Road: whole plan / CSMT end / Station centre / BSL end, zoom, full colour,
+  the railway's PDF, and Export plan (6-page PDF with the station's own name, the railway's legend
+  of proposed structures, summary and region-by-region breakdown; legend box sized to the legend).
+- Shared code: the overlay takes each station's region names / tags / caution; the export and the
+  plan view name the station on screen and in the PDF. Nasik Road is unchanged.
+- Tests: `src/data/stations/railPlans.test.js` (19).

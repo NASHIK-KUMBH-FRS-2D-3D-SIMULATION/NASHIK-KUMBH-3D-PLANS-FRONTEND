@@ -14,6 +14,7 @@ import { Plan2D } from '../features/plan2d/Plan2D.jsx';
 import { SurveyPlanCard } from '../features/plan2d/SurveyPlanCard.jsx';
 import { RailPlan2D } from '../features/railplan/RailPlan2D.jsx';
 import { RAIL } from '../data/railPlan.js';
+import { SURVEY_DRAWING } from '../data/surveyPlan.js';
 import { SimDrawer } from '../features/scenario/SimDrawer.jsx';
 import { AlertsBell, SimStats } from '../features/scenario/SimHeader.jsx';
 import { useAppStore } from '../store/useAppStore.js';
@@ -108,7 +109,7 @@ export function App() {
       <StationTitle />
       {/* Crowd simulation lives in the 3D view only */}
       <div className="hdr-center">{mode === '3d' ? <SimStats /> : null}</div>
-      {/* View controls in one bordered group of cells: Follow (3D) or Plan (2D, Nasik Road) · 2D / 3D · light / dark */}
+      {/* View controls in one bordered group of cells: Follow (3D) or Plan (2D, stations with a railway plan) · 2D / 3D · light / dark */}
       <div className="hdr-ctl" role="group" aria-label="View">
         {mode === '2d' && RAIL ? (
           <SegmentSwitch
@@ -120,7 +121,7 @@ export function App() {
             onChange={setPlanSource}
             options={[
               { value: 'railway', label: 'Railways Plan', title: 'Railways Plan: the plan issued by the railway officials, with the CCTV layout on it (current plan)' },
-              { value: 'survey', label: 'SNR Internal Survey Plan', title: 'SNR Internal Survey Plan: the plan drawn from SNR’s own site survey (drawing: Nashik_Road_CCTV_Plan.dxf / .pdf)' },
+              { value: 'survey', label: 'SNR Internal Survey Plan', title: `SNR Internal Survey Plan: the plan drawn from SNR’s own site survey${SURVEY_DRAWING ? ` (drawing: ${SURVEY_DRAWING.dxfName.replace(/\.dxf$/, '')}.dxf / .pdf)` : ''}` },
             ]}
           />
         ) : null}
@@ -175,7 +176,8 @@ export function App() {
     <>
       <Layout header={header} line={<StationLine />} footer={<MapFooter />}>
         {mode === '2d' ? (
-          // Nasik Road: the railway's plan, or the SNR internal survey plan (header switch); other stations: the survey plan
+          // Stations with a railway plan (Nasik Road, Devlali, Odha, Kasbe Sukene): the railway's plan or the
+          // SNR internal survey plan (header switch); Kherwadi: the survey plan until the railway sends its own
           railPlanShown ? (
             <RailPlan2D jumpRequest={jumpRequest} />
           ) : (

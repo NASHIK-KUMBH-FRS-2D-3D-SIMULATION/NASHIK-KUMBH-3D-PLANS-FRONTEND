@@ -5,13 +5,13 @@ import { OFC_JOINTS } from './ofcJoints.js';
 import { PLAN } from './plan.js';
 
 /**
- * The CCTV plan placed on the railway's own line diagram (see data/stations/nashik/railPlan.js):
+ * The CCTV plan placed on the railway's own line diagram (see data/stations/<station>/railPlan.js):
  * every camera point, GI pole, junction box, Cat-6E drop, OFC route and OFC joint of the planning
  * model, at its place on the drawing. One model for the portal's 2D plan and the PDF export, so the
  * two always show the same thing. Quantities are the planning model's (as in Details), unchanged.
  */
 
-/** What the railway's drawing calls each plan region, where it names it differently. */
+/** What the railway's drawing calls each plan region, where it names it differently (Nasik Road). */
 export const RAIL_NAMES = Object.freeze({
   FOB1: 'FOB 2, 6 m wide, CH(+)113.60 m on the railway drawing',
   FOB2: 'Existing FOB beside the station building on the railway drawing',
@@ -20,7 +20,7 @@ export const RAIL_NAMES = Object.freeze({
   HA2: 'Holding area No. 2 (2100 m²) on the railway drawing',
 });
 
-/** Short region names for the tags on the drawing. */
+/** Short region names for the tags on the drawing (shared; a station's railPlan may add its own). */
 export const REGION_TAG = Object.freeze({
   PCL: 'Parcel office',
   STB: 'Stabling lines',
@@ -159,8 +159,8 @@ export function buildRailOverlay(plan = PLAN, joints = OFC_JOINTS) {
       return {
         id: z.id,
         name: z.name,
-        tag: REGION_TAG[z.id] ?? z.name,
-        railName: RAIL_NAMES[z.id] ?? null,
+        tag: RAIL.REGION_TAG?.[z.id] ?? REGION_TAG[z.id] ?? z.name,
+        railName: (RAIL.RAIL_NAMES ?? RAIL_NAMES)[z.id] ?? null,
         box,
         centre: [round((box[0] + box[2]) / 2), round((box[1] + box[3]) / 2)],
         counts: row ? { B: row.B, D: row.D, P: row.P, F: row.F, n: row.n, poles: row.poles, jbs: row.jb, ofcM: row.ofc, cat6M: row.cat6 } : null,
@@ -198,7 +198,7 @@ export function buildRailOverlay(plan = PLAN, joints = OFC_JOINTS) {
     loa: { jbs: loa('18'), switches: loa('19'), lius: loa('21'), cat6M: loa('25'), ofcM: loa('27'), ductM: loa('29') },
   };
 
-  return { rail: RAIL.RAIL_PLAN, points, pointById, jbs, cat6, ofc, joints: ofcJoints, regions, totals, caution: RAIL_CAUTION };
+  return { rail: RAIL.RAIL_PLAN, points, pointById, jbs, cat6, ofc, joints: ofcJoints, regions, totals, caution: RAIL.RAIL_CAUTION ?? RAIL_CAUTION };
 }
 
 /** The overlay for this page load (null when the station's 2D plan is not the railway's drawing). */

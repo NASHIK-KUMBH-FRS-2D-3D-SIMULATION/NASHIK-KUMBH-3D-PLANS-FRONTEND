@@ -1,5 +1,6 @@
 import { memo, useCallback, useEffect, useRef, useState } from 'react';
 import { RAIL } from '../../data/railPlan.js';
+import { STATION } from '../../data/station.js';
 import { RAIL_OVERLAY } from '../../domain/railOverlay.js';
 import { useAppStore } from '../../store/useAppStore.js';
 import { Icon } from '../../ui/icons.jsx';
@@ -8,7 +9,7 @@ import { usePanZoom } from '../plan2d/usePanZoom.js';
 import { CCTV_LAYER_OPACITY, COL, pointLayout, RAIL_DRAWING_OPACITY } from './sheet.js';
 
 /**
- * Nasik Road 2D plan: the railway's own line diagram, exactly as issued, edge to edge, with the
+ * Railways Plan (2D): the station's own railway line diagram, exactly as issued, edge to edge, with the
  * CCTV layout on it (cameras, GI poles, junction boxes, Cat-6E, OFC and OFC joints). Every tool is
  * in one slim icon strip on the left (views, zoom, fade, the railway's PDF, Export plan); the
  * title, quantities and caution go on the exported PDF. Clicking a legend item in the footer
@@ -157,7 +158,7 @@ export function RailPlan2D({ jumpRequest }) {
         className={svgClasses}
         xmlns="http://www.w3.org/2000/svg"
         aria-label="Station CCTV plan"
-        aria-description="Nasik Road CCTV plan on the railway line diagram"
+        aria-description={`${STATION?.en ?? ''} CCTV plan on the railway line diagram`}
         viewBox={`${vb.x} ${vb.y} ${vb.w} ${vb.h}`}
         onPointerDown={(e) => {
           setTourActive(false);

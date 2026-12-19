@@ -13,6 +13,7 @@ import {
   StandardFonts,
 } from '../../vendor/pdf-lib.esm.min.js';
 import { RAIL } from '../../data/railPlan.js';
+import { STATION } from '../../data/station.js';
 import { CCTV_LAYER_OPACITY, COL, LEGEND_ROWS, pointLayout, RAIL_DRAWING_OPACITY, sheetDate } from './sheet.js';
 
 /**
@@ -28,6 +29,9 @@ import { CCTV_LAYER_OPACITY, COL, LEGEND_ROWS, pointLayout, RAIL_DRAWING_OPACITY
  */
 
 const A3 = [1191, 842];
+/** The station's name as on its boards (e.g. "Nasik Road"), for headings, footers and the file name. */
+const NAME = STATION?.en ?? 'Nasik Road';
+const NAME_UP = NAME.toUpperCase();
 /** Pages in every export: whole plan, three parts, summary, breakdown. */
 const PAGES = 6;
 const M = 22;
@@ -238,7 +242,7 @@ function pageFrame(page, fonts, { title, selLabel, date, n }) {
   page.drawText(sl, { x: W - M - fonts.bold.widthOfTextAtSize(sl, 10.5), y: H - 32, size: 10.5, font: fonts.bold, color: hex('#1d4ed8') });
   page.drawLine({ start: { x: M, y: H - 44 }, end: { x: W - M, y: H - 44 }, thickness: 0.6, color: C.line });
   page.drawLine({ start: { x: M, y: 30 }, end: { x: W - M, y: 30 }, thickness: 0.6, color: C.line });
-  page.drawText(pdfText('Nasik Road station · Nashik Simhastha Kumbh Mela 2027 · Tender BSL-N-SNT-20-2026-27 · Bhusawal Division, Central Railway'), { x: M, y: 16, size: 8, font: fonts.reg, color: C.ink2 });
+  page.drawText(pdfText(`${NAME} station · Nashik Simhastha Kumbh Mela 2027 · Tender BSL-N-SNT-20-2026-27 · Bhusawal Division, Central Railway`), { x: M, y: 16, size: 8, font: fonts.reg, color: C.ink2 });
   const r = pdfText(`SNR EDatas Private Limited · ${date} · Page ${n} of ${PAGES}`);
   page.drawText(r, { x: W - M - fonts.reg.widthOfTextAtSize(r, 8), y: 16, size: 8, font: fonts.reg, color: C.ink2 });
 }
@@ -320,13 +324,14 @@ async function planPage(doc, fonts, O, src, sel, meta) {
   const rx = M + half + 12;
   box(page, fonts, rx, bTop, half, bH, 'RAILWAY: LEGEND OF PROPOSED STRUCTURES');
   const L = RAIL.RAIL_EXPORT.railLegend;
-  const col = 6; // first column: items 1 – 4 with their continuation lines
+  // Two columns, at least six lines each (Nasik Road: items 1 – 4 with their continuation lines first)
+  const col = Math.max(6, Math.ceil(L.length / 2));
   L.forEach(([t, cont], i) => {
     const x = rx + 12 + Math.floor(i / col) * (half / 2 + 10) + (cont ? 14 : 0);
     const y = bTop - 38 - (i % col) * 17;
     page.drawText(pdfText(t), { x, y, size: 9.5, font: fonts.reg, color: C.ink });
   });
-  pageFrame(page, fonts, { title: 'NASIK ROAD STATION · CCTV LAYOUT ON THE RAILWAY LINE DIAGRAM', ...meta, n: 1 });
+  pageFrame(page, fonts, { title: `${NAME_UP} STATION · CCTV LAYOUT ON THE RAILWAY LINE DIAGRAM`, ...meta, n: 1 });
 }
 
 /** Pages 2 – 4: one part of the station, larger, with a key plan, what is in it and the legend. */
@@ -402,7 +407,7 @@ async function partPage(doc, fonts, O, src, sel, part, n, meta) {
   });
   y -= 22 + rows.length * 14 * 1.25;
   page.drawText(pdfText('Railway legend of proposed structures: page 1.'), { x: sx, y: Math.max(48, y), size: 8.5, font: fonts.reg, color: C.ink2 });
-  pageFrame(page, fonts, { title: `NASIK ROAD STATION · ${part.label.toUpperCase()}`, ...meta, n });
+  pageFrame(page, fonts, { title: `${NAME_UP} STATION · ${part.label.toUpperCase()}`, ...meta, n });
 }
 
 /** What the selection totals to (whole station). */
@@ -461,7 +466,7 @@ function summaryPage(doc, fonts, O, sel, meta) {
   top -= ch + 18;
 
   const notes = [
-    'Base drawing: "Nashik Railway Station" line diagram, as issued by the railway (not to scale); CCTV items in colour on top, placed at their platform, FOB, building or area.',
+    `Base drawing: "${RAIL.RAIL_PLAN.title}" line diagram, as issued by the railway (not to scale); CCTV items in colour on top, placed at their platform, FOB, building or area.`,
     'Quantities as per the LOA Schedule A and the BOQ, the same as the portal’s Details -> Materials. Region by region: page 6. The three parts, larger: pages 2 – 4.',
   ];
   notes.forEach((n, i) => page.drawText(pdfText(n), { x: M, y: top - i * 16, size: 10, font: fonts.reg, color: C.ink2 }));
@@ -541,7 +546,7 @@ export async function exportRailPlanPdf(O, focus = [], progress = () => {}) {
   const src = srcDoc.getPage(0);
 
   const doc = await PDFDocument.create();
-  doc.setTitle(`Nasik Road station - CCTV plan on the railway line diagram (${sel.all ? 'all items' : sel.keys.map((k) => KIND_NAME[k]).join(', ')})`);
+  doc.setTitle(`${NAME} station - CCTV plan on the railway line diagram (${sel.all ? 'all items' : sel.keys.map((k) => KIND_NAME[k]).join(', ')})`);
   doc.setAuthor('SNR EDatas Private Limited');
   doc.setSubject('Nashik Simhastha Kumbh Mela 2027 - Tender BSL-N-SNT-20-2026-27 - CCTV layout');
   doc.setCreator('Kumbh Railway Stations - CCTV Plans portal');
@@ -566,7 +571,7 @@ export async function exportRailPlanPdf(O, focus = [], progress = () => {}) {
   const a = document.createElement('a');
   a.href = url;
   const tag = sel.all ? 'All' : sel.keys.map((k) => KIND_NAME[k].replace(/[^A-Za-z0-9]+/g, '')).join('_');
-  a.download = `Nasik_Road_CCTV_Plan_${tag}_${date}.pdf`;
+  a.download = `${NAME.replace(/[^A-Za-z0-9]+/g, '_')}_CCTV_Plan_${tag}_${date}.pdf`;
   document.body.appendChild(a);
   a.click();
   a.remove();
